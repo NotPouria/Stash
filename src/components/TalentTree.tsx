@@ -1,0 +1,93 @@
+import { Check, GitFork } from 'lucide-react';
+import type { TalentOption, TalentTier } from '../types/builds';
+import { formatPct } from '../utils/format';
+
+interface TalentTreeProps {
+  talents: TalentTier[];
+}
+
+function TalentBranchCard({
+  option,
+  align,
+}: {
+  option: TalentOption;
+  align: 'left' | 'right';
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1.5 ${
+        align === 'left' ? 'text-right items-end' : 'text-left items-start'
+      } ${
+        option.recommended
+          ? 'bg-[#E5B552]/[0.10] border-[#E5B552]/55 text-[#F4F6FA]'
+          : 'bg-[#0B0D11] border-white/[0.05] text-[#8E98AB] opacity-70'
+      }`}
+    >
+      <div
+        className={`flex items-start gap-1 ${
+          align === 'left' ? 'flex-row-reverse' : 'flex-row'
+        }`}
+      >
+        {option.recommended && (
+          <Check className="w-3.5 h-3.5 text-[#E5B552] shrink-0 mt-0.5" />
+        )}
+        <span className="text-[11px] font-semibold leading-snug">
+          {option.name}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5 text-[10px] tabular-nums">
+        <span className={option.recommended ? 'text-[#D0D5DD]' : 'text-[#6B7485]'}>
+          {formatPct(option.pickRate)}
+        </span>
+        <span className="text-white/20">·</span>
+        <span
+          className={`font-bold ${
+            option.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
+          }`}
+        >
+          {formatPct(option.winRate)} WR
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function TalentTree({ talents }: TalentTreeProps) {
+  if (talents.length === 0) return null;
+
+  const sorted = [...talents].sort((a, b) => b.level - a.level);
+
+  return (
+    <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-1.5">
+          <GitFork className="w-3.5 h-3.5 text-[#E5B552]" />
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
+            Talent Tree
+          </h2>
+        </div>
+        <span className="text-[10px] text-[#98A2B3]">Left vs Right</span>
+      </div>
+
+      <div className="space-y-2">
+        {sorted.map((tier) => (
+          <div
+            key={tier.level}
+            className="grid grid-cols-[1fr_36px_1fr] gap-1.5 items-stretch"
+          >
+            <TalentBranchCard option={tier.left} align="left" />
+
+            <div className="flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-[#080A0F] border border-[#E5B552]/50 text-[#F6D588] text-xs font-extrabold tabular-nums flex items-center justify-center shadow-[0_0_10px_rgba(229,181,82,0.12)]">
+                {tier.level}
+              </div>
+            </div>
+
+            <TalentBranchCard option={tier.right} align="right" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

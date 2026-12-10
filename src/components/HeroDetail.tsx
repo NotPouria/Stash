@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle } from 'lucide-react';
+import type { HeroBuild, PositionId } from '../types/builds';
+import { formatPct, POSITION_META } from '../utils/format';
+import { HeroNotesCard } from './HeroNotesCard';
+import { ItemProgression } from './ItemProgression';
+import { PositionTabs } from './PositionTabs';
+import { SkillBuildStrip } from './SkillBuildStrip';
+import { TalentTree } from './TalentTree';
+
+interface HeroDetailProps {
+  hero: HeroBuild;
+  note: string;
+  onChangeNote: (text: string) => void;
+}
+
+export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
+  const [selectedPosition, setSelectedPosition] = useState<PositionId>(
+    hero.defaultPosition,
+  );
+  const [portraitFailed, setPortraitFailed] = useState(false);
+
+  useEffect(() => {
+    setSelectedPosition(hero.defaultPosition);
+    setPortraitFailed(false);
+  }, [hero.id, hero.defaultPosition]);
+
+  const activeBuild = hero.positions[selectedPosition];
+  const posMeta = POSITION_META[selectedPosition];
+  const defaultMeta = POSITION_META[hero.defaultPosition];
+
+  return (
+    <div className="max-w-4xl mx-auto px-3 py-3 space-y-3 pb-10">
+      <PositionTabs
+        hero={hero}
+        selectedPosition={selectedPosition}
+        onSelectPosition={setSelectedPosition}
+      />
+
+      <div className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 flex items-center gap-3">
+        <div className="w-20 aspect-[16/10] rounded-xl overflow-hidden bg-[#0A0C10] border border-white/10 shrink-0">
+          {!portraitFailed ? (
+            <img
+              src={hero.iconUrl}
+              alt={hero.name}
+              onError={() => setPortraitFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#98A2B3]">
+              {hero.shortName.slice(0, 3).toUpperCase()}
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
+              {posMeta.shortLabel} · {posMeta.label}
+            </span>
+            {activeBuild && (
+              <span className="text-[11px] text-[#98A2B3] tabular-nums">
+                {activeBuild.matchCount.toLocaleString('en-US')} games
+              </span>
+            )}
+          </div>
+
+          {activeBuild ? (
+            <div className="mt-1.5 flex items-baseline gap-4 tabular-nums">
+              <div>
+                <span
+                  className={`text-xl font-extrabold leading-none ${
+                    activeBuild.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
+                  }`}
+                >
+                  {formatPct(activeBuild.winRate)}
+                </span>
+                <span className="text-[11px] text-[#98A2B3] ml-1">Win Rate</span>
+              </div>
+              <div>
+                <span className="text-base font-bold text-[#F4F6FA] leading-none">
+                  {formatPct(activeBuild.pickRate)}
+                </span>
+                <span className="text-[11px] text-[#98A2B3] ml-1">Role Share</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[#98A2B3] mt-1">
+              Not commonly played in {posMeta.shortLabel} ({posMeta.label}).
+            </p>
+          )}
+        </div>
+      </div>
+
+      {activeBuild ? (
+        <>
+          {!activeBuild.sufficientData && (
+            <div className="rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-3 py-2 flex items-center gap-2 text-xs text-[#FCD34D]">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                Low match volume for {posMeta.shortLabel}. Stats may be noisy.
+              </span>
+            </div>
+          )}
+
+          <ItemProgression items={activeBuild.items} />
+          <SkillBuildStrip
+            abilities={hero.abilities}
+            skillOrder={activeBuild.skillOrder}
+          />
+          <TalentTree talents={activeBuild.talents} />
+        </>
+      ) : (
+        <div className="rounded-2xl bg-[#111318] border border-white/[0.08] px-4 py-8 text-center space-y-3">
+          <AlertCircle className="w-6 h-6 text-[#6B7485] mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[#F4F6FA]">
+              Insufficient data for {posMeta.shortLabel} ({posMeta.label})
+            </p>
+            <p className="text-xs text-[#98A2B3]">
+              {hero.name} is primarily played as {defaultMeta.shortLabel} (
+              {defaultMeta.label}).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedPosition(hero.defaultPosition)}
+            className="px-4 py-2 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] active:scale-95 transition"
+          >
+            Switch to {defaultMeta.shortLabel} · {defaultMeta.label}
+          </button>
+        </div>
+      )}
+
+      <HeroNotesCard
+        heroName={hero.name}
+        note={note}
+        onChangeNote={onChangeNote}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,93 @@
+export type PrimaryAttribute = 'str' | 'agi' | 'int' | 'all';
+
+export type PositionId = 1 | 2 | 3 | 4 | 5;
+
+export type SkillSlotKey = 'Q' | 'W' | 'E' | 'R' | 'T' | '+';
+
+export interface AbilityMeta {
+  id: number;
+  key: 'Q' | 'W' | 'E' | 'R';
+  name: string;
+  slug: string;
+  iconUrl: string;
+}
+
+export interface ItemEntry {
+  id: number;
+  name: string;
+  shortName: string;
+  cost: number;
+  iconUrl: string;
+  qty?: number;
+  avgMinute?: number;
+  pickRate?: number;
+  winRate?: number;
+}
+
+export interface SkillLevelStep {
+  level: number; // 1..18
+  slot: SkillSlotKey;
+  abilityName: string;
+}
+
+export interface TalentOption {
+  id: number;
+  name: string;
+  pickRate: number;
+  winRate: number;
+  recommended: boolean;
+}
+
+export interface TalentTier {
+  level: 10 | 15 | 20 | 25;
+  left: TalentOption;
+  right: TalentOption;
+}
+
+export interface PositionBuild {
+  position: PositionId;
+  label: string;
+  shortLabel: string;
+  sufficientData: boolean;
+  matchCount: number;
+  pickRate: number;
+  winRate: number;
+  items: {
+    starting: ItemEntry[];
+    early: ItemEntry[];
+    core: ItemEntry[];
+    late: ItemEntry[];
+  };
+  skillOrder: SkillLevelStep[];
+  talents: TalentTier[];
+}
+
+export interface HeroBuild {
+  id: number;
+  name: string;
+  shortName: string;
+  primaryAttr: PrimaryAttribute;
+  iconUrl: string;
+  aliases: string[];
+  defaultPosition: PositionId;
+  abilities: AbilityMeta[];
+  positions: Partial<Record<PositionId, PositionBuild>>;
+}
+
+export interface BuildsDataset {
+  schemaVersion: 1;
+  patch: string;
+  generatedAt: string;
+  source: 'stratz' | 'mock';
+  bracket: string;
+  heroes: HeroBuild[];
+}
+
+export type HeroNotesMap = Record<string, string>;
+
+export interface NotesBackupPayload {
+  app: 'Stash';
+  version: 1;
+  exportedAt: string;
+  notes: HeroNotesMap;
+}
