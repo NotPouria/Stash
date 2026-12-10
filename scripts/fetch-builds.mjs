@@ -53,7 +53,77 @@ const SKIP_BUILD_ITEMS = new Set([
   'refresher_shard',
   'aghanims_shard_roshan',
   'ultimate_scepter_roshan',
+  'ultimate_scepter_2',
+  // Pure intermediate recipe components that should not clutter completed builds
+  'perseverance',
+  'cornucopia',
+  'soul_booster',
+  'oblivion_staff',
+  'ring_of_health',
+  'void_stone',
+  'tiara_of_selemene',
+  'voodoo_mask',
+  'diadem',
+  'ultimate_orb',
+  'point_booster',
+  'vitality_booster',
+  'energy_booster',
+  'ogre_axe',
+  'blade_of_alacrity',
+  'staff_of_wizardry',
+  'mithril_hammer',
+  'broadsword',
+  'claymore',
+  'platemail',
+  'hyperstone',
+  'demon_edge',
+  'relic',
+  'mystic_staff',
+  'reaver',
+  'eagle',
+  'talisman_of_evasion',
+  'javelin',
+  'blitz_knuckles',
+  'lifesteal',
+  'morbid_mask',
+  'cloak',
+  'helm_of_iron_will',
 ]);
+
+// Fallback upgrade-to-component slug mapping in case STRATZ constants omit item.components
+const UPGRADE_COMPONENT_SLUGS = {
+  manta: ['yasha'],
+  sange_and_yasha: ['sange', 'yasha'],
+  kaya_and_sange: ['kaya', 'sange'],
+  yasha_and_kaya: ['yasha', 'kaya'],
+  heavens_halberd: ['sange'],
+  abyssal_blade: ['basher', 'sange', 'vanguard'],
+  greater_crit: ['lesser_crit'],
+  silver_edge: ['invis_sword', 'lesser_crit'],
+  bloodthorn: ['orchid', 'mage_slayer'],
+  mjollnir: ['maelstrom'],
+  gungir: ['maelstrom', 'rod_of_atos'],
+  hurricane_pike: ['dragon_lance', 'force_staff'],
+  disperser: ['diffusal_blade'],
+  wind_waker: ['cyclone'],
+  devastator: ['witch_blade'],
+  harpoon: ['echo_sabre'],
+  shivas_guard: ['veil_of_discord'],
+  ethereal_blade: ['ghost', 'aether_lens', 'kaya'],
+  octarine_core: ['soul_booster', 'aether_lens'],
+  bloodstone: ['soul_booster'],
+  crimson_guard: ['vanguard'],
+  guardian_greaves: ['mekansm', 'arcane_boots'],
+  boots_of_bearing: ['ancient_janggo', 'tranquil_boots'],
+  spirit_vessel: ['urn_of_shadows'],
+  solar_crest: ['pavise'],
+  khanda: ['phylactery', 'lesser_crit'],
+  bfury: ['quelling_blade', 'cornucopia', 'perseverance'],
+  magic_wand: ['magic_stick'],
+  overwhelming_blink: ['blink'],
+  swift_blink: ['blink'],
+  arcane_blink: ['blink'],
+};
 
 const SKIP_STARTING_ITEMS = new Set([
   'tpscroll',
@@ -823,7 +893,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           !BOOT_SLUGS.has(x.meta.shortName) &&
           !coreComponentIds.has(x.meta.id) &&
           x.meta.cost >= 200 &&
-          x.meta.cost <= 2200 &&
+          x.meta.cost <= 1950 &&
           x.avgMinute <= 14 &&
           x.share >= 0.14,
       )
@@ -857,8 +927,14 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
     for (const cand of latePool) {
       if (latePicked.length >= 6) break;
       if (lateCompIds.has(cand.meta.id)) continue;
+      const candComps = collectComponentTree([cand.meta.id], itemMap);
+      for (let i = latePicked.length - 1; i >= 0; i -= 1) {
+        if (candComps.has(latePicked[i].meta.id) && latePicked[i].meta.cost < cand.meta.cost) {
+          latePicked.splice(i, 1);
+        }
+      }
       latePicked.push(cand);
-      for (const id of collectComponentTree([cand.meta.id], itemMap)) lateCompIds.add(id);
+      for (const id of candComps) lateCompIds.add(id);
     }
 
     return {
@@ -884,6 +960,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
 
   // Discover up to 2 genuine alternative Build Paths from distinct item archetypes in STRATZ data
   const stdCoreSlugs = new Set(standardItems.core.map((i) => i.shortName));
+  const stdCoreCompIds = collectComponentTree(standardItems.core.map((i) => i.id), itemMap);
   const primaryArchId = dominantArchetypeId(standardItems.core);
   const bootTotal = Math.max(1, validBoots.reduce((s, b) => s + b.matchCount, 0));
 
@@ -894,6 +971,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       .filter(
         (c) =>
           !BOOT_SLUGS.has(c.meta.shortName) &&
+          !stdCoreCompIds.has(c.meta.id) &&
           c.meta.cost >= 1700 &&
           c.share >= 0.055 &&
           arch.items.has(c.meta.shortName) &&
@@ -967,7 +1045,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       }
     }
 
-    const lateAlt = candidates
+    const lateAltPool = candidates
       .filter(
         (c) =>
           !coreIdSet.has(c.meta.id) &&
@@ -980,16 +1058,30 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
         const aHit = arch.items.has(a.meta.shortName) ? 1 : 0;
         const bHit = arch.items.has(b.meta.shortName) ? 1 : 0;
         return bHit - aHit || b.winRate - a.winRate;
-      })
-      .slice(0, 6)
-      .map(toItemEntry);
+      });
+    const lateAltPicked = [];
+    const lateAltComp = new Set();
+    for (const c of lateAltPool) {
+      if (lateAltPicked.length >= 6) break;
+      if (lateAltComp.has(c.meta.id)) continue;
+      const cc = collectComponentTree([c.meta.id], itemMap);
+      for (let i = lateAltPicked.length - 1; i >= 0; i -= 1) {
+        if (cc.has(lateAltPicked[i].meta.id) && lateAltPicked[i].meta.cost < c.meta.cost) {
+          lateAltPicked.splice(i, 1);
+        }
+      }
+      lateAltPicked.push(c);
+      for (const id of cc) lateAltComp.add(id);
+    }
+    const lateAlt = lateAltPicked.map(toItemEntry);
 
     const score = distinctMatches.slice(0, 3).reduce((s, c) => s + c.share, 0);
     const estWr = round1(
       distinctMatches.slice(0, 3).reduce((s, c) => s + c.winRate * c.count, 0) /
         Math.max(1, distinctMatches.slice(0, 3).reduce((s, c) => s + c.count, 0)),
     );
-    const anchorNames = distinctMatches.slice(0, 2).map((c) => c.meta.name).join(' → ');
+    const coreDistinct = coreSorted.filter((i) => !stdCoreSlugs.has(i.shortName));
+    const anchorNames = coreDistinct.slice(0, 2).map((i) => i.name).join(' → ');
 
     archCandidates.push({
       score,
@@ -1021,40 +1113,59 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
         (c) =>
           !BOOT_SLUGS.has(c.meta.shortName) &&
           !stdCoreSlugs.has(c.meta.shortName) &&
+          !stdCoreCompIds.has(c.meta.id) &&
           c.meta.cost >= 2000 &&
           c.share >= 0.06 &&
           c.winRate >= posWinRate + 2.5,
       )
       .sort((a, b) => b.winRate - a.winRate)
-      .slice(0, 3);
+      .slice(0, 5);
 
     if (highWrDistinct.length >= 2) {
-      const coreHigh = [
+      const highPool = [
         ...highWrDistinct,
         ...candidates
           .filter((c) => stdCoreSlugs.has(c.meta.shortName) && c.share >= 0.35)
           .sort((a, b) => b.share - a.share)
           .slice(0, 2),
-      ]
-        .sort((a, b) => a.avgMinute - b.avgMinute)
-        .map(toItemEntry);
-      const coreIds = new Set(coreHigh.map((i) => i.id));
-      const estWr = round1(
-        highWrDistinct.reduce((s, c) => s + c.winRate, 0) / highWrDistinct.length,
-      );
-      paths.push({
-        id: 'high_wr',
-        name: 'High Winrate',
-        tag: 'High WR',
-        summary: `Snowball / high-winrate items: ${highWrDistinct.slice(0, 2).map((c) => c.meta.name).join(' → ')}`,
-        winRate: estWr,
-        items: {
-          starting,
-          early: standardItems.early,
-          core: coreHigh,
-          late: standardItems.late.filter((i) => !coreIds.has(i.id)),
-        },
-      });
+      ];
+      const highPicked = [];
+      const highCompSet = new Set();
+      for (const c of highPool) {
+        if (highPicked.length >= 5) break;
+        if (highCompSet.has(c.meta.id)) continue;
+        const candComps = collectComponentTree([c.meta.id], itemMap);
+        for (let i = highPicked.length - 1; i >= 0; i -= 1) {
+          if (candComps.has(highPicked[i].meta.id) && highPicked[i].meta.cost < c.meta.cost) {
+            highPicked.splice(i, 1);
+          }
+        }
+        highPicked.push(c);
+        for (const id of candComps) highCompSet.add(id);
+      }
+      const distinctPicked = highPicked.filter((c) => !stdCoreSlugs.has(c.meta.shortName));
+      if (distinctPicked.length >= 2) {
+        const coreHigh = highPicked
+          .sort((a, b) => a.avgMinute - b.avgMinute)
+          .map(toItemEntry);
+        const coreIds = new Set(coreHigh.map((i) => i.id));
+        const estWr = round1(
+          distinctPicked.reduce((s, c) => s + c.winRate, 0) / distinctPicked.length,
+        );
+        paths.push({
+          id: 'high_wr',
+          name: 'High Winrate',
+          tag: 'High WR',
+          summary: `Snowball / high-winrate items: ${distinctPicked.slice(0, 2).map((c) => c.meta.name).join(' → ')}`,
+          winRate: estWr,
+          items: {
+            starting,
+            early: standardItems.early,
+            core: coreHigh,
+            late: standardItems.late.filter((i) => !coreIds.has(i.id) && !highCompSet.has(i.id)),
+          },
+        });
+      }
     }
   }
 
@@ -1085,9 +1196,11 @@ async function runLiveSync(args) {
   const latestPatch = versions[0]?.name ?? 'Current';
 
   const itemMap = new Map();
+  const slugToItemId = new Map();
   for (const item of c.items ?? []) {
     const slug = cleanSlug(item.shortName || item.name, 'item_');
     if (!slug) continue;
+    slugToItemId.set(slug, item.id);
     itemMap.set(item.id, {
       id: item.id,
       name: item.displayName || slug.replace(/_/g, ' '),
@@ -1096,6 +1209,17 @@ async function runLiveSync(args) {
       isRecipe: Boolean(item.stat?.isRecipe),
       componentIds: (item.components ?? []).map((cmp) => cmp.componentId).filter(Boolean),
     });
+  }
+  // Enrich componentIds using UPGRADE_COMPONENT_SLUGS fallback so sub-items (Yasha, Crystalys, Basher, etc.) are always deduped
+  for (const meta of itemMap.values()) {
+    const extraSlugs = UPGRADE_COMPONENT_SLUGS[meta.shortName];
+    if (!extraSlugs) continue;
+    const merged = new Set(meta.componentIds);
+    for (const cmpSlug of extraSlugs) {
+      const cmpId = slugToItemId.get(cmpSlug);
+      if (cmpId) merged.add(cmpId);
+    }
+    meta.componentIds = [...merged];
   }
 
   const abilityMap = new Map((c.abilities ?? []).map((a) => [a.id, a]));
