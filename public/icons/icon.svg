@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10141D" />
+      <stop offset="100%" stop-color="#050608" />
+    </linearGradient>
+    <linearGradient id="gold" x1="120" y1="96" x2="392" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6D588" />
+      <stop offset="55%" stop-color="#E5B552" />
+      <stop offset="100%" stop-color="#A67A28" />
+    </linearGradient>
+    <linearGradient id="crimson" x1="196" y1="196" x2="316" y2="316" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F16B5E" />
+      <stop offset="100%" stop-color="#B83227" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" stroke="#E5B552" stroke-opacity="0.22" stroke-width="6" />
+  <path d="M256 92L394 172V340L256 420L118 340V172L256 92Z" fill="#0B0E14" stroke="url(#gold)" stroke-width="20" stroke-linejoin="round" />
+  <path d="M256 144L348 197V315L256 368L164 315V197L256 144Z" stroke="#E5B552" stroke-opacity="0.28" stroke-width="6" stroke-linejoin="round" />
+  <path d="M256 184L328 256L256 328L184 256L256 184Z" fill="url(#crimson)" stroke="#F6D588" stroke-width="8" stroke-linejoin="round" />
+  <path d="M256 218L294 256L256 294L218 256L256 218Z" fill="#080A0F" fill-opacity="0.32" />
+</svg>
