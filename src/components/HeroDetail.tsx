@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { BuildPath, HeroBuild, PositionId } from '../types/builds';
 import { formatPct, POSITION_META } from '../utils/format';
+import {
+  findHeroRoleTier,
+  TIER_META,
+  type RoleTierList,
+} from '../utils/tierList';
 import { BuildPathSelector } from './BuildPathSelector';
 import { HeroNotesCard } from './HeroNotesCard';
 import { ItemProgression } from './ItemProgression';
@@ -11,26 +16,47 @@ import { TalentTree } from './TalentTree';
 
 interface HeroDetailProps {
   hero: HeroBuild;
+  initialPosition?: PositionId | null;
+  roleTierLists?: Record<PositionId, RoleTierList> | null;
   note: string;
   onChangeNote: (text: string) => void;
 }
 
-export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
+export function HeroDetail({
+  hero,
+  initialPosition,
+  roleTierLists,
+  note,
+  onChangeNote,
+}: HeroDetailProps) {
+  const resolveStartPosition = (): PositionId =>
+    initialPosition && hero.positions[initialPosition]
+      ? initialPosition
+      : hero.defaultPosition;
+
   const [selectedPosition, setSelectedPosition] = useState<PositionId>(
-    hero.defaultPosition,
+    resolveStartPosition,
   );
   const [selectedPathId, setSelectedPathId] = useState<string>('standard');
   const [portraitFailed, setPortraitFailed] = useState(false);
 
   useEffect(() => {
-    setSelectedPosition(hero.defaultPosition);
+    setSelectedPosition(
+      initialPosition && hero.positions[initialPosition]
+        ? initialPosition
+        : hero.defaultPosition,
+    );
     setSelectedPathId('standard');
     setPortraitFailed(false);
-  }, [hero.id, hero.defaultPosition]);
+  }, [hero.id, hero.defaultPosition, initialPosition, hero.positions]);
 
   const activeBuild = hero.positions[selectedPosition];
   const posMeta = POSITION_META[selectedPosition];
   const defaultMeta = POSITION_META[hero.defaultPosition];
+  const roleTier = useMemo(
+    () => findHeroRoleTier(roleTierLists ?? null, hero.id, selectedPosition),
+    [roleTierLists, hero.id, selectedPosition],
+  );
 
   const availablePaths = useMemo<BuildPath[]>(() => {
     if (!activeBuild) return [];
@@ -94,11 +120,20 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
-              {posMeta.shortLabel} · {posMeta.label}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#E5B552] truncate">
+                {posMeta.shortLabel} · {posMeta.label}
+              </span>
+              {roleTier && (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-black leading-none border shrink-0 ${TIER_META[roleTier.tier].badgeClass}`}
+                >
+                  {roleTier.tier} · #{roleTier.rank}
+                </span>
+              )}
+            </div>
             {activeBuild && (
-              <span className="text-[11px] text-[#98A2B3] tabular-nums">
+              <span className="text-[11px] text-[#98A2B3] tabular-nums shrink-0">
                 {activeBuild.matchCount.toLocaleString('en-US')} games
               </span>
             )}

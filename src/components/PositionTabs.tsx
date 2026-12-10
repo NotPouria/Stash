@@ -34,7 +34,7 @@ export const PositionTabs = memo(function PositionTabs({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onSelectPosition(pos)}
-            className={`min-h-[54px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
+            className={`min-w-0 min-h-[54px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
               isSelected
                 ? 'bg-[#181B22] border-[#E5B552]/75 text-[#F4F6FA]'
                 : sufficient

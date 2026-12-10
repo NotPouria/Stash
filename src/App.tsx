@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Header } from './components/Header';
+import { Header, type HomeTab } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
 import {
@@ -7,18 +7,59 @@ import {
   type AttributeFilterValue,
 } from './components/SearchAndFilterBar';
 import { SettingsModal } from './components/SettingsModal';
+import {
+  TierControlsBar,
+  TierListView,
+  type TierFilterValue,
+} from './components/TierListView';
 import { useAssetPrecache } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWakeLock } from './hooks/useWakeLock';
-import type { HeroBuild } from './types/builds';
+import type { HeroBuild, PositionId } from './types/builds';
 import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
+import {
+  computeAllRoleTierLists,
+  type TierSortMode,
+} from './utils/tierList';
 
-function parseHeroSlugFromHash(): string | null {
-  const match = window.location.hash.match(/^#hero\/([a-z0-9_]+)$/i);
-  return match ? match[1].toLowerCase() : null;
+interface HashRoute {
+  heroSlug: string | null;
+  heroPos: PositionId | null;
+  tab: HomeTab;
+  tierRole: PositionId | null;
 }
+
+function parsePosition(raw?: string): PositionId | null {
+  const num = Number(raw);
+  return num >= 1 && num <= 5 ? (num as PositionId) : null;
+}
+
+function parseHashRoute(): HashRoute {
+  const hash = window.location.hash;
+  const heroMatch = hash.match(/^#hero\/([a-z0-9_]+)(?:\/([1-5]))?$/i);
+  if (heroMatch) {
+    return {
+      heroSlug: heroMatch[1].toLowerCase(),
+      heroPos: parsePosition(heroMatch[2]),
+      tab: 'heroes',
+      tierRole: null,
+    };
+  }
+  const tierMatch = hash.match(/^#tiers(?:\/([1-5]))?$/i);
+  if (tierMatch) {
+    return {
+      heroSlug: null,
+      heroPos: null,
+      tab: 'tiers',
+      tierRole: parsePosition(tierMatch[1]),
+    };
+  }
+  return { heroSlug: null, heroPos: null, tab: 'heroes', tierRole: null };
+}
+
+const SORT_CYCLE: TierSortMode[] = ['meta', 'winRate', 'pickRate'];
 
 export default function App() {
   const { data, loading, refreshing, error, fromCache, refresh } = useBuilds();
@@ -28,18 +69,37 @@ export default function App() {
   const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
     useHeroNotes();
 
+  const initialRoute = useMemo(() => parseHashRoute(), []);
+
+  const [homeTab, setHomeTab] = useState<HomeTab>(initialRoute.tab);
+  const [tierRole, setTierRole] = useState<PositionId>(
+    initialRoute.tierRole ?? 1,
+  );
+  const [tierFilter, setTierFilter] = useState<TierFilterValue>('ALL');
+  const [tierSort, setTierSort] = useState<TierSortMode>('meta');
+
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [attrFilter, setAttrFilter] = useState<AttributeFilterValue>('all_filter');
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(() =>
-    parseHeroSlugFromHash(),
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(
+    initialRoute.heroSlug,
   );
+  const [selectedPosOverride, setSelectedPosOverride] =
+    useState<PositionId | null>(initialRoute.heroPos);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     const onHashChange = () => {
-      setSelectedSlug(parseHeroSlugFromHash());
+      const next = parseHashRoute();
+      setSelectedSlug(next.heroSlug);
+      setSelectedPosOverride(next.heroPos);
+      if (!next.heroSlug) {
+        setHomeTab(next.tab);
+        if (next.tierRole) {
+          setTierRole(next.tierRole);
+        }
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -56,6 +116,24 @@ export default function App() {
     [data],
   );
 
+  const roleTierLists = useMemo(
+    () => (data ? computeAllRoleTierLists(data.heroes) : null),
+    [data],
+  );
+
+  const activeTierList = roleTierLists ? roleTierLists[tierRole] : null;
+
+  const tierCounts = useMemo(
+    () => ({
+      S: activeTierList?.byTier.S.length ?? 0,
+      A: activeTierList?.byTier.A.length ?? 0,
+      B: activeTierList?.byTier.B.length ?? 0,
+      C: activeTierList?.byTier.C.length ?? 0,
+      D: activeTierList?.byTier.D.length ?? 0,
+    }),
+    [activeTierList],
+  );
+
   const selectedHero = useMemo<HeroBuild | null>(() => {
     if (!selectedSlug || !data) return null;
     return (
@@ -68,17 +146,70 @@ export default function App() {
     [heroIndex, deferredQuery, attrFilter],
   );
 
-  const handleSelectHero = useCallback((hero: HeroBuild) => {
+  const handleSelectHero = useCallback((hero: HeroBuild, pos?: PositionId) => {
     setSelectedSlug(hero.shortName);
-    window.location.hash = `hero/${hero.shortName}`;
+    setSelectedPosOverride(pos ?? null);
+    window.location.hash = pos
+      ? `hero/${hero.shortName}/${pos}`
+      : `hero/${hero.shortName}`;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   const handleBack = useCallback(() => {
     setSelectedSlug(null);
-    if (window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setSelectedPosOverride(null);
+    if (homeTab === 'tiers') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
+      );
+    } else if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search,
+      );
     }
+  }, [homeTab, tierRole]);
+
+  const handleChangeHomeTab = useCallback(
+    (tab: HomeTab) => {
+      setHomeTab(tab);
+      if (tab === 'tiers') {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
+        );
+      } else {
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search,
+        );
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [tierRole],
+  );
+
+  const handleSelectTierRole = useCallback((pos: PositionId) => {
+    setTierRole(pos);
+    setTierFilter('ALL');
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#tiers/${pos}`,
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleCycleTierSort = useCallback(() => {
+    setTierSort((prev) => {
+      const nextIdx = (SORT_CYCLE.indexOf(prev) + 1) % SORT_CYCLE.length;
+      return SORT_CYCLE[nextIdx];
+    });
   }, []);
 
   const handleRefresh = useCallback(async () => {
@@ -97,6 +228,8 @@ export default function App() {
         <Header
           selectedHero={selectedHero}
           onBack={handleBack}
+          homeTab={homeTab}
+          onChangeHomeTab={handleChangeHomeTab}
           dataset={data}
           fromCache={fromCache}
           online={online}
@@ -107,13 +240,25 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {!selectedHero && data && (
+        {!selectedHero && data && homeTab === 'heroes' && (
           <SearchAndFilterBar
             query={query}
             onQueryChange={setQuery}
             attrFilter={attrFilter}
             onAttrFilterChange={setAttrFilter}
             totalShown={filteredHeroes.length}
+          />
+        )}
+
+        {!selectedHero && data && homeTab === 'tiers' && (
+          <TierControlsBar
+            selectedRole={tierRole}
+            onSelectRole={handleSelectTierRole}
+            tierFilter={tierFilter}
+            onTierFilterChange={setTierFilter}
+            sortMode={tierSort}
+            onCycleSort={handleCycleTierSort}
+            tierCounts={tierCounts}
           />
         )}
       </header>
@@ -153,8 +298,18 @@ export default function App() {
         ) : selectedHero ? (
           <HeroDetail
             hero={selectedHero}
+            initialPosition={selectedPosOverride}
+            roleTierLists={roleTierLists}
             note={getNote(selectedHero.id)}
             onChangeNote={(text) => updateNote(selectedHero.id, text)}
+          />
+        ) : homeTab === 'tiers' && activeTierList && data ? (
+          <TierListView
+            roleTierList={activeTierList}
+            tierFilter={tierFilter}
+            sortMode={tierSort}
+            patch={data.patch}
+            onSelectHero={handleSelectHero}
           />
         ) : (
           <HeroGrid
