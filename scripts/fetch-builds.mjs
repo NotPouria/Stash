@@ -74,6 +74,153 @@ const BOOT_SLUGS = new Set([
   'boots_of_bearing',
 ]);
 
+const SKIP_DUPLICATE_ABILITIES = new Set([
+  'nevermore_shadowraze2',
+  'nevermore_shadowraze3',
+  'invoker_empty1',
+  'invoker_empty2',
+]);
+
+const ARCHETYPE_DEFS = [
+  {
+    id: 'magic',
+    name: 'Magic / Spell',
+    tag: 'Spell',
+    summaryPrefix: 'Spell-focused build around',
+    preferredBoots: ['travel_boots', 'arcane_boots', 'power_treads', 'tranquil_boots'],
+    items: new Set([
+      'kaya_and_sange',
+      'yasha_and_kaya',
+      'witch_blade',
+      'devastator',
+      'octarine_core',
+      'shivas_guard',
+      'ethereal_blade',
+      'cyclone',
+      'wind_waker',
+      'dagon',
+      'dagon_2',
+      'dagon_3',
+      'dagon_4',
+      'dagon_5',
+      'veil_of_discord',
+      'bloodstone',
+      'ultimate_scepter',
+      'phylactery',
+      'khanda',
+      'rod_of_atos',
+      'gungir',
+      'aether_lens',
+      'sheepstick',
+      'refresher',
+      'arcane_blink',
+      'meteor_hammer',
+      'spirit_vessel',
+    ]),
+  },
+  {
+    id: 'physical',
+    name: 'Physical / Fight',
+    tag: 'Physical',
+    summaryPrefix: 'Right-click & skirmish build around',
+    preferredBoots: ['power_treads', 'phase_boots', 'travel_boots'],
+    items: new Set([
+      'desolator',
+      'greater_crit',
+      'lesser_crit',
+      'butterfly',
+      'monkey_king_bar',
+      'satanic',
+      'skadi',
+      'diffusal_blade',
+      'disperser',
+      'sange_and_yasha',
+      'manta',
+      'silver_edge',
+      'invis_sword',
+      'armlet',
+      'harpoon',
+      'echo_sabre',
+      'orchid',
+      'bloodthorn',
+      'nullifier',
+      'assault',
+      'basher',
+      'abyssal_blade',
+      'hurricane_pike',
+      'dragon_lance',
+      'mask_of_madness',
+      'mage_slayer',
+      'swift_blink',
+    ]),
+  },
+  {
+    id: 'farming',
+    name: 'Greedy / Farm',
+    tag: 'Farm',
+    summaryPrefix: 'Scaling farm route around',
+    preferredBoots: ['power_treads', 'phase_boots', 'travel_boots'],
+    items: new Set([
+      'bfury',
+      'radiance',
+      'maelstrom',
+      'mjollnir',
+      'hand_of_midas',
+      'mask_of_madness',
+    ]),
+  },
+  {
+    id: 'tank',
+    name: 'Tank / Aura',
+    tag: 'Tank',
+    summaryPrefix: 'Frontline & team aura build around',
+    preferredBoots: ['phase_boots', 'guardian_greaves', 'arcane_boots', 'boots_of_bearing'],
+    items: new Set([
+      'pipe',
+      'crimson_guard',
+      'guardian_greaves',
+      'mekansm',
+      'vladmir',
+      'blade_mail',
+      'vanguard',
+      'heart',
+      'eternal_shroud',
+      'lotus_orb',
+      'heavens_halberd',
+      'shivas_guard',
+      'assault',
+      'boots_of_bearing',
+      'overwhelming_blink',
+    ]),
+  },
+  {
+    id: 'utility',
+    name: 'Utility / Save',
+    tag: 'Utility',
+    summaryPrefix: 'Team utility & save route around',
+    preferredBoots: ['arcane_boots', 'tranquil_boots', 'boots_of_bearing', 'guardian_greaves'],
+    items: new Set([
+      'glimmer_cape',
+      'force_staff',
+      'solar_crest',
+      'pavise',
+      'spirit_vessel',
+      'lotus_orb',
+      'aeon_disk',
+      'ghost',
+      'cyclone',
+      'holy_locket',
+      'boots_of_bearing',
+      'guardian_greaves',
+      'pipe',
+      'wind_waker',
+      'aether_lens',
+    ]),
+  },
+];
+
+const FLEX_ANCHOR_ITEMS = new Set(['black_king_bar', 'blink', 'aghanims_shard']);
+
 const heroIconUrl = (slug) => `${VALVE_CDN_BASE}/heroes/${slug}.png`;
 const itemIconUrl = (slug) => `${VALVE_CDN_BASE}/items/${slug}.png`;
 const abilityIconUrl = (slug) => `${VALVE_CDN_BASE}/abilities/${slug}.png`;
@@ -347,11 +494,13 @@ function weightedAverageLevel(rows, abilityId) {
 function extractHeroAbilities(rawHero, abilityMap) {
   const slots = [...(rawHero.abilities ?? [])].sort((a, b) => a.slot - b.slot);
   const basic = [];
+  const seenNames = new Set();
   let ultimate = null;
 
   for (const entry of slots) {
     const ab = abilityMap.get(entry.abilityId);
     if (!ab || !ab.name || ab.name === 'generic_hidden' || ab.isTalent) continue;
+    if (SKIP_DUPLICATE_ABILITIES.has(ab.name)) continue;
     const stat = ab.stat ?? {};
     if (stat.isInnate || stat.isGrantedByShard || stat.isGrantedByScepter || stat.maxLevel === 0) {
       continue;
@@ -368,6 +517,9 @@ function extractHeroAbilities(rawHero, abilityMap) {
     if (isUlt && !ultimate) {
       ultimate = meta;
     } else if (!isUlt && basic.length < 3) {
+      const normName = displayName.trim().toLowerCase();
+      if (seenNames.has(normName)) continue;
+      seenNames.add(normName);
       basic.push(meta);
     }
   }
@@ -420,10 +572,12 @@ function synthesizeSkillOrder(abilities, minRows, maxRows) {
     const maxAllowedRank = Math.min(4, Math.ceil(heroLevel / 2));
     let chosen = null;
 
+    // Early unlocking (Lv 1-3): prefer unlocking skills in their observed first-point order
     if (heroLevel <= 3) {
       chosen = unlockOrder.find((b) => (levelsTaken.get(b.key) ?? 0) === 0);
     }
 
+    // Otherwise invest in the highest-priority maxOrder skill that is legal at this level
     if (!chosen) {
       chosen = maxOrder.find((b) => (levelsTaken.get(b.key) ?? 0) < maxAllowedRank);
     }
@@ -470,6 +624,7 @@ function normalizeTalents(rawHero, talentRows, abilityMap) {
   for (const lv of tierLevels) {
     const pair = byTier.get(lv);
     if (!pair || pair.length < 2) continue;
+    // Valve/STRATZ convention: even slot (0,2,4,6) is Right; odd slot (1,3,5,7) is Left
     const rightRaw = pair[0];
     const leftRaw = pair[1];
     const total = Math.max(1, leftRaw.matches + rightRaw.matches);
@@ -501,7 +656,56 @@ function normalizeTalents(rawHero, talentRows, abilityMap) {
   return tiers;
 }
 
-function normalizeItems(startRows, bootRows, fullRows, posMatches, itemMap) {
+function collectComponentTree(itemIds, itemMap) {
+  const components = new Set();
+  const stack = [];
+  for (const id of itemIds) {
+    const meta = itemMap.get(id);
+    if (!meta) continue;
+    for (const cmpId of meta.componentIds ?? []) {
+      stack.push(cmpId);
+    }
+  }
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (components.has(cur)) continue;
+    components.add(cur);
+    const meta = itemMap.get(cur);
+    if (!meta) continue;
+    for (const cmpId of meta.componentIds ?? []) {
+      stack.push(cmpId);
+    }
+  }
+  return components;
+}
+
+function toItemEntry(c) {
+  return {
+    id: c.meta.id,
+    name: c.meta.name,
+    shortName: c.meta.shortName,
+    cost: c.meta.cost,
+    iconUrl: itemIconUrl(c.meta.shortName),
+    avgMinute: c.avgMinute,
+    pickRate: round1(c.share * 100),
+    winRate: c.winRate,
+  };
+}
+
+function dominantArchetypeId(coreItems) {
+  let bestId = null;
+  let bestHits = 0;
+  for (const arch of ARCHETYPE_DEFS) {
+    const hits = coreItems.filter((it) => arch.items.has(it.shortName)).length;
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestId = arch.id;
+    }
+  }
+  return bestId;
+}
+
+function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWinRate, itemMap) {
   const startBase = Math.max(
     posMatches,
     ...startRows.filter((r) => !r.wasGiven).map((r) => r.matchCount || 0),
@@ -537,9 +741,10 @@ function normalizeItems(startRows, bootRows, fullRows, posMatches, itemMap) {
     });
   }
 
-  const topBoot = [...bootRows]
+  const validBoots = [...bootRows]
     .filter((r) => itemMap.has(r.itemId) && r.matchCount > 0)
-    .sort((a, b) => b.matchCount - a.matchCount)[0];
+    .sort((a, b) => b.matchCount - a.matchCount);
+  const topBoot = validBoots[0] ?? null;
 
   const fullAgg = new Map();
   for (const row of fullRows) {
@@ -561,6 +766,7 @@ function normalizeItems(startRows, bootRows, fullRows, posMatches, itemMap) {
       const meta = itemMap.get(itemId);
       return {
         meta,
+        count: agg.count,
         share: agg.count / fullBase,
         winRate: round1((agg.wins / Math.max(1, agg.count)) * 100),
         avgMinute: weightedMedian(agg.minutes),
@@ -568,81 +774,291 @@ function normalizeItems(startRows, bootRows, fullRows, posMatches, itemMap) {
     })
     .filter((c) => c.share >= 0.04);
 
-  const early = [];
-  const usedIds = new Set();
+  const buildStandardPhases = (bootRow) => {
+    const early = [];
+    const usedIds = new Set();
 
-  if (topBoot) {
-    const bootMeta = itemMap.get(topBoot.itemId);
-    if (bootMeta) {
-      usedIds.add(bootMeta.id);
-      early.push({
-        id: bootMeta.id,
-        name: bootMeta.name,
-        shortName: bootMeta.shortName,
-        cost: bootMeta.cost,
-        iconUrl: itemIconUrl(bootMeta.shortName),
-        avgMinute: Math.max(3, Math.round((topBoot.timeAverage ?? 420) / 60)),
+    if (bootRow) {
+      const bootMeta = itemMap.get(bootRow.itemId);
+      if (bootMeta) {
+        usedIds.add(bootMeta.id);
+        early.push({
+          id: bootMeta.id,
+          name: bootMeta.name,
+          shortName: bootMeta.shortName,
+          cost: bootMeta.cost,
+          iconUrl: itemIconUrl(bootMeta.shortName),
+          avgMinute: Math.max(3, Math.round((bootRow.timeAverage ?? 420) / 60)),
+        });
+      }
+    }
+
+    const corePool = candidates
+      .filter((x) => !usedIds.has(x.meta.id) && !BOOT_SLUGS.has(x.meta.shortName) && x.meta.cost >= 1700 && x.share >= 0.14)
+      .sort((a, b) => b.share - a.share);
+
+    // Pick top 6 completed core items while stripping sub-components of already picked upgrades
+    const corePicked = [];
+    const pickedCompIds = new Set();
+    for (const cand of corePool) {
+      if (corePicked.length >= 6) break;
+      if (pickedCompIds.has(cand.meta.id)) continue;
+      const candComps = collectComponentTree([cand.meta.id], itemMap);
+      // Remove any previously picked sub-component now superseded by this full upgrade
+      for (let i = corePicked.length - 1; i >= 0; i -= 1) {
+        if (candComps.has(corePicked[i].meta.id) && corePicked[i].meta.cost < cand.meta.cost) {
+          corePicked.splice(i, 1);
+        }
+      }
+      corePicked.push(cand);
+      for (const id of candComps) pickedCompIds.add(id);
+    }
+
+    const coreComponentIds = collectComponentTree(corePicked.map((x) => x.meta.id), itemMap);
+
+    for (const c of candidates
+      .filter(
+        (x) =>
+          !usedIds.has(x.meta.id) &&
+          !BOOT_SLUGS.has(x.meta.shortName) &&
+          !coreComponentIds.has(x.meta.id) &&
+          x.meta.cost >= 200 &&
+          x.meta.cost <= 2200 &&
+          x.avgMinute <= 14 &&
+          x.share >= 0.14,
+      )
+      .sort((a, b) => a.avgMinute - b.avgMinute)) {
+      if (early.length >= 6) break;
+      usedIds.add(c.meta.id);
+      early.push(toItemEntry(c));
+    }
+
+    const core = corePicked
+      .filter((x) => !usedIds.has(x.meta.id))
+      .sort((a, b) => a.avgMinute - b.avgMinute)
+      .slice(0, 6)
+      .map((c) => {
+        usedIds.add(c.meta.id);
+        return toItemEntry(c);
+      });
+
+    const latePool = candidates
+      .filter(
+        (x) =>
+          !usedIds.has(x.meta.id) &&
+          !BOOT_SLUGS.has(x.meta.shortName) &&
+          !coreComponentIds.has(x.meta.id) &&
+          x.meta.cost >= 1400,
+      )
+      .sort((a, b) => b.share - a.share);
+
+    const latePicked = [];
+    const lateCompIds = new Set();
+    for (const cand of latePool) {
+      if (latePicked.length >= 6) break;
+      if (lateCompIds.has(cand.meta.id)) continue;
+      latePicked.push(cand);
+      for (const id of collectComponentTree([cand.meta.id], itemMap)) lateCompIds.add(id);
+    }
+
+    return {
+      starting,
+      early,
+      core,
+      late: latePicked.map(toItemEntry),
+    };
+  };
+
+  const standardItems = buildStandardPhases(topBoot);
+  const stdCoreNames = standardItems.core.slice(0, 2).map((i) => i.name).join(' → ');
+  const paths = [
+    {
+      id: 'standard',
+      name: 'Meta Build',
+      tag: 'Popular',
+      summary: stdCoreNames ? `Most popular progression: ${stdCoreNames}` : 'Most popular progression for this role.',
+      winRate: posWinRate,
+      items: standardItems,
+    },
+  ];
+
+  // Discover up to 2 genuine alternative Build Paths from distinct item archetypes in STRATZ data
+  const stdCoreSlugs = new Set(standardItems.core.map((i) => i.shortName));
+  const primaryArchId = dominantArchetypeId(standardItems.core);
+  const bootTotal = Math.max(1, validBoots.reduce((s, b) => s + b.matchCount, 0));
+
+  const archCandidates = [];
+  for (const arch of ARCHETYPE_DEFS) {
+    if (arch.id === primaryArchId) continue;
+    const distinctMatches = candidates
+      .filter(
+        (c) =>
+          !BOOT_SLUGS.has(c.meta.shortName) &&
+          c.meta.cost >= 1700 &&
+          c.share >= 0.055 &&
+          arch.items.has(c.meta.shortName) &&
+          !stdCoreSlugs.has(c.meta.shortName),
+      )
+      .sort((a, b) => b.share - a.share);
+
+    if (distinctMatches.length < 2) continue;
+
+    // Pick top archetype core items + essential hero flex items (e.g. Blink / BKB if >= 35% share)
+    const archCorePool = [
+      ...distinctMatches.slice(0, 4),
+      ...candidates
+        .filter(
+          (c) =>
+            !distinctMatches.slice(0, 4).some((d) => d.meta.id === c.meta.id) &&
+            (arch.items.has(c.meta.shortName) || (FLEX_ANCHOR_ITEMS.has(c.meta.shortName) && c.share >= 0.35)) &&
+            c.meta.cost >= 1400 &&
+            c.share >= 0.1,
+        )
+        .sort((a, b) => b.share - a.share)
+        .slice(0, 2),
+    ];
+
+    const corePicked = [];
+    const compSet = new Set();
+    for (const c of archCorePool) {
+      if (corePicked.length >= 6) break;
+      if (compSet.has(c.meta.id)) continue;
+      const candComps = collectComponentTree([c.meta.id], itemMap);
+      for (let i = corePicked.length - 1; i >= 0; i -= 1) {
+        if (candComps.has(corePicked[i].meta.id) && corePicked[i].meta.cost < c.meta.cost) {
+          corePicked.splice(i, 1);
+        }
+      }
+      corePicked.push(c);
+      for (const id of candComps) compSet.add(id);
+    }
+
+    const coreSorted = corePicked.sort((a, b) => a.avgMinute - b.avgMinute).map(toItemEntry);
+    const coreIdSet = new Set(coreSorted.map((i) => i.id));
+    const coreSlugSet = new Set(coreSorted.map((i) => i.shortName));
+    const diffCount = [...coreSlugSet].filter((s) => !stdCoreSlugs.has(s)).length;
+    if (diffCount < 2) continue;
+
+    // Pick a boot that fits this archetype if players actually buy it (>= 10% boot share)
+    const archBoot =
+      validBoots.find((b) => {
+        const meta = itemMap.get(b.itemId);
+        return meta && b.matchCount / bootTotal >= 0.1 && arch.preferredBoots.includes(meta.shortName);
+      }) ?? topBoot;
+
+    const earlyAlt = [];
+    if (archBoot) {
+      const bm = itemMap.get(archBoot.itemId);
+      if (bm) {
+        earlyAlt.push({
+          id: bm.id,
+          name: bm.name,
+          shortName: bm.shortName,
+          cost: bm.cost,
+          iconUrl: itemIconUrl(bm.shortName),
+          avgMinute: Math.max(3, Math.round((archBoot.timeAverage ?? 420) / 60)),
+        });
+      }
+    }
+    for (const e of standardItems.early) {
+      if (earlyAlt.length >= 6) break;
+      if (!BOOT_SLUGS.has(e.shortName) && !coreIdSet.has(e.id) && !compSet.has(e.id)) {
+        earlyAlt.push(e);
+      }
+    }
+
+    const lateAlt = candidates
+      .filter(
+        (c) =>
+          !coreIdSet.has(c.meta.id) &&
+          !compSet.has(c.meta.id) &&
+          !BOOT_SLUGS.has(c.meta.shortName) &&
+          c.meta.cost >= 1400 &&
+          (arch.items.has(c.meta.shortName) || c.share >= 0.12),
+      )
+      .sort((a, b) => {
+        const aHit = arch.items.has(a.meta.shortName) ? 1 : 0;
+        const bHit = arch.items.has(b.meta.shortName) ? 1 : 0;
+        return bHit - aHit || b.winRate - a.winRate;
+      })
+      .slice(0, 6)
+      .map(toItemEntry);
+
+    const score = distinctMatches.slice(0, 3).reduce((s, c) => s + c.share, 0);
+    const estWr = round1(
+      distinctMatches.slice(0, 3).reduce((s, c) => s + c.winRate * c.count, 0) /
+        Math.max(1, distinctMatches.slice(0, 3).reduce((s, c) => s + c.count, 0)),
+    );
+    const anchorNames = distinctMatches.slice(0, 2).map((c) => c.meta.name).join(' → ');
+
+    archCandidates.push({
+      score,
+      path: {
+        id: arch.id,
+        name: arch.name,
+        tag: arch.tag,
+        summary: `${arch.summaryPrefix} ${anchorNames}`,
+        winRate: estWr,
+        items: {
+          starting,
+          early: earlyAlt,
+          core: coreSorted,
+          late: lateAlt,
+        },
+      },
+    });
+  }
+
+  archCandidates
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .forEach((entry) => paths.push(entry.path));
+
+  // If no distinct archetype qualified, offer a High Winrate path when strong alt items exist
+  if (paths.length === 1) {
+    const highWrDistinct = candidates
+      .filter(
+        (c) =>
+          !BOOT_SLUGS.has(c.meta.shortName) &&
+          !stdCoreSlugs.has(c.meta.shortName) &&
+          c.meta.cost >= 2000 &&
+          c.share >= 0.06 &&
+          c.winRate >= posWinRate + 2.5,
+      )
+      .sort((a, b) => b.winRate - a.winRate)
+      .slice(0, 3);
+
+    if (highWrDistinct.length >= 2) {
+      const coreHigh = [
+        ...highWrDistinct,
+        ...candidates
+          .filter((c) => stdCoreSlugs.has(c.meta.shortName) && c.share >= 0.35)
+          .sort((a, b) => b.share - a.share)
+          .slice(0, 2),
+      ]
+        .sort((a, b) => a.avgMinute - b.avgMinute)
+        .map(toItemEntry);
+      const coreIds = new Set(coreHigh.map((i) => i.id));
+      const estWr = round1(
+        highWrDistinct.reduce((s, c) => s + c.winRate, 0) / highWrDistinct.length,
+      );
+      paths.push({
+        id: 'high_wr',
+        name: 'High Winrate',
+        tag: 'High WR',
+        summary: `Snowball / high-winrate items: ${highWrDistinct.slice(0, 2).map((c) => c.meta.name).join(' → ')}`,
+        winRate: estWr,
+        items: {
+          starting,
+          early: standardItems.early,
+          core: coreHigh,
+          late: standardItems.late.filter((i) => !coreIds.has(i.id)),
+        },
       });
     }
   }
 
-  for (const c of candidates
-    .filter((x) => !usedIds.has(x.meta.id) && !BOOT_SLUGS.has(x.meta.shortName) && x.meta.cost >= 200 && x.meta.cost <= 2200 && x.avgMinute <= 14 && x.share >= 0.14)
-    .sort((a, b) => a.avgMinute - b.avgMinute)) {
-    if (early.length >= 6) break;
-    usedIds.add(c.meta.id);
-    early.push({
-      id: c.meta.id,
-      name: c.meta.name,
-      shortName: c.meta.shortName,
-      cost: c.meta.cost,
-      iconUrl: itemIconUrl(c.meta.shortName),
-      avgMinute: c.avgMinute,
-      pickRate: round1(c.share * 100),
-      winRate: c.winRate,
-    });
-  }
-
-  const coreRaw = candidates
-    .filter((x) => !usedIds.has(x.meta.id) && !BOOT_SLUGS.has(x.meta.shortName) && x.meta.cost >= 1700 && x.share >= 0.16)
-    .sort((a, b) => b.share - a.share)
-    .slice(0, 6);
-
-  const coreComponentIds = new Set(coreRaw.flatMap((x) => x.meta.componentIds));
-  const core = coreRaw
-    .filter((x) => !coreComponentIds.has(x.meta.id))
-    .sort((a, b) => a.avgMinute - b.avgMinute)
-    .slice(0, 6)
-    .map((c) => {
-      usedIds.add(c.meta.id);
-      return {
-        id: c.meta.id,
-        name: c.meta.name,
-        shortName: c.meta.shortName,
-        cost: c.meta.cost,
-        iconUrl: itemIconUrl(c.meta.shortName),
-        avgMinute: c.avgMinute,
-        pickRate: round1(c.share * 100),
-        winRate: c.winRate,
-      };
-    });
-
-  const late = candidates
-    .filter((x) => !usedIds.has(x.meta.id) && !BOOT_SLUGS.has(x.meta.shortName) && x.meta.cost >= 1400 && !coreComponentIds.has(x.meta.id))
-    .sort((a, b) => b.share - a.share)
-    .slice(0, 6)
-    .map((c) => ({
-      id: c.meta.id,
-      name: c.meta.name,
-      shortName: c.meta.shortName,
-      cost: c.meta.cost,
-      iconUrl: itemIconUrl(c.meta.shortName),
-      avgMinute: c.avgMinute,
-      pickRate: round1(c.share * 100),
-      winRate: c.winRate,
-    }));
-
-  return { starting, early, core, late };
+  return { items: standardItems, buildPaths: paths };
 }
 
 async function runLiveSync(args) {
@@ -743,11 +1159,12 @@ async function runLiveSync(args) {
 
       if (!sufficient && rec.matches < 30) continue;
 
-      const items = normalizeItems(
+      const { items, buildPaths } = normalizeItemsAndPaths(
         stats[`s${p}`] ?? [],
         stats[`b${p}`] ?? [],
         stats[`f${p}`] ?? [],
         rec.matches,
+        winRate,
         itemMap,
       );
       const skillOrder = synthesizeSkillOrder(
@@ -768,6 +1185,7 @@ async function runLiveSync(args) {
         items,
         skillOrder,
         talents,
+        buildPaths,
       };
     }
 
@@ -948,7 +1366,27 @@ function mkTalent(level, leftName, leftPick, leftWr, rightName, rightPick, right
   };
 }
 
-function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, talents, sufficientData = true) {
+function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, talents, extraPaths = [], sufficientData = true) {
+  const defaultSkillOrder = mkSkillSteps(abilities, skillKeys);
+  const stdCoreNames = items.core.slice(0, 2).map((i) => i.name).join(' → ');
+  const buildPaths = [
+    {
+      id: 'standard',
+      name: 'Meta Build',
+      tag: 'Popular',
+      summary: stdCoreNames ? `Most popular progression: ${stdCoreNames}` : 'Standard progression for this role.',
+      winRate,
+      items,
+      skillOrder: defaultSkillOrder,
+      talents,
+    },
+    ...extraPaths.map(({ skillKeys: pathSkillKeys, ...rest }) => ({
+      ...rest,
+      skillOrder: pathSkillKeys ? mkSkillSteps(abilities, pathSkillKeys) : defaultSkillOrder,
+      talents: rest.talents ?? talents,
+    })),
+  ];
+
   return {
     position: pos,
     label: POSITION_META[pos].label,
@@ -958,8 +1396,9 @@ function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, 
     pickRate,
     winRate,
     items,
-    skillOrder: mkSkillSteps(abilities, skillKeys),
+    skillOrder: defaultSkillOrder,
     talents,
+    buildPaths,
   };
 }
 
@@ -1004,6 +1443,22 @@ function buildMockDataset() {
           abilities,
           ['Q', 'W', 'Q', 'E', 'W', 'R', 'W', 'W', 'Q', 'T', 'Q', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
           talents,
+          [
+            {
+              id: 'tempo_fight',
+              name: 'Tempo / Diffusal',
+              tag: 'Early Fight',
+              summary: 'Skip Battle Fury to join mid-game fights early against mana-hungry cores.',
+              winRate: 50.8,
+              items: {
+                starting: [mkItem('tango'), mkItem('quelling_blade'), mkItem('slippers'), mkItem('circlet'), mkItem('branches', { qty: 2 })],
+                early: [mkItem('power_treads', { avgMinute: 6 }), mkItem('wraith_band', { avgMinute: 5 }), mkItem('orb_of_corrosion', { avgMinute: 8 })],
+                core: [mkItem('diffusal_blade', { avgMinute: 13 }), mkItem('manta', { avgMinute: 20 }), mkItem('disperser', { avgMinute: 26 }), mkItem('abyssal_blade', { avgMinute: 32 })],
+                late: [mkItem('skadi', { avgMinute: 35 }), mkItem('black_king_bar', { avgMinute: 29 }), mkItem('butterfly', { avgMinute: 37 })],
+              },
+              skillKeys: ['Q', 'W', 'Q', 'E', 'Q', 'R', 'Q', 'W', 'W', 'T', 'W', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
+            },
+          ],
         ),
       },
     });
@@ -1090,6 +1545,21 @@ function buildMockDataset() {
           abilities,
           ['Q', 'E', 'W', 'E', 'E', 'R', 'E', 'W', 'W', 'T', 'W', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'],
           talents,
+          [
+            {
+              id: 'physical_tempo',
+              name: 'Armlet / Deso Fight',
+              tag: 'Physical',
+              summary: 'High-tempo burst & Roshan timing without waiting for Radiance.',
+              winRate: 52.9,
+              items: {
+                starting: [mkItem('tango'), mkItem('quelling_blade'), mkItem('gauntlets', { qty: 2 }), mkItem('branches', { qty: 2 })],
+                early: [mkItem('phase_boots', { avgMinute: 6 }), mkItem('bracer', { avgMinute: 5 }), mkItem('armlet', { avgMinute: 11 })],
+                core: [mkItem('desolator', { avgMinute: 16 }), mkItem('blink', { avgMinute: 20 }), mkItem('black_king_bar', { avgMinute: 25 }), mkItem('assault', { avgMinute: 30 })],
+                late: [mkItem('abyssal_blade', { avgMinute: 34 }), mkItem('silver_edge', { avgMinute: 32 }), mkItem('nullifier', { avgMinute: 36 })],
+              },
+            },
+          ],
         ),
         3: mkPos(
           3,
@@ -1234,6 +1704,21 @@ function buildMockDataset() {
           abilities,
           ['Q', 'W', 'Q', 'E', 'E', 'R', 'E', 'E', 'W', 'T', 'W', 'R', 'W', 'Q', 'T', 'Q', '+', 'R'],
           talents,
+          [
+            {
+              id: 'physical_orchid',
+              name: 'Right-Click / Orchid',
+              tag: 'Physical',
+              summary: 'High pickoff pressure against elusive mids with Orchid into Parasma.',
+              winRate: 52.7,
+              items: {
+                starting: [mkItem('tango'), mkItem('circlet'), mkItem('mantle'), mkItem('faerie_fire'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('bottle', { avgMinute: 3 }), mkItem('power_treads', { avgMinute: 7 }), mkItem('null_talisman', { avgMinute: 5 })],
+                core: [mkItem('orchid', { avgMinute: 13 }), mkItem('witch_blade', { avgMinute: 19 }), mkItem('black_king_bar', { avgMinute: 24 }), mkItem('devastator', { avgMinute: 29 })],
+                late: [mkItem('bloodthorn', { avgMinute: 34 }), mkItem('sheepstick', { avgMinute: 36 }), mkItem('linkens' in MOCK_ITEMS ? 'linkens' : 'sphere', { avgMinute: 33 })],
+              },
+            },
+          ],
         ),
         4: mkPos(
           4,
@@ -1292,6 +1777,22 @@ function buildMockDataset() {
           abilities,
           ['Q', 'E', 'Q', 'W', 'Q', 'R', 'Q', 'W', 'W', 'T', 'W', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
           talents,
+          [
+            {
+              id: 'magic_requiem',
+              name: 'Magic / Eul-Blink',
+              tag: 'Spell',
+              summary: 'Classic spell-burst combo with Travels, Eul, Blink & Aghanim Scepter.',
+              winRate: 52.5,
+              items: {
+                starting: [mkItem('tango'), mkItem('faerie_fire'), mkItem('circlet'), mkItem('mantle'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('bottle', { avgMinute: 3 }), mkItem('travel_boots', { avgMinute: 10 }), mkItem('magic_wand', { avgMinute: 6 })],
+                core: [mkItem('cyclone', { avgMinute: 15 }), mkItem('blink', { avgMinute: 19 }), mkItem('black_king_bar', { avgMinute: 24 }), mkItem('ultimate_scepter', { avgMinute: 28 })],
+                late: [mkItem('refresher', { avgMinute: 34 }), mkItem('wind_waker', { avgMinute: 36 }), mkItem('sheepstick', { avgMinute: 38 }), mkItem('octarine_core', { avgMinute: 35 })],
+              },
+              skillKeys: ['Q', 'W', 'Q', 'W', 'Q', 'R', 'Q', 'W', 'W', 'T', 'E', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
+            },
+          ],
         ),
         1: mkPos(
           1,
@@ -1345,7 +1846,7 @@ function buildMockDataset() {
             starting: [mkItem('tango'), mkItem('circlet'), mkItem('mantle'), mkItem('faerie_fire'), mkItem('branches', { qty: 3 })],
             early: [mkItem('power_treads', { avgMinute: 7 }), mkItem('null_talisman', { avgMinute: 5 }), mkItem('witch_blade', { avgMinute: 12 })],
             core: [mkItem('hurricane_pike', { avgMinute: 19 }), mkItem('black_king_bar', { avgMinute: 24 }), mkItem('devastator', { avgMinute: 29 }), mkItem('ultimate_scepter', { avgMinute: 31 })],
-            late: [mkItem('sheepstick', { avgMinute: 34 }), mkItem('blink', { avgMinute: 27 }), mkItem('refresher', { avgMinute: 39 }), mkItem('shivas_guard', { avgMinute: 36 })],
+            late: [mkItem('sheepstick', { avgMinute: 34 }), mkItem('blink', { avgMinute: 27 }), mkItem('refresher', { avgMinute: 39 }), mkItem('moon_shard' in MOCK_ITEMS ? 'moon_shard' : 'shivas_guard', { avgMinute: 36 })],
           },
           abilities,
           ['W', 'Q', 'W', 'E', 'Q', 'R', 'Q', 'Q', 'E', 'T', 'E', 'R', 'E', 'W', 'T', 'W', '+', 'R'],
@@ -1393,6 +1894,21 @@ function buildMockDataset() {
           abilities,
           ['Q', 'E', 'Q', 'W', 'Q', 'R', 'Q', 'W', 'W', 'T', 'W', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
           talents,
+          [
+            {
+              id: 'global_aghs',
+              name: 'Aghs / Global Map',
+              tag: 'Split Push',
+              summary: 'Global trap teleport pressure with Dragon Lance, Desolator & Aghanim Scepter.',
+              winRate: 52.3,
+              items: {
+                starting: [mkItem('tango'), mkItem('circlet'), mkItem('slippers'), mkItem('faerie_fire'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('bottle', { avgMinute: 3 }), mkItem('power_treads', { avgMinute: 7 }), mkItem('dragon_lance', { avgMinute: 12 })],
+                core: [mkItem('desolator', { avgMinute: 17 }), mkItem('ultimate_scepter', { avgMinute: 22 }), mkItem('hurricane_pike', { avgMinute: 26 }), mkItem('black_king_bar', { avgMinute: 30 })],
+                late: [mkItem('greater_crit', { avgMinute: 34 }), mkItem('aghanims_shard', { avgMinute: 24 }), mkItem('nullifier', { avgMinute: 36 })],
+              },
+            },
+          ],
         ),
         1: mkPos(
           1,
@@ -1698,6 +2214,35 @@ function buildMockDataset() {
           abilities,
           ['Q', 'W', 'E', 'Q', 'Q', 'R', 'Q', 'E', 'E', 'T', 'E', 'R', 'W', 'W', 'T', 'W', '+', 'R'],
           talents,
+          [
+            {
+              id: 'aghs_mobility',
+              name: 'Aghs / Carry-Killer',
+              tag: 'Spell',
+              summary: 'Greedy mid-game scaling with Aghanim Scepter jump & Octarine chain stuns.',
+              winRate: 53.1,
+              items: {
+                starting: [mkItem('tango'), mkItem('blood_grenade'), mkItem('clarity', { qty: 2 }), mkItem('ward_sentry'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('arcane_boots', { avgMinute: 8 }), mkItem('magic_wand', { avgMinute: 6 })],
+                core: [mkItem('blink', { avgMinute: 16 }), mkItem('ultimate_scepter', { avgMinute: 24 }), mkItem('aghanims_shard', { avgMinute: 21 }), mkItem('octarine_core', { avgMinute: 32 })],
+                late: [mkItem('black_king_bar', { avgMinute: 34 }), mkItem('refresher', { avgMinute: 39 }), mkItem('shivas_guard', { avgMinute: 37 })],
+              },
+              skillKeys: ['Q', 'W', 'E', 'W', 'Q', 'R', 'E', 'E', 'E', 'T', 'W', 'R', 'W', 'Q', 'T', 'Q', '+', 'R'],
+            },
+            {
+              id: 'save_utility',
+              name: 'Save / Defensive',
+              tag: 'Utility',
+              summary: 'Backline counter-initiation with Force Staff, Glimmer & Lotus Orb.',
+              winRate: 51.4,
+              items: {
+                starting: [mkItem('tango'), mkItem('blood_grenade'), mkItem('clarity', { qty: 2 }), mkItem('ward_sentry'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('arcane_boots', { avgMinute: 8 }), mkItem('magic_wand', { avgMinute: 6 }), mkItem('wind_lace', { avgMinute: 9 })],
+                core: [mkItem('force_staff', { avgMinute: 17 }), mkItem('blink', { avgMinute: 22 }), mkItem('glimmer_cape', { avgMinute: 26 }), mkItem('aghanims_shard', { avgMinute: 21 })],
+                late: [mkItem('lotus_orb', { avgMinute: 33 }), mkItem('aeon_disk', { avgMinute: 35 }), mkItem('guardian_greaves', { avgMinute: 37 })],
+              },
+            },
+          ],
         ),
         2: mkPos(
           2,
@@ -1844,6 +2389,21 @@ function buildMockDataset() {
           abilities,
           ['Q', 'W', 'Q', 'E', 'Q', 'R', 'Q', 'W', 'W', 'T', 'W', 'R', 'E', 'E', 'T', 'E', '+', 'R'],
           talents,
+          [
+            {
+              id: 'teamfight_ult',
+              name: 'Blink / BKB Ult',
+              tag: 'Teamfight',
+              summary: 'High-impact Freezing Field initiation with Blink, BKB & Aghs Scepter.',
+              winRate: 53.5,
+              items: {
+                starting: [mkItem('tango'), mkItem('blood_grenade'), mkItem('enchanted_mango', { qty: 2 }), mkItem('ward_sentry'), mkItem('branches', { qty: 3 })],
+                early: [mkItem('tranquil_boots', { avgMinute: 8 }), mkItem('magic_wand', { avgMinute: 6 })],
+                core: [mkItem('glimmer_cape', { avgMinute: 16 }), mkItem('blink', { avgMinute: 22 }), mkItem('black_king_bar', { avgMinute: 28 }), mkItem('aghanims_shard', { avgMinute: 21 })],
+                late: [mkItem('ultimate_scepter', { avgMinute: 34 }), mkItem('aeon_disk', { avgMinute: 36 }), mkItem('wind_waker', { avgMinute: 39 })],
+              },
+            },
+          ],
         ),
         4: mkPos(
           4,
