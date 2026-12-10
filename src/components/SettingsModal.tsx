@@ -3,11 +3,13 @@ import {
   CheckCircle2,
   Database,
   Download,
+  DownloadCloud,
   RefreshCw,
   Smartphone,
   Upload,
   X,
 } from 'lucide-react';
+import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
 import type { BuildsDataset } from '../types/builds';
 import { formatExactTimestamp } from '../utils/format';
 
@@ -21,6 +23,7 @@ interface SettingsModalProps {
   online: boolean;
   refreshing: boolean;
   onRefreshBuilds: () => void;
+  precache: AssetPrecacheState;
 }
 
 export function SettingsModal({
@@ -33,6 +36,7 @@ export function SettingsModal({
   online,
   refreshing,
   onRefreshBuilds,
+  precache,
 }: SettingsModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -89,13 +93,13 @@ export function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-[#111318] border border-white/10 shadow-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#111318] border border-white/10 shadow-2xl">
+        <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between sticky top-0 bg-[#111318] z-10">
           <h2 id="settings-modal-title" className="text-sm font-bold text-[#F4F6FA]">
             Stash Settings & Backup
           </h2>
@@ -109,7 +113,56 @@ export function SettingsModal({
           </button>
         </div>
 
-        <div className="p-4 space-y-4">
+        <div className="p-4 space-y-3.5">
+          {precache.supported && (
+            <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <DownloadCloud className="w-3.5 h-3.5 text-[#E5B552]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
+                    Offline Icons Pack
+                  </h3>
+                </div>
+                <span className="text-[11px] font-semibold tabular-nums text-[#F4F6FA]">
+                  {precache.cached} / {precache.total}
+                </span>
+              </div>
+
+              <div className="w-full h-2 rounded-full bg-[#181B22] overflow-hidden">
+                <div
+                  className={`h-full transition-[width] duration-300 ${
+                    precache.status === 'ready' ? 'bg-[#3FD67F]' : 'bg-[#E5B552]'
+                  }`}
+                  style={{ width: `${precache.percent}%` }}
+                />
+              </div>
+
+              <p className="text-[11px] text-[#98A2B3] leading-relaxed">
+                {precache.status === 'ready'
+                  ? 'All hero, item, and ability icons are saved on this device for instant offline viewing.'
+                  : precache.status === 'downloading'
+                    ? `Downloading hero, item & ability icons in the background (${precache.percent}%)...`
+                    : 'Downloads all hero, item, and ability icons once so every page works offline.'}
+              </p>
+
+              {precache.status !== 'ready' && (
+                <button
+                  type="button"
+                  onClick={precache.startPrecache}
+                  disabled={precache.status === 'downloading' || !online}
+                  className="w-full h-9 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-transform"
+                >
+                  <DownloadCloud className="w-3.5 h-3.5" />
+                  {precache.status === 'downloading'
+                    ? `Caching Icons (${precache.percent}%)...`
+                    : online
+                      ? 'Download All Icons Now'
+                      : 'Connect to Internet to Download'}
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
@@ -129,7 +182,7 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={handleExport}
-                className="h-10 px-3 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] flex items-center justify-center gap-1.5 active:scale-95 transition"
+                className="h-10 px-3 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export JSON
@@ -138,7 +191,7 @@ export function SettingsModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-10 px-3 rounded-xl bg-[#181B22] border border-white/10 text-xs font-bold text-[#F4F6FA] flex items-center justify-center gap-1.5 active:scale-95 transition"
+                className="h-10 px-3 rounded-xl bg-[#181B22] border border-white/10 text-xs font-bold text-[#F4F6FA] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Import JSON
@@ -208,7 +261,7 @@ export function SettingsModal({
               type="button"
               onClick={onRefreshBuilds}
               disabled={refreshing}
-              className="w-full h-9 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition"
+              className="w-full h-9 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-transform"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? 'Refreshing builds...' : 'Refresh Builds Now'}

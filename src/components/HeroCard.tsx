@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { StickyNote } from 'lucide-react';
 import type { HeroBuild } from '../types/builds';
 import { formatPct, POSITION_META } from '../utils/format';
@@ -10,7 +10,11 @@ interface HeroCardProps {
   onSelect: (hero: HeroBuild) => void;
 }
 
-export function HeroCard({ hero, hasNote, onSelect }: HeroCardProps) {
+export const HeroCard = memo(function HeroCard({
+  hero,
+  hasNote,
+  onSelect,
+}: HeroCardProps) {
   const [imgError, setImgError] = useState(false);
   const defaultBuild = hero.positions[hero.defaultPosition];
   const posMeta = POSITION_META[hero.defaultPosition];
@@ -25,7 +29,7 @@ export function HeroCard({ hero, hasNote, onSelect }: HeroCardProps) {
     <button
       type="button"
       onClick={() => onSelect(hero)}
-      className="group text-left rounded-xl bg-[#111318] border border-white/[0.07] hover:border-[#E5B552]/50 overflow-hidden active:scale-[0.98] transition flex flex-col focus:outline-none focus:ring-2 focus:ring-[#E5B552]/60"
+      className="hero-card-perf group text-left rounded-xl bg-[#111318] border border-white/[0.07] hover:border-[#E5B552]/50 overflow-hidden active:scale-[0.97] transition-transform flex flex-col focus:outline-none focus:ring-2 focus:ring-[#E5B552]/60"
     >
       <div className="relative aspect-[16/10] w-full bg-[#0A0C10] overflow-hidden">
         {!imgError ? (
@@ -33,8 +37,9 @@ export function HeroCard({ hero, hasNote, onSelect }: HeroCardProps) {
             src={hero.iconUrl}
             alt={hero.name}
             loading="lazy"
+            decoding="async"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+            className="w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#181B22] to-[#080A0F] text-xs font-bold tracking-wider text-[#98A2B3]">
@@ -44,7 +49,7 @@ export function HeroCard({ hero, hasNote, onSelect }: HeroCardProps) {
 
         <div className="absolute inset-0 bg-gradient-to-t from-[#050608]/85 via-transparent to-black/25 pointer-events-none" />
 
-        <div className="absolute top-1 left-1 p-0.5 rounded-full bg-[#050608]/80 backdrop-blur-sm border border-white/10">
+        <div className="absolute top-1 left-1 p-0.5 rounded-full bg-[#050608]/85 border border-white/10">
           <AttributeIcon attr={hero.primaryAttr} className="w-3 h-3" />
         </div>
 
@@ -84,4 +89,4 @@ export function HeroCard({ hero, hasNote, onSelect }: HeroCardProps) {
       </div>
     </button>
   );
-}
+});

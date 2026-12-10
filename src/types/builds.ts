@@ -24,6 +24,13 @@ export interface ItemEntry {
   winRate?: number;
 }
 
+export interface ItemPhases {
+  starting: ItemEntry[];
+  early: ItemEntry[];
+  core: ItemEntry[];
+  late: ItemEntry[];
+}
+
 export interface SkillLevelStep {
   level: number; // 1..18
   slot: SkillSlotKey;
@@ -44,6 +51,17 @@ export interface TalentTier {
   right: TalentOption;
 }
 
+export interface BuildPath {
+  id: string;
+  name: string;
+  tag: string;
+  summary: string;
+  winRate?: number;
+  items: ItemPhases;
+  skillOrder?: SkillLevelStep[];
+  talents?: TalentTier[];
+}
+
 export interface PositionBuild {
   position: PositionId;
   label: string;
@@ -52,14 +70,10 @@ export interface PositionBuild {
   matchCount: number;
   pickRate: number;
   winRate: number;
-  items: {
-    starting: ItemEntry[];
-    early: ItemEntry[];
-    core: ItemEntry[];
-    late: ItemEntry[];
-  };
+  items: ItemPhases;
   skillOrder: SkillLevelStep[];
   talents: TalentTier[];
+  buildPaths?: BuildPath[];
 }
 
 export interface HeroBuild {

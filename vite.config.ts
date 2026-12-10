@@ -78,8 +78,8 @@ export default defineConfig({
             options: {
               cacheName: 'stash-valve-cdn-images',
               expiration: {
-                maxEntries: 600,
-                maxAgeSeconds: 60 * 60 * 24 * 45,
+                maxEntries: 1500,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
                 statuses: [0, 200],

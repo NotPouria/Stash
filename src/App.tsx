@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
@@ -7,12 +7,13 @@ import {
   type AttributeFilterValue,
 } from './components/SearchAndFilterBar';
 import { SettingsModal } from './components/SettingsModal';
+import { useAssetPrecache } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWakeLock } from './hooks/useWakeLock';
 import type { HeroBuild } from './types/builds';
-import { filterAndSortHeroes } from './utils/search';
+import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
 
 function parseHeroSlugFromHash(): string | null {
   const match = window.location.hash.match(/^#hero\/([a-z0-9_]+)$/i);
@@ -23,10 +24,12 @@ export default function App() {
   const { data, loading, refreshing, error, fromCache, refresh } = useBuilds();
   const online = useOnlineStatus();
   const wakeLock = useWakeLock();
+  const precache = useAssetPrecache(data, online);
   const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
     useHeroNotes();
 
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [attrFilter, setAttrFilter] = useState<AttributeFilterValue>('all_filter');
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() =>
     parseHeroSlugFromHash(),
@@ -48,6 +51,11 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  const heroIndex = useMemo(
+    () => (data ? buildHeroSearchIndex(data.heroes) : []),
+    [data],
+  );
+
   const selectedHero = useMemo<HeroBuild | null>(() => {
     if (!selectedSlug || !data) return null;
     return (
@@ -55,10 +63,10 @@ export default function App() {
     );
   }, [data, selectedSlug]);
 
-  const filteredHeroes = useMemo(() => {
-    if (!data) return [];
-    return filterAndSortHeroes(data.heroes, query, attrFilter);
-  }, [data, query, attrFilter]);
+  const filteredHeroes = useMemo(
+    () => filterIndexedHeroes(heroIndex, deferredQuery, attrFilter),
+    [heroIndex, deferredQuery, attrFilter],
+  );
 
   const handleSelectHero = useCallback((hero: HeroBuild) => {
     setSelectedSlug(hero.shortName);
@@ -95,6 +103,7 @@ export default function App() {
           refreshing={refreshing}
           onRefresh={() => void handleRefresh()}
           wakeLock={wakeLock}
+          precache={precache}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
@@ -151,7 +160,7 @@ export default function App() {
           <HeroGrid
             heroes={filteredHeroes}
             notes={notes}
-            query={query}
+            query={deferredQuery}
             onResetFilters={handleResetFilters}
             onSelectHero={handleSelectHero}
           />
@@ -174,6 +183,7 @@ export default function App() {
         online={online}
         refreshing={refreshing}
         onRefreshBuilds={() => void handleRefresh()}
+        precache={precache}
       />
     </div>
   );

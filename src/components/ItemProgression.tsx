@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
-import type { ItemEntry, PositionBuild } from '../types/builds';
+import type { ItemEntry, ItemPhases } from '../types/builds';
 import { formatGold } from '../utils/format';
 
 interface ItemProgressionProps {
-  items: PositionBuild['items'];
+  items: ItemPhases;
 }
 
 interface ItemTileProps {
@@ -12,7 +12,7 @@ interface ItemTileProps {
   showTiming?: boolean;
 }
 
-function ItemTile({ item, showTiming = false }: ItemTileProps) {
+const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTileProps) {
   const [failed, setFailed] = useState(false);
 
   return (
@@ -23,6 +23,7 @@ function ItemTile({ item, showTiming = false }: ItemTileProps) {
             src={item.iconUrl}
             alt={item.name}
             loading="lazy"
+            decoding="async"
             onError={() => setFailed(true)}
             className="w-full h-full object-cover"
           />
@@ -54,16 +55,18 @@ function ItemTile({ item, showTiming = false }: ItemTileProps) {
       </span>
     </div>
   );
-}
+});
 
-export function ItemProgression({ items }: ItemProgressionProps) {
+export const ItemProgression = memo(function ItemProgression({
+  items,
+}: ItemProgressionProps) {
   const startingGold = items.starting.reduce(
     (sum, item) => sum + item.cost * (item.qty ?? 1),
     0,
   );
 
   const phases: Array<{
-    key: keyof PositionBuild['items'];
+    key: keyof ItemPhases;
     title: string;
     subtitle: string;
     showTiming: boolean;
@@ -138,4 +141,4 @@ export function ItemProgression({ items }: ItemProgressionProps) {
       </div>
     </section>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { HeroBuild, HeroNotesMap } from '../types/builds';
 import { HeroCard } from './HeroCard';
 
@@ -9,7 +10,7 @@ interface HeroGridProps {
   onSelectHero: (hero: HeroBuild) => void;
 }
 
-export function HeroGrid({
+export const HeroGrid = memo(function HeroGrid({
   heroes,
   notes,
   query,
@@ -28,7 +29,7 @@ export function HeroGrid({
         <button
           type="button"
           onClick={onResetFilters}
-          className="mt-4 px-4 py-2 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] active:scale-95 transition"
+          className="mt-4 px-4 py-2 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] active:scale-95 transition-transform"
         >
           Reset search & filter
         </button>
@@ -50,4 +51,4 @@ export function HeroGrid({
       </div>
     </div>
   );
-}
+});

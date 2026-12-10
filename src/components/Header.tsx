@@ -1,4 +1,14 @@
-import { ArrowLeft, RefreshCw, Settings, Sun, Wifi, WifiOff } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  DownloadCloud,
+  RefreshCw,
+  Settings,
+  Sun,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
 import type { WakeLockState } from '../hooks/useWakeLock';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { ATTRIBUTE_META, formatRelativeTime } from '../utils/format';
@@ -13,6 +23,7 @@ interface HeaderProps {
   refreshing: boolean;
   onRefresh: () => void;
   wakeLock: WakeLockState;
+  precache: AssetPrecacheState;
   onOpenSettings: () => void;
 }
 
@@ -25,6 +36,7 @@ export function Header({
   refreshing,
   onRefresh,
   wakeLock,
+  precache,
   onOpenSettings,
 }: HeaderProps) {
   const syncLabel = dataset
@@ -34,7 +46,7 @@ export function Header({
     : 'Syncing...';
 
   return (
-    <div className="bg-[#050608]/95 backdrop-blur-md border-b border-white/[0.08]">
+    <div className="bg-[#050608] border-b border-white/[0.08]">
       <div className="max-w-4xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
         {selectedHero ? (
           <div className="flex items-center gap-2 min-w-0">
@@ -42,23 +54,21 @@ export function Header({
               type="button"
               onClick={onBack}
               aria-label="Back to hero list"
-              className="w-10 h-10 -ml-1 flex items-center justify-center rounded-xl bg-[#111318] border border-white/[0.08] text-[#F4F6FA] active:scale-95 transition shrink-0"
+              className="w-10 h-10 -ml-1 flex items-center justify-center rounded-xl bg-[#111318] border border-white/[0.08] text-[#F4F6FA] active:scale-95 transition-transform shrink-0"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h1 className="text-base font-bold tracking-tight text-[#F4F6FA] truncate">
-                    {selectedHero.name}
-                  </h1>
-                  <AttributeIcon attr={selectedHero.primaryAttr} className="w-4 h-4 shrink-0" />
-                </div>
-                <span className="text-[11px] text-[#98A2B3] leading-tight">
-                  {ATTRIBUTE_META[selectedHero.primaryAttr].label}
-                  {dataset ? ` · Patch ${dataset.patch}` : ''}
-                </span>
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="text-base font-bold tracking-tight text-[#F4F6FA] truncate">
+                  {selectedHero.name}
+                </h1>
+                <AttributeIcon attr={selectedHero.primaryAttr} className="w-4 h-4 shrink-0" />
               </div>
+              <span className="text-[11px] text-[#98A2B3] leading-tight">
+                {ATTRIBUTE_META[selectedHero.primaryAttr].label}
+                {dataset ? ` · Patch ${dataset.patch}` : ''}
+              </span>
             </div>
           </div>
         ) : (
@@ -68,15 +78,13 @@ export function Header({
               alt="Stash logo"
               className="w-7 h-7 rounded-lg shrink-0"
             />
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-base font-extrabold tracking-wider text-[#F4F6FA]">
-                  STASH
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#E5B552]/15 text-[#E5B552] border border-[#E5B552]/25">
-                  Dota 2
-                </span>
-              </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-base font-extrabold tracking-wider text-[#F4F6FA]">
+                STASH
+              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#E5B552]/15 text-[#E5B552] border border-[#E5B552]/25">
+                Dota 2
+              </span>
             </div>
           </div>
         )}
@@ -88,9 +96,9 @@ export function Header({
               onClick={() => void wakeLock.toggle()}
               aria-pressed={wakeLock.active}
               title={wakeLock.active ? 'Screen Wake Lock active' : 'Keep Screen Awake'}
-              className={`h-9 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 ${
+              className={`h-9 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-transform active:scale-95 ${
                 wakeLock.active
-                  ? 'bg-[#E5B552]/20 border-[#E5B552]/60 text-[#F6D588] shadow-[0_0_12px_rgba(229,181,82,0.18)]'
+                  ? 'bg-[#E5B552]/20 border-[#E5B552]/60 text-[#F6D588]'
                   : 'bg-[#111318] border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA]'
               }`}
             >
@@ -103,7 +111,7 @@ export function Header({
             type="button"
             onClick={onOpenSettings}
             aria-label="Settings and backup"
-            className="w-9 h-9 rounded-xl bg-[#111318] border border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA] flex items-center justify-center active:scale-95 transition"
+            className="w-9 h-9 rounded-xl bg-[#111318] border border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA] flex items-center justify-center active:scale-95 transition-transform"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -112,7 +120,7 @@ export function Header({
 
       {!selectedHero && (
         <div className="max-w-4xl mx-auto px-3 pb-2 flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#111318] border border-white/[0.07] text-[11px] text-[#98A2B3] min-w-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111318] border border-white/[0.07] text-[11px] text-[#98A2B3] min-w-0">
             <span className="inline-flex items-center gap-1 font-medium shrink-0">
               {online ? (
                 <>
@@ -128,12 +136,26 @@ export function Header({
             </span>
             <span className="text-white/20">•</span>
             <span className="font-semibold text-[#F4F6FA] tabular-nums shrink-0">
-              {dataset ? `Patch ${dataset.patch}` : 'Loading'}
+              {dataset ? dataset.patch : '...'}
             </span>
             <span className="text-white/20">•</span>
-            <span className="truncate tabular-nums">
-              {fromCache ? `${syncLabel} (Cached)` : syncLabel}
-            </span>
+            {precache.status === 'downloading' ? (
+              <span className="inline-flex items-center gap-1 text-[#E5B552] font-medium tabular-nums truncate">
+                <DownloadCloud className="w-3 h-3 shrink-0 animate-pulse" />
+                <span>Icons {precache.percent}%</span>
+              </span>
+            ) : precache.status === 'ready' && precache.total > 0 ? (
+              <span className="inline-flex items-center gap-1 text-[#3FD67F]/90 font-medium truncate">
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span className="truncate">
+                  {fromCache ? `${syncLabel} (Cached)` : 'Offline Ready'}
+                </span>
+              </span>
+            ) : (
+              <span className="truncate tabular-nums">
+                {fromCache ? `${syncLabel} (Cached)` : syncLabel}
+              </span>
+            )}
           </div>
 
           <button
@@ -141,7 +163,7 @@ export function Header({
             onClick={onRefresh}
             disabled={refreshing}
             aria-label="Refresh build data"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#111318] border border-white/[0.08] text-[11px] font-semibold text-[#E5B552] hover:bg-[#181B22] disabled:opacity-50 active:scale-95 transition shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#111318] border border-white/[0.08] text-[11px] font-semibold text-[#E5B552] hover:bg-[#181B22] disabled:opacity-50 active:scale-95 transition-transform shrink-0"
           >
             <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{refreshing ? 'Syncing' : 'Refresh'}</span>

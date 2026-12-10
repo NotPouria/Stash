@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Check, GitFork } from 'lucide-react';
 import type { TalentOption, TalentTier } from '../types/builds';
 import { formatPct } from '../utils/format';
@@ -6,7 +7,7 @@ interface TalentTreeProps {
   talents: TalentTier[];
 }
 
-function TalentBranchCard({
+const TalentBranchCard = memo(function TalentBranchCard({
   option,
   align,
 }: {
@@ -51,9 +52,9 @@ function TalentBranchCard({
       </div>
     </div>
   );
-}
+});
 
-export function TalentTree({ talents }: TalentTreeProps) {
+export const TalentTree = memo(function TalentTree({ talents }: TalentTreeProps) {
   if (talents.length === 0) return null;
 
   const sorted = [...talents].sort((a, b) => b.level - a.level);
@@ -79,7 +80,7 @@ export function TalentTree({ talents }: TalentTreeProps) {
             <TalentBranchCard option={tier.left} align="left" />
 
             <div className="flex items-center justify-center">
-              <div className="w-8 h-8 rounded-full bg-[#080A0F] border border-[#E5B552]/50 text-[#F6D588] text-xs font-extrabold tabular-nums flex items-center justify-center shadow-[0_0_10px_rgba(229,181,82,0.12)]">
+              <div className="w-8 h-8 rounded-full bg-[#080A0F] border border-[#E5B552]/50 text-[#F6D588] text-xs font-extrabold tabular-nums flex items-center justify-center">
                 {tier.level}
               </div>
             </div>
@@ -90,4 +91,4 @@ export function TalentTree({ talents }: TalentTreeProps) {
       </div>
     </section>
   );
-}
+});

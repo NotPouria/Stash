@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import type { HeroBuild, PositionId } from '../types/builds';
+import type { BuildPath, HeroBuild, PositionId } from '../types/builds';
 import { formatPct, POSITION_META } from '../utils/format';
+import { BuildPathSelector } from './BuildPathSelector';
 import { HeroNotesCard } from './HeroNotesCard';
 import { ItemProgression } from './ItemProgression';
 import { PositionTabs } from './PositionTabs';
@@ -18,10 +19,12 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
   const [selectedPosition, setSelectedPosition] = useState<PositionId>(
     hero.defaultPosition,
   );
+  const [selectedPathId, setSelectedPathId] = useState<string>('standard');
   const [portraitFailed, setPortraitFailed] = useState(false);
 
   useEffect(() => {
     setSelectedPosition(hero.defaultPosition);
+    setSelectedPathId('standard');
     setPortraitFailed(false);
   }, [hero.id, hero.defaultPosition]);
 
@@ -29,12 +32,47 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
   const posMeta = POSITION_META[selectedPosition];
   const defaultMeta = POSITION_META[hero.defaultPosition];
 
+  const availablePaths = useMemo<BuildPath[]>(() => {
+    if (!activeBuild) return [];
+    if (Array.isArray(activeBuild.buildPaths) && activeBuild.buildPaths.length > 0) {
+      return activeBuild.buildPaths;
+    }
+    return [
+      {
+        id: 'standard',
+        name: 'Meta Build',
+        tag: 'Popular',
+        summary: '',
+        winRate: activeBuild.winRate,
+        items: activeBuild.items,
+        skillOrder: activeBuild.skillOrder,
+        talents: activeBuild.talents,
+      },
+    ];
+  }, [activeBuild]);
+
+  useEffect(() => {
+    if (availablePaths.length > 0 && !availablePaths.some((p) => p.id === selectedPathId)) {
+      setSelectedPathId(availablePaths[0].id);
+    }
+  }, [availablePaths, selectedPathId]);
+
+  const activePath =
+    availablePaths.find((p) => p.id === selectedPathId) ?? availablePaths[0] ?? null;
+
+  const displayedItems = activePath?.items ?? activeBuild?.items;
+  const displayedSkills = activePath?.skillOrder ?? activeBuild?.skillOrder ?? [];
+  const displayedTalents = activePath?.talents ?? activeBuild?.talents ?? [];
+
   return (
     <div className="max-w-4xl mx-auto px-3 py-3 space-y-3 pb-10">
       <PositionTabs
         hero={hero}
         selectedPosition={selectedPosition}
-        onSelectPosition={setSelectedPosition}
+        onSelectPosition={(pos) => {
+          setSelectedPosition(pos);
+          setSelectedPathId('standard');
+        }}
       />
 
       <div className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 flex items-center gap-3">
@@ -43,6 +81,7 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
             <img
               src={hero.iconUrl}
               alt={hero.name}
+              decoding="async"
               onError={() => setPortraitFailed(true)}
               className="w-full h-full object-cover"
             />
@@ -92,7 +131,7 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
         </div>
       </div>
 
-      {activeBuild ? (
+      {activeBuild && displayedItems ? (
         <>
           {!activeBuild.sufficientData && (
             <div className="rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-3 py-2 flex items-center gap-2 text-xs text-[#FCD34D]">
@@ -103,12 +142,18 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
             </div>
           )}
 
-          <ItemProgression items={activeBuild.items} />
+          <BuildPathSelector
+            paths={availablePaths}
+            selectedPathId={activePath?.id ?? 'standard'}
+            onSelectPath={setSelectedPathId}
+          />
+
+          <ItemProgression items={displayedItems} />
           <SkillBuildStrip
             abilities={hero.abilities}
-            skillOrder={activeBuild.skillOrder}
+            skillOrder={displayedSkills}
           />
-          <TalentTree talents={activeBuild.talents} />
+          <TalentTree talents={displayedTalents} />
         </>
       ) : (
         <div className="rounded-2xl bg-[#111318] border border-white/[0.08] px-4 py-8 text-center space-y-3">
@@ -124,8 +169,11 @@ export function HeroDetail({ hero, note, onChangeNote }: HeroDetailProps) {
           </div>
           <button
             type="button"
-            onClick={() => setSelectedPosition(hero.defaultPosition)}
-            className="px-4 py-2 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] active:scale-95 transition"
+            onClick={() => {
+              setSelectedPosition(hero.defaultPosition);
+              setSelectedPathId('standard');
+            }}
+            className="px-4 py-2 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] active:scale-95 transition-transform"
           >
             Switch to {defaultMeta.shortLabel} · {defaultMeta.label}
           </button>

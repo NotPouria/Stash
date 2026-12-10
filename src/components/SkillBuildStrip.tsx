@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Zap } from 'lucide-react';
+import { memo, useMemo, useState } from 'react';
+import { GitFork, Zap } from 'lucide-react';
 import type { AbilityMeta, SkillLevelStep, SkillSlotKey } from '../types/builds';
 
 interface SkillBuildStripProps {
@@ -9,41 +9,57 @@ interface SkillBuildStripProps {
 
 const SLOT_STYLES: Record<
   SkillSlotKey,
-  { badge: string; cell: string; activeRing: string }
+  { badge: string; cell: string; iconBorder: string; keyChip: string; activeRing: string }
 > = {
   Q: {
     badge: 'bg-[#38BDF8]/20 text-[#38BDF8] border-[#38BDF8]/40',
     cell: 'bg-[#38BDF8]/12 border-[#38BDF8]/30 text-[#7DD3FC]',
+    iconBorder: 'border-[#38BDF8]/65',
+    keyChip: 'bg-[#050608]/90 text-[#38BDF8] border-[#38BDF8]/50',
     activeRing: 'ring-[#38BDF8]',
   },
   W: {
     badge: 'bg-[#34D399]/20 text-[#34D399] border-[#34D399]/40',
     cell: 'bg-[#34D399]/12 border-[#34D399]/30 text-[#6EE7B7]',
+    iconBorder: 'border-[#34D399]/65',
+    keyChip: 'bg-[#050608]/90 text-[#34D399] border-[#34D399]/50',
     activeRing: 'ring-[#34D399]',
   },
   E: {
     badge: 'bg-[#FBBF24]/20 text-[#FBBF24] border-[#FBBF24]/40',
     cell: 'bg-[#FBBF24]/12 border-[#FBBF24]/30 text-[#FCD34D]',
+    iconBorder: 'border-[#FBBF24]/65',
+    keyChip: 'bg-[#050608]/90 text-[#FBBF24] border-[#FBBF24]/50',
     activeRing: 'ring-[#FBBF24]',
   },
   R: {
     badge: 'bg-[#F43F5E]/25 text-[#FDA4AF] border-[#E5B552]/70',
     cell: 'bg-[#F43F5E]/20 border-[#E5B552]/70 text-[#FFE4E6]',
+    iconBorder: 'border-[#E5B552]',
+    keyChip: 'bg-[#050608]/92 text-[#F6D588] border-[#E5B552]/70',
     activeRing: 'ring-[#E5B552]',
   },
   T: {
     badge: 'bg-[#C084FC]/20 text-[#D8B4FE] border-[#C084FC]/45',
     cell: 'bg-[#C084FC]/18 border-[#C084FC]/45 text-[#E9D5FF]',
+    iconBorder: 'border-[#C084FC]/50',
+    keyChip: 'bg-[#050608]/90 text-[#D8B4FE] border-[#C084FC]/50',
     activeRing: 'ring-[#C084FC]',
   },
   '+': {
     badge: 'bg-white/10 text-[#CBD5E1] border-white/20',
     cell: 'bg-[#181B22] border-white/15 text-[#CBD5E1]',
+    iconBorder: 'border-white/20',
+    keyChip: 'bg-[#050608]/90 text-[#CBD5E1] border-white/20',
     activeRing: 'ring-white/40',
   },
 };
 
-function AbilityLegendItem({ ability }: { ability: AbilityMeta }) {
+const AbilityLegendItem = memo(function AbilityLegendItem({
+  ability,
+}: {
+  ability: AbilityMeta;
+}) {
   const [imgFailed, setImgFailed] = useState(false);
   const style = SLOT_STYLES[ability.key];
 
@@ -55,6 +71,7 @@ function AbilityLegendItem({ ability }: { ability: AbilityMeta }) {
             src={ability.iconUrl}
             alt={ability.name}
             loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover"
           />
@@ -74,11 +91,99 @@ function AbilityLegendItem({ ability }: { ability: AbilityMeta }) {
       </span>
     </div>
   );
-}
+});
 
-export function SkillBuildStrip({ abilities, skillOrder }: SkillBuildStripProps) {
+const SkillLevelCell = memo(function SkillLevelCell({
+  step,
+  ability,
+  isActive,
+  onSelect,
+}: {
+  step: SkillLevelStep;
+  ability?: AbilityMeta;
+  isActive: boolean;
+  onSelect: (level: number) => void;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const style = SLOT_STYLES[step.slot];
+  const showAbilityIcon = Boolean(ability?.iconUrl) && !imgFailed;
+
+  if (showAbilityIcon && ability) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSelect(step.level)}
+        title={`Level ${step.level}: ${step.abilityName} (${step.slot})`}
+        className={`relative h-[52px] rounded-xl border overflow-hidden bg-[#0A0C10] transition-transform active:scale-95 ${
+          style.iconBorder
+        } ${isActive ? `ring-2 ${style.activeRing}` : ''}`}
+      >
+        <img
+          src={ability.iconUrl}
+          alt={step.abilityName}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover brightness-90"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65 pointer-events-none" />
+        <span className="absolute top-0.5 left-1 px-1 rounded bg-[#050608]/85 text-[9px] font-bold text-[#F4F6FA] tabular-nums leading-tight">
+          {step.level}
+        </span>
+        <span
+          className={`absolute bottom-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded border text-[10px] font-extrabold leading-none flex items-center justify-center ${style.keyChip}`}
+        >
+          {step.slot}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(step.level)}
+      title={`Level ${step.level}: ${step.abilityName} (${step.slot})`}
+      className={`h-[52px] rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
+        style.cell
+      } ${isActive ? `ring-2 ${style.activeRing}` : ''}`}
+    >
+      <span className="text-[9px] font-semibold opacity-75 tabular-nums leading-none">
+        {step.level}
+      </span>
+      <span className="text-sm font-extrabold leading-tight mt-0.5 flex items-center gap-0.5">
+        {step.slot === 'T' ? (
+          <>
+            <GitFork className="w-3 h-3" />
+            <span>T</span>
+          </>
+        ) : (
+          step.slot
+        )}
+      </span>
+    </button>
+  );
+});
+
+export const SkillBuildStrip = memo(function SkillBuildStrip({
+  abilities,
+  skillOrder,
+}: SkillBuildStripProps) {
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
+
+  const abilityByKey = useMemo(() => {
+    const map = new Map<SkillSlotKey, AbilityMeta>();
+    for (const ab of abilities) {
+      map.set(ab.key, ab);
+    }
+    return map;
+  }, [abilities]);
+
   const selectedStep = skillOrder.find((s) => s.level === selectedLevel) ?? null;
+
+  const handleSelect = (level: number) => {
+    setSelectedLevel((prev) => (prev === level ? null : level));
+  };
 
   return (
     <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 space-y-3">
@@ -103,31 +208,15 @@ export function SkillBuildStrip({ abilities, skillOrder }: SkillBuildStripProps)
       )}
 
       <div className="grid grid-cols-6 gap-1.5">
-        {skillOrder.slice(0, 18).map((step) => {
-          const style = SLOT_STYLES[step.slot];
-          const isActive = selectedLevel === step.level;
-
-          return (
-            <button
-              key={step.level}
-              type="button"
-              onClick={() =>
-                setSelectedLevel((prev) => (prev === step.level ? null : step.level))
-              }
-              title={`Level ${step.level}: ${step.abilityName} (${step.slot})`}
-              className={`h-12 rounded-xl border flex flex-col items-center justify-center transition active:scale-95 ${
-                style.cell
-              } ${isActive ? `ring-2 ${style.activeRing}` : ''}`}
-            >
-              <span className="text-[9px] font-semibold opacity-70 tabular-nums leading-none">
-                {step.level}
-              </span>
-              <span className="text-sm font-extrabold leading-tight mt-0.5">
-                {step.slot}
-              </span>
-            </button>
-          );
-        })}
+        {skillOrder.slice(0, 18).map((step) => (
+          <SkillLevelCell
+            key={`${step.level}-${step.slot}`}
+            step={step}
+            ability={abilityByKey.get(step.slot)}
+            isActive={selectedLevel === step.level}
+            onSelect={handleSelect}
+          />
+        ))}
       </div>
 
       {selectedStep && (
@@ -143,4 +232,4 @@ export function SkillBuildStrip({ abilities, skillOrder }: SkillBuildStripProps)
       )}
     </section>
   );
-}
+});

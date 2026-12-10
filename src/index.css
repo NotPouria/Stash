@@ -17,13 +17,24 @@
   body {
     padding-bottom: env(safe-area-inset-bottom);
   }
+
+  button,
+  a,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom dark scrollbar for desktop testing while staying crisp on mobile */
+.hero-card-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 128px;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

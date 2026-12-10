@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { HeroBuild, PositionId } from '../types/builds';
 import { POSITION_META } from '../utils/format';
 
@@ -9,7 +10,7 @@ interface PositionTabsProps {
 
 const POSITIONS: PositionId[] = [1, 2, 3, 4, 5];
 
-export function PositionTabs({
+export const PositionTabs = memo(function PositionTabs({
   hero,
   selectedPosition,
   onSelectPosition,
@@ -33,9 +34,9 @@ export function PositionTabs({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onSelectPosition(pos)}
-            className={`min-h-[54px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center transition active:scale-95 ${
+            className={`min-h-[54px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
               isSelected
-                ? 'bg-[#181B22] border-[#E5B552]/75 text-[#F4F6FA] shadow-[0_0_12px_rgba(229,181,82,0.12)]'
+                ? 'bg-[#181B22] border-[#E5B552]/75 text-[#F4F6FA]'
                 : sufficient
                   ? 'bg-[#111318] border-white/[0.08] text-[#D0D5DD] hover:border-white/20'
                   : 'bg-[#0B0D11] border-white/[0.04] text-[#6B7485] opacity-45 hover:opacity-70'
@@ -59,4 +60,4 @@ export function PositionTabs({
       })}
     </div>
   );
-}
+});

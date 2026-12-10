@@ -1,5 +1,15 @@
 import type { HeroBuild, PrimaryAttribute } from '../types/builds';
 
+export interface IndexedHero {
+  hero: HeroBuild;
+  nameLower: string;
+  nameCompact: string;
+  shortLower: string;
+  initials: string;
+  words: string[];
+  aliases: Array<{ raw: string; compact: string }>;
+}
+
 function subsequenceScore(query: string, target: string): number {
   if (!query || !target) return 0;
   let qi = 0;
@@ -28,77 +38,93 @@ function initialsOf(text: string): string {
     .join('');
 }
 
-export function scoreHeroMatch(hero: HeroBuild, rawQuery: string): number {
-  const q = rawQuery.trim().toLowerCase();
-  if (!q) return 1;
+export function buildHeroSearchIndex(heroes: HeroBuild[]): IndexedHero[] {
+  return [...heroes]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((hero) => {
+      const nameLower = hero.name.toLowerCase();
+      return {
+        hero,
+        nameLower,
+        nameCompact: nameLower.replace(/[^a-z0-9]/g, ''),
+        shortLower: hero.shortName.toLowerCase().replace(/_/g, ' '),
+        initials: initialsOf(hero.name),
+        words: nameLower.split(/[\s-]+/),
+        aliases: hero.aliases.map((a) => {
+          const raw = a.toLowerCase();
+          return { raw, compact: raw.replace(/[^a-z0-9]/g, '') };
+        }),
+      };
+    });
+}
 
-  const qCompact = q.replace(/[\s_-]+/g, '');
-  const nameLower = hero.name.toLowerCase();
-  const shortLower = hero.shortName.toLowerCase().replace(/_/g, ' ');
-  const nameInitials = initialsOf(hero.name);
-
+function scoreIndexedHero(entry: IndexedHero, q: string, qCompact: string): number {
   let best = 0;
 
-  for (const alias of hero.aliases) {
-    const a = alias.toLowerCase();
-    const aCompact = a.replace(/[\s_-]+/g, '');
-    if (a === q || aCompact === qCompact) {
-      best = Math.max(best, 1000);
-    } else if (a.startsWith(q) || aCompact.startsWith(qCompact)) {
-      best = Math.max(best, 720);
-    } else if (a.includes(q)) {
-      best = Math.max(best, 520);
+  for (let i = 0; i < entry.aliases.length; i += 1) {
+    const { raw, compact } = entry.aliases[i];
+    if (raw === q || compact === qCompact) {
+      best = 1000;
+      break;
+    }
+    if (raw.startsWith(q) || compact.startsWith(qCompact)) {
+      if (720 > best) best = 720;
+    } else if (raw.includes(q)) {
+      if (520 > best) best = 520;
     }
   }
 
-  if (nameLower === q) {
-    best = Math.max(best, 1000);
-  } else if (nameLower.startsWith(q)) {
-    best = Math.max(best, 680);
+  if (best < 1000) {
+    if (entry.nameLower === q) best = 1000;
+    else if (entry.nameLower.startsWith(q) && 680 > best) best = 680;
   }
 
-  if (nameInitials === qCompact) {
-    best = Math.max(best, 880);
-  } else if (nameInitials.startsWith(qCompact)) {
-    best = Math.max(best, 610);
+  if (best < 880) {
+    if (entry.initials === qCompact) best = 880;
+    else if (entry.initials.startsWith(qCompact) && 610 > best) best = 610;
   }
 
-  const words = nameLower.split(/[\s-]+/);
-  if (words.some((w) => w.startsWith(q))) {
-    best = Math.max(best, 560);
+  if (best < 560 && entry.words.some((w) => w.startsWith(q))) {
+    best = 560;
   }
-  if (nameLower.includes(q) || shortLower.includes(q)) {
-    best = Math.max(best, 460);
+  if (best < 460 && (entry.nameLower.includes(q) || entry.shortLower.includes(q))) {
+    best = 460;
   }
 
   if (best === 0 && qCompact.length >= 2) {
-    best = Math.max(
-      subsequenceScore(qCompact, nameLower.replace(/[^a-z0-9]/g, '')),
-      ...hero.aliases.map((a) => subsequenceScore(qCompact, a.replace(/[^a-z0-9]/g, ''))),
-    );
+    best = subsequenceScore(qCompact, entry.nameCompact);
+    for (let i = 0; i < entry.aliases.length; i += 1) {
+      const s = subsequenceScore(qCompact, entry.aliases[i].compact);
+      if (s > best) best = s;
+    }
   }
 
   return best;
 }
 
-export function filterAndSortHeroes(
-  heroes: HeroBuild[],
+export function filterIndexedHeroes(
+  index: IndexedHero[],
   query: string,
   attrFilter: PrimaryAttribute | 'all_filter',
 ): HeroBuild[] {
-  const attrFiltered =
-    attrFilter === 'all_filter'
-      ? heroes
-      : heroes.filter((h) => h.primaryAttr === attrFilter);
-
-  const trimmed = query.trim();
+  const trimmed = query.trim().toLowerCase();
   if (!trimmed) {
-    return [...attrFiltered].sort((a, b) => a.name.localeCompare(b.name));
+    if (attrFilter === 'all_filter') {
+      return index.map((e) => e.hero);
+    }
+    return index.filter((e) => e.hero.primaryAttr === attrFilter).map((e) => e.hero);
   }
 
-  return attrFiltered
-    .map((hero) => ({ hero, score: scoreHeroMatch(hero, trimmed) }))
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.hero.name.localeCompare(b.hero.name))
-    .map((entry) => entry.hero);
+  const qCompact = trimmed.replace(/[^a-z0-9]/g, '');
+  const scored: Array<{ hero: HeroBuild; score: number }> = [];
+
+  for (let i = 0; i < index.length; i += 1) {
+    const entry = index[i];
+    if (attrFilter !== 'all_filter' && entry.hero.primaryAttr !== attrFilter) continue;
+    const score = scoreIndexedHero(entry, trimmed, qCompact);
+    if (score > 0) scored.push({ hero: entry.hero, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.hero.name.localeCompare(b.hero.name));
+  return scored.map((s) => s.hero);
 }

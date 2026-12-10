@@ -21,6 +21,11 @@ function hydrateAliases(dataset: BuildsDataset): BuildsDataset {
   };
 }
 
+export function getInitialCachedBuilds(): BuildsDataset | null {
+  const cached = loadCachedBuilds();
+  return cached ? hydrateAliases(cached) : null;
+}
+
 export async function fetchBuilds(forceNetwork = false): Promise<BuildsFetchResult> {
   const url = resolveBuildsUrl();
 
