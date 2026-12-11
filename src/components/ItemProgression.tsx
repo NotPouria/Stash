@@ -1,7 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import type { ItemEntry, ItemPhases } from '../types/builds';
-import { formatGold } from '../utils/format';
+import { formatGold, formatPct } from '../utils/format';
 
 interface ItemProgressionProps {
   items: ItemPhases;
@@ -12,11 +12,24 @@ interface ItemTileProps {
   showTiming?: boolean;
 }
 
+function sortPhaseChronological(entries: ItemEntry[]): ItemEntry[] {
+  return [...entries].sort((a, b) => {
+    const minA = typeof a.avgMinute === 'number' && a.avgMinute > 0 ? a.avgMinute : 999;
+    const minB = typeof b.avgMinute === 'number' && b.avgMinute > 0 ? b.avgMinute : 999;
+    if (minA !== minB) return minA - minB;
+    if (a.cost !== b.cost) return a.cost - b.cost;
+    return (b.pickRate ?? 0) - (a.pickRate ?? 0);
+  });
+}
+
 const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTileProps) {
   const [failed, setFailed] = useState(false);
+  const hasStats =
+    showTiming &&
+    (typeof item.winRate === 'number' || typeof item.pickRate === 'number');
 
   return (
-    <div className="rounded-xl bg-[#0B0D11] border border-white/[0.06] p-2 flex flex-col items-center text-center gap-1.5">
+    <div className="min-w-0 rounded-xl bg-[#0B0D11] border border-white/[0.06] p-2 flex flex-col items-center text-center gap-1">
       <div className="relative w-14 h-10 rounded-lg overflow-hidden bg-[#181B22] border border-white/10 shrink-0">
         {!failed ? (
           <img
@@ -53,6 +66,30 @@ const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTilePr
       <span className="text-[10px] font-bold text-[#E5B552] tabular-nums leading-none">
         {formatGold(item.cost * (item.qty ?? 1))}g
       </span>
+
+      {hasStats && (
+        <div className="flex items-center justify-center gap-1 text-[9px] tabular-nums leading-none pt-0.5 max-w-full truncate">
+          {typeof item.winRate === 'number' && (
+            <span
+              className={`font-bold ${
+                item.winRate >= 51
+                  ? 'text-[#3FD67F]'
+                  : item.winRate < 48.5
+                    ? 'text-[#F06454]'
+                    : 'text-[#D0D5DD]'
+              }`}
+            >
+              {formatPct(item.winRate)} W
+            </span>
+          )}
+          {typeof item.winRate === 'number' && typeof item.pickRate === 'number' && (
+            <span className="text-white/20">·</span>
+          )}
+          {typeof item.pickRate === 'number' && (
+            <span className="text-[#98A2B3]">{formatPct(item.pickRate)} P</span>
+          )}
+        </div>
+      )}
     </div>
   );
 });
@@ -65,42 +102,47 @@ export const ItemProgression = memo(function ItemProgression({
     0,
   );
 
-  const phases: Array<{
-    key: keyof ItemPhases;
-    title: string;
-    subtitle: string;
-    showTiming: boolean;
-    entries: ItemEntry[];
-  }> = [
-    {
-      key: 'starting',
-      title: 'Starting Items',
-      subtitle: startingGold > 0 ? `${formatGold(startingGold)}g total` : 'Lane open',
-      showTiming: false,
-      entries: items.starting,
-    },
-    {
-      key: 'early',
-      title: 'Early Game',
-      subtitle: 'Boots & laning',
-      showTiming: true,
-      entries: items.early,
-    },
-    {
-      key: 'core',
-      title: 'Mid Game / Core',
-      subtitle: 'Primary power spikes',
-      showTiming: true,
-      entries: items.core,
-    },
-    {
-      key: 'late',
-      title: 'Late / Situational',
-      subtitle: 'Luxury & counters',
-      showTiming: true,
-      entries: items.late,
-    },
-  ];
+  const phases = useMemo<
+    Array<{
+      key: keyof ItemPhases;
+      title: string;
+      subtitle: string;
+      showTiming: boolean;
+      entries: ItemEntry[];
+    }>
+  >(
+    () => [
+      {
+        key: 'starting',
+        title: 'Starting Items',
+        subtitle: startingGold > 0 ? `${formatGold(startingGold)}g total` : 'Lane open',
+        showTiming: false,
+        entries: items.starting,
+      },
+      {
+        key: 'early',
+        title: 'Early Game',
+        subtitle: 'Boots & laning · left → right',
+        showTiming: true,
+        entries: sortPhaseChronological(items.early),
+      },
+      {
+        key: 'core',
+        title: 'Mid Game / Core',
+        subtitle: 'Ordered by timing · left → right',
+        showTiming: true,
+        entries: sortPhaseChronological(items.core),
+      },
+      {
+        key: 'late',
+        title: 'Late / Situational',
+        subtitle: 'Luxury & counters',
+        showTiming: true,
+        entries: sortPhaseChronological(items.late),
+      },
+    ],
+    [items, startingGold],
+  );
 
   return (
     <section className="space-y-2.5">
@@ -126,7 +168,10 @@ export const ItemProgression = memo(function ItemProgression({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
+              <div
+                dir="ltr"
+                className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2"
+              >
                 {phase.entries.map((entry, idx) => (
                   <ItemTile
                     key={`${phase.key}-${entry.id}-${idx}`}

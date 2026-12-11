@@ -17,12 +17,25 @@ import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWakeLock } from './hooks/useWakeLock';
-import type { HeroBuild, PositionId } from './types/builds';
+import type { HeroBuild, PositionId, RankBracketKey } from './types/builds';
 import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
 import {
   computeAllRoleTierLists,
+  hasMultiRankData,
   type TierSortMode,
 } from './utils/tierList';
+
+const TIER_BRACKET_STORAGE_KEY = 'stash_tier_bracket_v1';
+
+function readStoredBracket(): RankBracketKey {
+  try {
+    const raw = window.localStorage.getItem(TIER_BRACKET_STORAGE_KEY);
+    if (raw === 'low' || raw === 'mid' || raw === 'high') return raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'low';
+}
 
 interface HashRoute {
   heroSlug: string | null;
@@ -72,6 +85,9 @@ export default function App() {
   const initialRoute = useMemo(() => parseHashRoute(), []);
 
   const [homeTab, setHomeTab] = useState<HomeTab>(initialRoute.tab);
+  const [tierBracket, setTierBracket] = useState<RankBracketKey>(() =>
+    readStoredBracket(),
+  );
   const [tierRole, setTierRole] = useState<PositionId>(
     initialRoute.tierRole ?? 1,
   );
@@ -116,9 +132,14 @@ export default function App() {
     [data],
   );
 
-  const roleTierLists = useMemo(
-    () => (data ? computeAllRoleTierLists(data.heroes) : null),
+  const multiRankAvailable = useMemo(
+    () => (data ? hasMultiRankData(data.heroes) : false),
     [data],
+  );
+
+  const roleTierLists = useMemo(
+    () => (data ? computeAllRoleTierLists(data.heroes, tierBracket) : null),
+    [data, tierBracket],
   );
 
   const activeTierList = roleTierLists ? roleTierLists[tierRole] : null;
@@ -194,6 +215,17 @@ export default function App() {
     [tierRole],
   );
 
+  const handleSelectTierBracket = useCallback((bracket: RankBracketKey) => {
+    setTierBracket(bracket);
+    setTierFilter('ALL');
+    try {
+      window.localStorage.setItem(TIER_BRACKET_STORAGE_KEY, bracket);
+    } catch {
+      // Ignore storage write errors
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
   const handleSelectTierRole = useCallback((pos: PositionId) => {
     setTierRole(pos);
     setTierFilter('ALL');
@@ -252,6 +284,9 @@ export default function App() {
 
         {!selectedHero && data && homeTab === 'tiers' && (
           <TierControlsBar
+            selectedBracket={tierBracket}
+            onSelectBracket={handleSelectTierBracket}
+            multiRankAvailable={multiRankAvailable}
             selectedRole={tierRole}
             onSelectRole={handleSelectTierRole}
             tierFilter={tierFilter}
@@ -300,12 +335,14 @@ export default function App() {
             hero={selectedHero}
             initialPosition={selectedPosOverride}
             roleTierLists={roleTierLists}
+            tierBracket={tierBracket}
             note={getNote(selectedHero.id)}
             onChangeNote={(text) => updateNote(selectedHero.id, text)}
           />
         ) : homeTab === 'tiers' && activeTierList && data ? (
           <TierListView
             roleTierList={activeTierList}
+            multiRankAvailable={multiRankAvailable}
             tierFilter={tierFilter}
             sortMode={tierSort}
             patch={data.patch}

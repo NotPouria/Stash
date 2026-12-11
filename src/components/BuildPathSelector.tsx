@@ -33,7 +33,11 @@ export const BuildPathSelector = memo(function BuildPathSelector({
         </span>
       </div>
 
-      <div role="tablist" aria-label="Build paths" className={`grid ${colsClass} gap-1.5`}>
+      <div
+        role="tablist"
+        aria-label="Build paths"
+        className={`grid ${colsClass} gap-1.5`}
+      >
         {paths.map((path) => {
           const isSelected = path.id === activePath.id;
           return (
@@ -43,7 +47,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelectPath(path.id)}
-              className={`min-h-[54px] px-2 py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
+              className={`min-w-0 min-h-[60px] px-2 py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
                 isSelected
                   ? 'bg-[#E5B552]/14 border-[#E5B552]/70 text-[#F4F6FA]'
                   : 'bg-[#0B0D11] border-white/[0.06] text-[#98A2B3] hover:text-[#F4F6FA] hover:border-white/15'
@@ -56,17 +60,28 @@ export const BuildPathSelector = memo(function BuildPathSelector({
               >
                 {path.name}
               </span>
-              <div className="flex items-center justify-between gap-1 text-[10px] tabular-nums">
-                <span className="px-1 py-0.5 rounded bg-white/[0.06] text-[9px] font-semibold uppercase tracking-wide truncate">
-                  {path.tag}
-                </span>
-                {typeof path.winRate === 'number' && (
+
+              <div className="flex items-center justify-between gap-1 text-[10px] tabular-nums leading-none">
+                {typeof path.winRate === 'number' ? (
                   <span
                     className={`font-bold shrink-0 ${
                       path.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
                     }`}
                   >
-                    {formatPct(path.winRate)}
+                    {formatPct(path.winRate)} WR
+                  </span>
+                ) : (
+                  <span className="text-[9px] uppercase text-[#98A2B3]">
+                    {path.tag}
+                  </span>
+                )}
+                {typeof path.pickRate === 'number' ? (
+                  <span className="text-[9.5px] font-semibold text-[#98A2B3] truncate">
+                    {formatPct(path.pickRate)} Pick
+                  </span>
+                ) : (
+                  <span className="px-1 py-0.5 rounded bg-white/[0.06] text-[8.5px] font-semibold uppercase tracking-wide truncate">
+                    {path.tag}
                   </span>
                 )}
               </div>

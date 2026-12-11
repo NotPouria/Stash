@@ -1,10 +1,21 @@
-import type { HeroBuild, PositionId } from '../types/builds';
+import type { HeroBuild, PositionId, RankBracketKey } from '../types/builds';
 
 export type TierRank = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export type TierSortMode = 'meta' | 'winRate' | 'pickRate';
 
 export const TIER_ORDER: TierRank[] = ['S', 'A', 'B', 'C', 'D'];
+
+export const RANK_BRACKET_ORDER: RankBracketKey[] = ['low', 'mid', 'high'];
+
+export const RANK_BRACKET_META: Record<
+  RankBracketKey,
+  { shortLabel: string; label: string }
+> = {
+  low: { shortLabel: 'Herald–Archon', label: 'Herald – Archon' },
+  mid: { shortLabel: 'Legend–Ancient', label: 'Legend – Ancient' },
+  high: { shortLabel: 'Divine–Immortal', label: 'Divine – Immortal' },
+};
 
 export const TIER_META: Record<
   TierRank,
@@ -72,6 +83,7 @@ export interface TierHeroEntry {
 
 export interface RoleTierList {
   position: PositionId;
+  bracket: RankBracketKey;
   totalMatches: number;
   entries: TierHeroEntry[];
   byTier: Record<TierRank, TierHeroEntry[]>;
@@ -83,9 +95,21 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+export function hasMultiRankData(heroes: HeroBuild[]): boolean {
+  for (const hero of heroes) {
+    for (const pos of Object.values(hero.positions)) {
+      if (pos?.rankStats?.low || pos?.rankStats?.mid || pos?.rankStats?.high) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function computeRoleTierList(
   heroes: HeroBuild[],
   position: PositionId,
+  bracket: RankBracketKey = 'high',
 ): RoleTierList {
   const raw: Array<{
     hero: HeroBuild;
@@ -95,16 +119,31 @@ export function computeRoleTierList(
 
   for (const hero of heroes) {
     const pos = hero.positions[position];
-    if (!pos || !pos.sufficientData || pos.matchCount <= 0) continue;
-    raw.push({
-      hero,
-      matchCount: pos.matchCount,
-      winRate: pos.winRate,
-    });
+    if (!pos) continue;
+
+    const rStat = pos.rankStats?.[bracket];
+    if (rStat) {
+      const eligibleInBracket =
+        hero.defaultPosition === position ||
+        (rStat.matchCount >= 100 && rStat.pickRate >= 5);
+      if (!eligibleInBracket || rStat.matchCount <= 0) continue;
+      raw.push({
+        hero,
+        matchCount: rStat.matchCount,
+        winRate: rStat.winRate,
+      });
+    } else {
+      if (!pos.sufficientData || pos.matchCount <= 0) continue;
+      raw.push({
+        hero,
+        matchCount: pos.matchCount,
+        winRate: pos.winRate,
+      });
+    }
   }
 
   const totalMatches = raw.reduce((sum, item) => sum + item.matchCount, 0);
-  const isFullDataset = heroes.length > 30 && totalMatches > 50_000;
+  const isFullDataset = heroes.length > 30 && totalMatches > 30_000;
   const minShare = isFullDataset ? 0.0025 : 0;
 
   const eligible = raw.filter(
@@ -112,7 +151,7 @@ export function computeRoleTierList(
   );
 
   // Bayesian shrinkage toward 50% WR prevents tiny cheese picks from outranking proven meta staples
-  const priorMatches = Math.max(500, totalMatches * 0.008);
+  const priorMatches = Math.max(400, totalMatches * 0.008);
 
   const scored = eligible
     .map((item) => {
@@ -151,7 +190,6 @@ export function computeRoleTierList(
     let tier: TierRank = 'D';
 
     if (count <= 10) {
-      // Graceful tier bands for compact/sample datasets
       if (idx < Math.max(1, Math.ceil(count * 0.25)) && item.winRate >= 51.0) {
         tier = 'S';
       } else if (pct < 0.6 && item.winRate >= 50.0) {
@@ -185,6 +223,7 @@ export function computeRoleTierList(
 
   return {
     position,
+    bracket,
     totalMatches,
     entries,
     byTier,
@@ -193,10 +232,11 @@ export function computeRoleTierList(
 
 export function computeAllRoleTierLists(
   heroes: HeroBuild[],
+  bracket: RankBracketKey = 'high',
 ): Record<PositionId, RoleTierList> {
   const result = {} as Record<PositionId, RoleTierList>;
   for (const pos of POSITIONS) {
-    result[pos] = computeRoleTierList(heroes, pos);
+    result[pos] = computeRoleTierList(heroes, pos, bracket);
   }
   return result;
 }

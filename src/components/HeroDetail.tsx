@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
-import type { BuildPath, HeroBuild, PositionId } from '../types/builds';
+import type { BuildPath, HeroBuild, PositionId, RankBracketKey } from '../types/builds';
 import { formatPct, POSITION_META } from '../utils/format';
 import {
   findHeroRoleTier,
+  RANK_BRACKET_META,
   TIER_META,
   type RoleTierList,
 } from '../utils/tierList';
@@ -18,6 +19,7 @@ interface HeroDetailProps {
   hero: HeroBuild;
   initialPosition?: PositionId | null;
   roleTierLists?: Record<PositionId, RoleTierList> | null;
+  tierBracket?: RankBracketKey;
   note: string;
   onChangeNote: (text: string) => void;
 }
@@ -26,6 +28,7 @@ export function HeroDetail({
   hero,
   initialPosition,
   roleTierLists,
+  tierBracket = 'mid',
   note,
   onChangeNote,
 }: HeroDetailProps) {
@@ -126,6 +129,7 @@ export function HeroDetail({
               </span>
               {roleTier && (
                 <span
+                  title={`Tier ${roleTier.tier} (#${roleTier.rank}) in ${RANK_BRACKET_META[tierBracket].label}`}
                   className={`px-1.5 py-0.5 rounded text-[10px] font-black leading-none border shrink-0 ${TIER_META[roleTier.tier].badgeClass}`}
                 >
                   {roleTier.tier} · #{roleTier.rank}

@@ -1,8 +1,10 @@
 import { memo, useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, Flame } from 'lucide-react';
-import type { HeroBuild, PositionId } from '../types/builds';
+import type { HeroBuild, PositionId, RankBracketKey } from '../types/builds';
 import { formatPct, POSITION_META } from '../utils/format';
 import {
+  RANK_BRACKET_META,
+  RANK_BRACKET_ORDER,
   TIER_META,
   TIER_ORDER,
   type RoleTierList,
@@ -17,6 +19,9 @@ const POSITIONS: PositionId[] = [1, 2, 3, 4, 5];
 export type TierFilterValue = TierRank | 'ALL';
 
 interface TierControlsBarProps {
+  selectedBracket: RankBracketKey;
+  onSelectBracket: (bracket: RankBracketKey) => void;
+  multiRankAvailable: boolean;
   selectedRole: PositionId;
   onSelectRole: (pos: PositionId) => void;
   tierFilter: TierFilterValue;
@@ -33,6 +38,9 @@ const SORT_LABELS: Record<TierSortMode, string> = {
 };
 
 export const TierControlsBar = memo(function TierControlsBar({
+  selectedBracket,
+  onSelectBracket,
+  multiRankAvailable,
   selectedRole,
   onSelectRole,
   tierFilter,
@@ -43,7 +51,35 @@ export const TierControlsBar = memo(function TierControlsBar({
 }: TierControlsBarProps) {
   return (
     <div className="bg-[#050608] border-b border-white/[0.06]">
-      <div className="max-w-4xl mx-auto px-3 py-2 space-y-2">
+      <div className="max-w-4xl mx-auto px-3 py-2 space-y-1.5">
+        {multiRankAvailable && (
+          <div
+            role="tablist"
+            aria-label="Rank bracket"
+            className="grid grid-cols-3 gap-1"
+          >
+            {RANK_BRACKET_ORDER.map((rk) => {
+              const active = selectedBracket === rk;
+              return (
+                <button
+                  key={rk}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSelectBracket(rk)}
+                  className={`min-w-0 h-7 px-1.5 rounded-lg border text-[10.5px] font-bold truncate transition-transform active:scale-95 ${
+                    active
+                      ? 'bg-[#E5B552]/18 border-[#E5B552]/65 text-[#F6D588]'
+                      : 'bg-[#111318] border-white/[0.07] text-[#98A2B3] hover:text-[#F4F6FA]'
+                  }`}
+                >
+                  {RANK_BRACKET_META[rk].shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div
           role="tablist"
           aria-label="Tier list roles"
@@ -59,7 +95,7 @@ export const TierControlsBar = memo(function TierControlsBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectRole(pos)}
-                className={`min-w-0 min-h-[46px] px-1 py-1 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
+                className={`min-w-0 min-h-[44px] px-1 py-1 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
                   active
                     ? 'bg-[#181B22] border-[#E5B552]/75 text-[#F4F6FA]'
                     : 'bg-[#111318] border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA]'
@@ -215,6 +251,7 @@ const TierHeroCard = memo(function TierHeroCard({
 
 interface TierListViewProps {
   roleTierList: RoleTierList;
+  multiRankAvailable: boolean;
   tierFilter: TierFilterValue;
   sortMode: TierSortMode;
   patch: string;
@@ -223,12 +260,16 @@ interface TierListViewProps {
 
 export const TierListView = memo(function TierListView({
   roleTierList,
+  multiRankAvailable,
   tierFilter,
   sortMode,
   patch,
   onSelectHero,
 }: TierListViewProps) {
   const roleMeta = POSITION_META[roleTierList.position];
+  const bracketLabel = multiRankAvailable
+    ? RANK_BRACKET_META[roleTierList.bracket].shortLabel
+    : 'Legend–Immortal';
 
   const flatSortedEntries = useMemo(() => {
     const base =
@@ -273,7 +314,7 @@ export const TierListView = memo(function TierListView({
           </span>
           <span className="text-white/20">·</span>
           <span className="truncate">
-            Patch {patch} · {roleTierList.entries.length} heroes
+            {bracketLabel} · {patch} · {roleTierList.entries.length}
           </span>
         </div>
         <span className="text-[10px] text-[#6B7485] shrink-0">

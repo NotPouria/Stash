@@ -2,6 +2,14 @@ export type PrimaryAttribute = 'str' | 'agi' | 'int' | 'all';
 
 export type PositionId = 1 | 2 | 3 | 4 | 5;
 
+export type RankBracketKey = 'low' | 'mid' | 'high';
+
+export interface RankPositionStat {
+  matchCount: number;
+  winRate: number;
+  pickRate: number;
+}
+
 export type SkillSlotKey = 'Q' | 'W' | 'E' | 'R' | 'T' | '+';
 
 export interface AbilityMeta {
@@ -57,6 +65,7 @@ export interface BuildPath {
   tag: string;
   summary: string;
   winRate?: number;
+  pickRate?: number;
   items: ItemPhases;
   skillOrder?: SkillLevelStep[];
   talents?: TalentTier[];
@@ -70,6 +79,7 @@ export interface PositionBuild {
   matchCount: number;
   pickRate: number;
   winRate: number;
+  rankStats?: Partial<Record<RankBracketKey, RankPositionStat>>;
   items: ItemPhases;
   skillOrder: SkillLevelStep[];
   talents: TalentTier[];
