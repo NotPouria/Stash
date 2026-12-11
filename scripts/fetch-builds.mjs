@@ -20,6 +20,11 @@ const STRATZ_ENDPOINT = 'https://api.stratz.com/graphql';
 const VALVE_CDN_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react';
 const DEFAULT_OUT = path.resolve(process.cwd(), 'public', 'data', 'builds.json');
 const BRACKETS = 'LEGEND_ANCIENT, DIVINE_IMMORTAL';
+const RANK_BRACKETS = {
+  low: 'HERALD_GUARDIAN, CRUSADER_ARCHON',
+  mid: 'LEGEND_ANCIENT',
+  high: 'DIVINE_IMMORTAL',
+};
 const POSITIONS = [1, 2, 3, 4, 5];
 const POSITION_META = {
   1: { enumName: 'POSITION_1', label: 'Carry', shortLabel: 'Pos 1' },
@@ -55,6 +60,7 @@ const SKIP_BUILD_ITEMS = new Set([
   'ultimate_scepter_roshan',
   'ultimate_scepter_2',
   // Pure intermediate recipe components that should not clutter completed builds
+  'pers',
   'perseverance',
   'cornucopia',
   'soul_booster',
@@ -97,17 +103,18 @@ const UPGRADE_COMPONENT_SLUGS = {
   kaya_and_sange: ['kaya', 'sange'],
   yasha_and_kaya: ['yasha', 'kaya'],
   heavens_halberd: ['sange'],
-  abyssal_blade: ['basher', 'sange', 'vanguard'],
+  abyssal_blade: ['basher', 'dragon_lance', 'sange', 'vanguard'],
   greater_crit: ['lesser_crit'],
   silver_edge: ['invis_sword', 'lesser_crit'],
   bloodthorn: ['orchid', 'mage_slayer'],
   mjollnir: ['maelstrom'],
   gungir: ['maelstrom', 'rod_of_atos'],
   hurricane_pike: ['dragon_lance', 'force_staff'],
+  hydras_breath: ['dragon_lance'],
   disperser: ['diffusal_blade'],
   wind_waker: ['cyclone'],
   devastator: ['witch_blade'],
-  harpoon: ['echo_sabre'],
+  harpoon: ['echo_sabre', 'dragon_lance'],
   shivas_guard: ['veil_of_discord'],
   ethereal_blade: ['ghost', 'aether_lens', 'kaya'],
   octarine_core: ['soul_booster', 'aether_lens'],
@@ -501,7 +508,7 @@ function buildConstantsQuery(schema) {
   }`;
 }
 
-function buildHeroStatsQuery(heroId) {
+function buildHeroStatsQuery(heroId, includeRankBrackets = true) {
   const posBlocks = POSITIONS.map((p) => {
     const posEnum = POSITION_META[p].enumName;
     const filter = `heroId: ${heroId}, bracketBasicIds: [${BRACKETS}], positionIds: [${posEnum}]`;
@@ -514,6 +521,25 @@ function buildHeroStatsQuery(heroId) {
       x${p}: abilityMaxLevel(${filter}) { abilityId level matchCount }
     `;
   }).join('\n');
+
+  const rankBlocks = includeRankBrackets
+    ? Object.entries(RANK_BRACKETS)
+        .map(
+          ([key, enums]) => `
+      rank_${key}: stats(
+        heroIds: [${heroId}]
+        bracketBasicIds: [${enums}]
+        groupByPosition: true
+        groupByTime: true
+        maxTime: 0
+      ) {
+        position
+        matchCount
+        winCount
+      }`,
+        )
+        .join('\n')
+    : '';
 
   return `{
     heroStats {
@@ -529,6 +555,7 @@ function buildHeroStatsQuery(heroId) {
         matchCount
         winCount
       }
+      ${rankBlocks}
       ${posBlocks}
     }
   }`;
@@ -749,6 +776,16 @@ function collectComponentTree(itemIds, itemMap) {
   return components;
 }
 
+function sortByTiming(a, b) {
+  const minA = a.avgMinute ?? 999;
+  const minB = b.avgMinute ?? 999;
+  if (minA !== minB) return minA - minB;
+  const costA = a.cost ?? a.meta?.cost ?? 0;
+  const costB = b.cost ?? b.meta?.cost ?? 0;
+  if (costA !== costB) return costA - costB;
+  return (b.pickRate ?? b.share ?? 0) - (a.pickRate ?? a.share ?? 0);
+}
+
 function toItemEntry(c) {
   return {
     id: c.meta.id,
@@ -859,6 +896,8 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           cost: bootMeta.cost,
           iconUrl: itemIconUrl(bootMeta.shortName),
           avgMinute: Math.max(3, Math.round((bootRow.timeAverage ?? 420) / 60)),
+          pickRate: round1(Math.min(100, ((bootRow.matchCount ?? 0) / fullBase) * 100)),
+          winRate: round1(((bootRow.winCount ?? 0) / Math.max(1, bootRow.matchCount ?? 1)) * 100),
         });
       }
     }
@@ -897,15 +936,17 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           x.avgMinute <= 14 &&
           x.share >= 0.14,
       )
-      .sort((a, b) => a.avgMinute - b.avgMinute)) {
+      .sort(sortByTiming)) {
       if (early.length >= 6) break;
       usedIds.add(c.meta.id);
       early.push(toItemEntry(c));
     }
 
+    early.sort(sortByTiming);
+
     const core = corePicked
       .filter((x) => !usedIds.has(x.meta.id))
-      .sort((a, b) => a.avgMinute - b.avgMinute)
+      .sort(sortByTiming)
       .slice(0, 6)
       .map((c) => {
         usedIds.add(c.meta.id);
@@ -941,12 +982,20 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       starting,
       early,
       core,
-      late: latePicked.map(toItemEntry),
+      late: latePicked.map(toItemEntry).sort(sortByTiming),
     };
   };
 
   const standardItems = buildStandardPhases(topBoot);
   const stdCoreNames = standardItems.core.slice(0, 2).map((i) => i.name).join(' → ');
+  const stdTopPicks = standardItems.core
+    .slice(0, 2)
+    .map((i) => i.pickRate)
+    .filter((v) => typeof v === 'number');
+  const stdEstPick =
+    stdTopPicks.length > 0
+      ? round1(Math.min(99, stdTopPicks.reduce((s, v) => s + v, 0) / stdTopPicks.length))
+      : undefined;
   const paths = [
     {
       id: 'standard',
@@ -954,6 +1003,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       tag: 'Popular',
       summary: stdCoreNames ? `Most popular progression: ${stdCoreNames}` : 'Most popular progression for this role.',
       winRate: posWinRate,
+      ...(stdEstPick !== undefined ? { pickRate: stdEstPick } : {}),
       items: standardItems,
     },
   ];
@@ -1011,7 +1061,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       for (const id of candComps) compSet.add(id);
     }
 
-    const coreSorted = corePicked.sort((a, b) => a.avgMinute - b.avgMinute).map(toItemEntry);
+    const coreSorted = corePicked.sort(sortByTiming).map(toItemEntry);
     const coreIdSet = new Set(coreSorted.map((i) => i.id));
     const coreSlugSet = new Set(coreSorted.map((i) => i.shortName));
     const diffCount = [...coreSlugSet].filter((s) => !stdCoreSlugs.has(s)).length;
@@ -1035,6 +1085,8 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           cost: bm.cost,
           iconUrl: itemIconUrl(bm.shortName),
           avgMinute: Math.max(3, Math.round((archBoot.timeAverage ?? 420) / 60)),
+          pickRate: round1(Math.min(100, ((archBoot.matchCount ?? 0) / fullBase) * 100)),
+          winRate: round1(((archBoot.winCount ?? 0) / Math.max(1, archBoot.matchCount ?? 1)) * 100),
         });
       }
     }
@@ -1044,6 +1096,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
         earlyAlt.push(e);
       }
     }
+    earlyAlt.sort(sortByTiming);
 
     const lateAltPool = candidates
       .filter(
@@ -1073,7 +1126,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       lateAltPicked.push(c);
       for (const id of cc) lateAltComp.add(id);
     }
-    const lateAlt = lateAltPicked.map(toItemEntry);
+    const lateAlt = lateAltPicked.map(toItemEntry).sort(sortByTiming);
 
     const score = distinctMatches.slice(0, 3).reduce((s, c) => s + c.share, 0);
     const estWr = round1(
@@ -1081,6 +1134,14 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
         Math.max(1, distinctMatches.slice(0, 3).reduce((s, c) => s + c.count, 0)),
     );
     const coreDistinct = coreSorted.filter((i) => !stdCoreSlugs.has(i.shortName));
+    const distinctPickVals = coreDistinct
+      .slice(0, 2)
+      .map((i) => i.pickRate)
+      .filter((v) => typeof v === 'number');
+    const estPick =
+      distinctPickVals.length > 0
+        ? round1(distinctPickVals.reduce((s, v) => s + v, 0) / distinctPickVals.length)
+        : undefined;
     const anchorNames = coreDistinct.slice(0, 2).map((i) => i.name).join(' → ');
 
     archCandidates.push({
@@ -1091,6 +1152,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
         tag: arch.tag,
         summary: `${arch.summaryPrefix} ${anchorNames}`,
         winRate: estWr,
+        ...(estPick !== undefined ? { pickRate: estPick } : {}),
         items: {
           starting,
           early: earlyAlt,
@@ -1146,11 +1208,14 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       const distinctPicked = highPicked.filter((c) => !stdCoreSlugs.has(c.meta.shortName));
       if (distinctPicked.length >= 2) {
         const coreHigh = highPicked
-          .sort((a, b) => a.avgMinute - b.avgMinute)
+          .sort(sortByTiming)
           .map(toItemEntry);
         const coreIds = new Set(coreHigh.map((i) => i.id));
         const estWr = round1(
           distinctPicked.reduce((s, c) => s + c.winRate, 0) / distinctPicked.length,
+        );
+        const estPick = round1(
+          (distinctPicked.slice(0, 2).reduce((s, c) => s + c.share, 0) / Math.min(2, distinctPicked.length)) * 100,
         );
         paths.push({
           id: 'high_wr',
@@ -1158,6 +1223,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           tag: 'High WR',
           summary: `Snowball / high-winrate items: ${distinctPicked.slice(0, 2).map((c) => c.meta.name).join(' → ')}`,
           winRate: estWr,
+          pickRate: estPick,
           items: {
             starting,
             early: standardItems.early,
@@ -1238,29 +1304,44 @@ async function runLiveSync(args) {
 
     let stats;
     try {
-      const res = await stratzQuery(buildHeroStatsQuery(rawHero.id), {}, token);
+      const res = await stratzQuery(buildHeroStatsQuery(rawHero.id, true), {}, token);
       stats = res?.heroStats ?? {};
     } catch (err) {
-      console.warn(`[STRATZ] Skipping ${rawHero.displayName} (#${rawHero.id}): ${err.message}`);
-      continue;
+      try {
+        console.warn(`[STRATZ] Multi-rank query fallback for ${rawHero.displayName}: ${err.message}`);
+        const res = await stratzQuery(buildHeroStatsQuery(rawHero.id, false), {}, token);
+        stats = res?.heroStats ?? {};
+      } catch (err2) {
+        console.warn(`[STRATZ] Skipping ${rawHero.displayName} (#${rawHero.id}): ${err2.message}`);
+        continue;
+      }
     }
 
     const abilities = extractHeroAbilities(rawHero, abilityMap);
 
-    const posCounts = new Map();
-    for (const row of stats.posStats ?? []) {
-      const pNum = Number(String(row.position || '').replace('POSITION_', ''));
-      if (!POSITIONS.includes(pNum)) continue;
-      posCounts.set(pNum, {
-        matches: Number(row.matchCount ?? 0),
-        wins: Number(row.winCount ?? 0),
-      });
-    }
+    const parsePosStatsMap = (rows) => {
+      const map = new Map();
+      for (const row of rows ?? []) {
+        const pNum = Number(String(row.position || '').replace('POSITION_', ''));
+        if (!POSITIONS.includes(pNum)) continue;
+        map.set(pNum, {
+          matches: Number(row.matchCount ?? 0),
+          wins: Number(row.winCount ?? 0),
+        });
+      }
+      const total = Math.max(
+        1,
+        ...[...map.values()].reduce((acc, cur) => [acc[0] + cur.matches], [0]),
+      );
+      return { map, total };
+    };
 
-    const totalMatches = Math.max(
-      1,
-      ...[...posCounts.values()].reduce((acc, cur) => [acc[0] + cur.matches], [0]),
-    );
+    const { map: posCounts, total: totalMatches } = parsePosStatsMap(stats.posStats);
+    const rankMaps = {
+      low: parsePosStatsMap(stats.rank_low),
+      mid: parsePosStatsMap(stats.rank_mid),
+      high: parsePosStatsMap(stats.rank_high),
+    };
 
     let defaultPosition = 1;
     let maxMatches = -1;
@@ -1281,7 +1362,20 @@ async function runLiveSync(args) {
         p === defaultPosition ||
         (rec.matches >= MIN_GAMES_SUFFICIENT && pickRate >= MIN_ROLE_SHARE_PCT);
 
-      if (!sufficient && rec.matches < 30) continue;
+      const rankStats = {};
+      for (const rk of ['low', 'mid', 'high']) {
+        const rRec = rankMaps[rk].map.get(p);
+        if (rRec && rRec.matches > 0) {
+          rankStats[rk] = {
+            matchCount: rRec.matches,
+            winRate: round1((rRec.wins / rRec.matches) * 100),
+            pickRate: round1((rRec.matches / rankMaps[rk].total) * 100),
+          };
+        }
+      }
+      const hasRankVolume = Object.values(rankStats).some((r) => r.matchCount >= 100);
+
+      if (!sufficient && rec.matches < 30 && !hasRankVolume) continue;
 
       const { items, buildPaths } = normalizeItemsAndPaths(
         stats[`s${p}`] ?? [],
@@ -1306,6 +1400,7 @@ async function runLiveSync(args) {
         matchCount: rec.matches,
         pickRate,
         winRate,
+        ...(Object.keys(rankStats).length > 0 ? { rankStats } : {}),
         items,
         skillOrder,
         talents,
@@ -1490,9 +1585,23 @@ function mkTalent(level, leftName, leftPick, leftWr, rightName, rightPick, right
   };
 }
 
+function sortMockItems(items) {
+  return {
+    starting: items.starting,
+    early: [...items.early].sort(sortByTiming),
+    core: [...items.core].sort(sortByTiming),
+    late: [...items.late].sort(sortByTiming),
+  };
+}
+
 function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, talents, extraPaths = [], sufficientData = true) {
   const defaultSkillOrder = mkSkillSteps(abilities, skillKeys);
-  const stdCoreNames = items.core.slice(0, 2).map((i) => i.name).join(' → ');
+  const sortedItems = sortMockItems(items);
+  const stdCoreNames = sortedItems.core.slice(0, 2).map((i) => i.name).join(' → ');
+  const hashSeed = ((abilities[0]?.id ?? 5000) * 17 + pos * 31) % 100;
+  const lowDelta = round1(((hashSeed % 7) - 3) * 0.7);
+  const highDelta = round1((((hashSeed * 3) % 7) - 3) * 0.6);
+
   const buildPaths = [
     {
       id: 'standard',
@@ -1500,12 +1609,15 @@ function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, 
       tag: 'Popular',
       summary: stdCoreNames ? `Most popular progression: ${stdCoreNames}` : 'Standard progression for this role.',
       winRate,
-      items,
+      pickRate: extraPaths.length > 0 ? round1(74 - extraPaths.length * 8) : 86,
+      items: sortedItems,
       skillOrder: defaultSkillOrder,
       talents,
     },
-    ...extraPaths.map(({ skillKeys: pathSkillKeys, ...rest }) => ({
+    ...extraPaths.map(({ skillKeys: pathSkillKeys, ...rest }, idx) => ({
       ...rest,
+      pickRate: rest.pickRate ?? round1(Math.max(8, 22 - idx * 7)),
+      items: sortMockItems(rest.items),
       skillOrder: pathSkillKeys ? mkSkillSteps(abilities, pathSkillKeys) : defaultSkillOrder,
       talents: rest.talents ?? talents,
     })),
@@ -1519,7 +1631,24 @@ function mkPos(pos, matchCount, pickRate, winRate, items, abilities, skillKeys, 
     matchCount,
     pickRate,
     winRate,
-    items,
+    rankStats: {
+      low: {
+        matchCount: Math.round(matchCount * 1.45),
+        winRate: round1(Math.max(42, Math.min(59, winRate + lowDelta))),
+        pickRate,
+      },
+      mid: {
+        matchCount: Math.round(matchCount * 0.72),
+        winRate,
+        pickRate,
+      },
+      high: {
+        matchCount: Math.round(matchCount * 0.42),
+        winRate: round1(Math.max(42, Math.min(59, winRate + highDelta))),
+        pickRate,
+      },
+    },
+    items: sortedItems,
     skillOrder: defaultSkillOrder,
     talents,
     buildPaths,
