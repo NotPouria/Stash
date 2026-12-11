@@ -36,7 +36,7 @@ const POSITION_META = {
 
 const MIN_GAMES_SUFFICIENT = 150;
 const MIN_ROLE_SHARE_PCT = 5;
-const REQUEST_GAP_MS = 500;
+const REQUEST_GAP_MS = 650;
 const MAX_RETRIES = 5;
 
 const SKIP_BUILD_ITEMS = new Set([
@@ -297,6 +297,11 @@ const ARCHETYPE_DEFS = [
 ];
 
 const FLEX_ANCHOR_ITEMS = new Set(['black_king_bar', 'blink', 'aghanims_shard']);
+
+// Patch 7.38+ attribute overrides in case STRATZ hero constants lag behind Valve updates
+const HERO_ATTR_OVERRIDES = {
+  furion: 'all',
+};
 
 const heroIconUrl = (slug) => `${VALVE_CDN_BASE}/heroes/${slug}.png`;
 const itemIconUrl = (slug) => `${VALVE_CDN_BASE}/items/${slug}.png`;
@@ -1412,7 +1417,9 @@ async function runLiveSync(args) {
       id: rawHero.id,
       name: rawHero.displayName || shortName,
       shortName,
-      primaryAttr: normalizeAttr(rawHero.stats?.primaryAttributeEnum ?? rawHero.stats?.primaryAttribute),
+      primaryAttr:
+        HERO_ATTR_OVERRIDES[shortName] ??
+        normalizeAttr(rawHero.stats?.primaryAttributeEnum ?? rawHero.stats?.primaryAttribute),
       iconUrl: heroIconUrl(shortName),
       aliases: Array.isArray(rawHero.aliases) ? rawHero.aliases : [],
       defaultPosition,
@@ -1423,6 +1430,10 @@ async function runLiveSync(args) {
     if ((idx + 1) % 20 === 0 || idx === rawHeroes.length - 1) {
       console.log(`[STRATZ] Progress: ${idx + 1}/${rawHeroes.length} heroes normalized`);
     }
+  }
+
+  if (!args.heroes && normalizedHeroes.length < 80) {
+    throw new Error(`Incomplete STRATZ sync (${normalizedHeroes.length} heroes); aborting write.`);
   }
 
   const dataset = {
@@ -2531,7 +2542,7 @@ function buildMockDataset() {
     });
   }
 
-  // 15. Nature's Prophet (NP / Furion) — INT — Pos 5, Pos 4, Pos 1 & Pos 3
+  // 15. Nature's Prophet (NP / Furion) — Universal — Pos 5, Pos 4, Pos 1 & Pos 3
   {
     const abilities = mkAbilities([
       [5245, 'Q', 'Sprout', 'furion_sprout'],
@@ -2549,7 +2560,7 @@ function buildMockDataset() {
       id: 53,
       name: "Nature's Prophet",
       shortName: 'furion',
-      primaryAttr: 'int',
+      primaryAttr: 'all',
       iconUrl: heroIconUrl('furion'),
       aliases: ['np', 'furion', 'prophet'],
       defaultPosition: 5,

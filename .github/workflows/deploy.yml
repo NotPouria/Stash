@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -40,20 +42,78 @@ jobs:
       - name: Generate PWA icons
         run: node scripts/generate-icons.mjs
 
-      - name: Refresh STRATZ hero builds (with safe fallback)
+      - name: Refresh STRATZ hero builds (preserving live data on fallback)
         env:
           STRATZ_API_TOKEN: ${{ secrets.STRATZ_API_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -n "${STRATZ_API_TOKEN:-}" ]; then
-            echo "STRATZ_API_TOKEN detected; fetching current patch builds..."
-            if ! node scripts/fetch-builds.mjs; then
-              echo "::warning::STRATZ fetch failed; falling back to committed public/data/builds.json."
-            fi
+          mkdir -p public/data
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            LIVE_URL="https://${OWNER_LOWER}.github.io/data/builds.json"
           else
-            echo "::notice::STRATZ_API_TOKEN is not set; using existing public/data/builds.json."
+            LIVE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data/builds.json"
           fi
+
+          # 1. Download existing live builds.json as a high-priority fallback so a STRATZ hiccup never downgrades to mock
+          LIVE_VALID="false"
+          LIVE_FRESH="false"
+          if curl -fsSL --max-time 20 "${LIVE_URL}?t=$(date +%s)" -o /tmp/live-builds.json 2>/dev/null; then
+            CHECK=$(node -e "
+              const fs = require('fs');
+              try {
+                const d = JSON.parse(fs.readFileSync('/tmp/live-builds.json', 'utf8'));
+                const valid = d && d.source === 'stratz' && Array.isArray(d.heroes) && d.heroes.length >= 100;
+                const ageHrs = d && d.generatedAt ? (Date.now() - Date.parse(d.generatedAt)) / 3600000 : 999;
+                console.log((valid ? 'valid' : 'invalid') + ':' + (valid && ageHrs < 6 ? 'fresh' : 'stale'));
+              } catch { console.log('invalid:stale'); }
+            ")
+            if [[ "$CHECK" == valid:* ]]; then LIVE_VALID="true"; fi
+            if [[ "$CHECK" == *:fresh ]]; then LIVE_FRESH="true"; fi
+            echo "Existing live dataset check: $CHECK"
+          fi
+
+          # Check if the latest commit modified scripts/fetch-builds.mjs
+          SCRIPT_CHANGED="false"
+          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q "^scripts/fetch-builds.mjs$"; then
+            SCRIPT_CHANGED="true"
+          fi
+
+          # 2. Decide whether to query STRATZ now or reuse fresh live STRATZ data on pure UI pushes
+          SHOULD_SYNC="true"
+          if [ "$EVENT_NAME" = "push" ] && [ "$LIVE_FRESH" = "true" ] && [ "$SCRIPT_CHANGED" = "false" ]; then
+            echo "Pure UI push with fresh (<6h) live STRATZ data; reusing live 127-hero dataset to save STRATZ quota."
+            cp /tmp/live-builds.json public/data/builds.json
+            SHOULD_SYNC="false"
+          fi
+
+          if [ "$SHOULD_SYNC" = "true" ]; then
+            if [ -n "${STRATZ_API_TOKEN:-}" ]; then
+              echo "STRATZ_API_TOKEN detected; fetching current patch builds..."
+              if ! node scripts/fetch-builds.mjs; then
+                echo "::warning::STRATZ fetch failed; restoring best available fallback dataset."
+                if [ "$LIVE_VALID" = "true" ]; then
+                  echo "Restored previous live STRATZ dataset from GitHub Pages."
+                  cp /tmp/live-builds.json public/data/builds.json
+                fi
+              fi
+            else
+              echo "::notice::STRATZ_API_TOKEN is not set; using existing public/data/builds.json."
+              if [ "$LIVE_VALID" = "true" ]; then
+                cp /tmp/live-builds.json public/data/builds.json
+              fi
+            fi
+          fi
+
+          # 3. Last-resort guard if no dataset exists at all
           if [ ! -s public/data/builds.json ]; then
-            node scripts/fetch-builds.mjs --mock
+            if [ "$LIVE_VALID" = "true" ]; then
+              cp /tmp/live-builds.json public/data/builds.json
+            else
+              node scripts/fetch-builds.mjs --mock
+            fi
           fi
           test -s public/data/builds.json
 
