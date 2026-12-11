@@ -66,6 +66,7 @@ export interface BuildPath {
   summary: string;
   winRate?: number;
   pickRate?: number;
+  matchCount?: number;
   items: ItemPhases;
   skillOrder?: SkillLevelStep[];
   talents?: TalentTier[];

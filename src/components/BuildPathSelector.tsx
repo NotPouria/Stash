@@ -1,22 +1,35 @@
 import { memo } from 'react';
 import { GitBranch } from 'lucide-react';
 import type { BuildPath } from '../types/builds';
-import { formatPct } from '../utils/format';
+import { formatCompactCount, formatPct } from '../utils/format';
 
 interface BuildPathSelectorProps {
   paths: BuildPath[];
+  roleMatchCount: number;
   selectedPathId: string;
   onSelectPath: (pathId: string) => void;
 }
 
+function resolvePathMatches(path: BuildPath, roleMatchCount: number): number | null {
+  if (typeof path.matchCount === 'number' && path.matchCount > 0) {
+    return path.matchCount;
+  }
+  if (typeof path.pickRate === 'number' && path.pickRate > 0 && roleMatchCount > 0) {
+    return Math.max(1, Math.round((roleMatchCount * path.pickRate) / 100));
+  }
+  return null;
+}
+
 export const BuildPathSelector = memo(function BuildPathSelector({
   paths,
+  roleMatchCount,
   selectedPathId,
   onSelectPath,
 }: BuildPathSelectorProps) {
   if (paths.length <= 1) return null;
 
   const activePath = paths.find((p) => p.id === selectedPathId) ?? paths[0];
+  const isThreeCol = paths.length >= 3;
   const colsClass = paths.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
 
   return (
@@ -40,6 +53,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
       >
         {paths.map((path) => {
           const isSelected = path.id === activePath.id;
+          const matches = resolvePathMatches(path, roleMatchCount);
           return (
             <button
               key={path.id}
@@ -68,16 +82,17 @@ export const BuildPathSelector = memo(function BuildPathSelector({
                       path.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
                     }`}
                   >
-                    {formatPct(path.winRate)} WR
+                    {formatPct(path.winRate)}
+                    {!isThreeCol && ' WR'}
                   </span>
                 ) : (
                   <span className="text-[9px] uppercase text-[#98A2B3]">
                     {path.tag}
                   </span>
                 )}
-                {typeof path.pickRate === 'number' ? (
+                {matches !== null ? (
                   <span className="text-[9.5px] font-semibold text-[#98A2B3] truncate">
-                    {formatPct(path.pickRate)} Pick
+                    {formatCompactCount(matches)} games
                   </span>
                 ) : (
                   <span className="px-1 py-0.5 rounded bg-white/[0.06] text-[8.5px] font-semibold uppercase tracking-wide truncate">

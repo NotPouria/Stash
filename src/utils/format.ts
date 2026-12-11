@@ -42,6 +42,13 @@ export function formatGold(cost: number): string {
   return cost.toLocaleString('en-US');
 }
 
+export function formatCompactCount(count: number): string {
+  if (count >= 100_000) return `${Math.round(count / 1000)}k`;
+  if (count >= 10_000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  if (count >= 1_000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return count.toLocaleString('en-US');
+}
+
 export function formatPct(value: number): string {
   return `${value.toFixed(1).replace(/\.0$/, '')}%`;
 }

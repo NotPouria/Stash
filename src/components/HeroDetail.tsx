@@ -183,6 +183,7 @@ export function HeroDetail({
 
           <BuildPathSelector
             paths={availablePaths}
+            roleMatchCount={activeBuild.matchCount}
             selectedPathId={activePath?.id ?? 'standard'}
             onSelectPath={setSelectedPathId}
           />
