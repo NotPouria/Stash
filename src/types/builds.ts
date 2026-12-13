@@ -76,6 +76,7 @@ export interface NeutralItemEntry {
 
 export interface NeutralTierGroup {
   tier: 1 | 2 | 3 | 4 | 5;
+  timing?: string;
   items: NeutralItemEntry[];
 }
 

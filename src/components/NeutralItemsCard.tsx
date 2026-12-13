@@ -14,7 +14,7 @@ const TIER_STYLES: Record<
   1: {
     badge: 'bg-[#94A3B8]/14 text-[#CBD5E1] border-[#94A3B8]/35',
     label: 'T1',
-    timing: '5m',
+    timing: '0m',
   },
   2: {
     badge: 'bg-[#34D399]/14 text-[#6EE7B7] border-[#34D399]/35',
@@ -24,12 +24,12 @@ const TIER_STYLES: Record<
   3: {
     badge: 'bg-[#38BDF8]/14 text-[#7DD3FC] border-[#38BDF8]/35',
     label: 'T3',
-    timing: '25m',
+    timing: '30m',
   },
   4: {
     badge: 'bg-[#C084FC]/16 text-[#D8B4FE] border-[#C084FC]/40',
     label: 'T4',
-    timing: '35m',
+    timing: '50m',
   },
   5: {
     badge: 'bg-[#E5B552]/18 text-[#F6D588] border-[#E5B552]/50',
@@ -101,7 +101,7 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
             Neutral Items
           </h2>
         </div>
-        <span className="text-[10px] text-[#98A2B3]">Top picks · Tier 1–5</span>
+        <span className="text-[10px] text-[#98A2B3]">Top picks by tier</span>
       </div>
 
       <div className="space-y-2">
@@ -119,7 +119,7 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
                   {st.label}
                 </span>
                 <span className="text-[9px] opacity-80 mt-0.5 leading-none">
-                  {st.timing}
+                  {group.timing ?? st.timing}
                 </span>
               </div>
 

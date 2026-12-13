@@ -708,3 +708,74 @@ export async function fetchSteamGuides({ onlyHeroes = null } = {}) {
   );
   return byHero;
 }
+
+const VALVE_NEUTRAL_URLS = [
+  'https://raw.githubusercontent.com/SteamDatabase/GameTracking-Dota2/master/game/dota/pak01_dir/scripts/npc/neutral_items.txt',
+  'https://raw.githubusercontent.com/dotabuff/d2vpkr/master/dota/scripts/npc/neutral_items.txt',
+];
+
+function formatStartMinute(raw) {
+  const m = String(raw ?? '').match(/^(\d+)/);
+  return m ? `${Number(m[1])}m` : undefined;
+}
+
+/**
+ * Fetches Valve's official live neutral_items.txt so Tier 1–4/5 neutral artifact
+ * classifications and unlock timings always match the active Dota 2 patch.
+ */
+export async function fetchValveNeutralTiers() {
+  const tierBySlug = new Map();
+  const timingByTier = new Map();
+
+  for (const url of VALVE_NEUTRAL_URLS) {
+    try {
+      const res = await fetchWithRetry(url, {
+        headers: { 'User-Agent': 'StashDotaCompanion/1.0' },
+      });
+      if (!res.ok) continue;
+      const text = await res.text();
+      const root = parseValveVdf(text);
+      const ni = getBlockField(root, 'neutral_items');
+      const tiers = getBlockField(ni, 'neutral_tiers');
+      if (!tiers.length) continue;
+
+      for (const tierBlock of tiers) {
+        if (!tierBlock.isBlock) continue;
+        const tNum = Number(tierBlock.key);
+        if (!Number.isSafeInteger(tNum) || tNum < 1 || tNum > 5) continue;
+
+        const startTime = formatStartMinute(getStringField(tierBlock.value, 'start_time'));
+        if (startTime) timingByTier.set(tNum, startTime);
+
+        const directItems = getBlockField(tierBlock.value, 'items');
+        for (const it of directItems) {
+          if (!it.isBlock && it.key.toLowerCase().startsWith('item_') && it.value !== '0') {
+            tierBySlug.set(cleanItemSlug(it.key), tNum);
+          }
+        }
+        const pools = getBlockField(tierBlock.value, 'item_pools');
+        for (const pool of pools) {
+          if (!pool.isBlock) continue;
+          const pItems = getBlockField(pool.value, 'items');
+          for (const it of pItems) {
+            if (!it.isBlock && it.key.toLowerCase().startsWith('item_') && it.value !== '0') {
+              tierBySlug.set(cleanItemSlug(it.key), tNum);
+            }
+          }
+        }
+      }
+
+      if (tierBySlug.size > 0) {
+        console.log(
+          `[Valve Neutrals] Loaded ${tierBySlug.size} active neutral artifacts across ${timingByTier.size} tiers.`,
+        );
+        return { tierBySlug, timingByTier };
+      }
+    } catch (err) {
+      console.warn(`[Valve Neutrals] Mirror failed (${url}): ${err.message}`);
+    }
+  }
+
+  console.warn('[Valve Neutrals] Could not load neutral_items.txt; falling back to STRATZ constants.');
+  return { tierBySlug, timingByTier };
+}

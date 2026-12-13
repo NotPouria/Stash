@@ -15,7 +15,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fetchSteamGuides } from './fetch-steam-guides.mjs';
+import { fetchSteamGuides, fetchValveNeutralTiers } from './fetch-steam-guides.mjs';
 import { buildMockDataset } from './mock-builds.mjs';
 
 const STRATZ_ENDPOINT = 'https://api.stratz.com/graphql';
@@ -962,7 +962,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
   for (const row of fullRows) {
     if ((row.instance ?? 0) !== 0 || !row.matchCount) continue;
     const meta = itemMap.get(row.itemId);
-    if (!meta || meta.isRecipe || SKIP_BUILD_ITEMS.has(meta.shortName)) continue;
+    if (!meta || meta.isRecipe || meta.neutralTier || SKIP_BUILD_ITEMS.has(meta.shortName)) continue;
     const agg = fullAgg.get(row.itemId) ?? { count: 0, wins: 0, minutes: new Map() };
     agg.count += row.matchCount;
     agg.wins += row.winCount ?? 0;
@@ -1545,9 +1545,7 @@ function buildGuideAbilityTips(guide, abilities) {
   return Object.keys(tips).length > 0 ? tips : null;
 }
 
-function normalizeNeutralItems(neutralRows, itemMap) {
-  if (!Array.isArray(neutralRows) || neutralRows.length === 0) return [];
-
+function normalizeNeutralItems(neutralRows, fullRows, itemMap, timingByTier) {
   const aggByTier = new Map([
     [1, new Map()],
     [2, new Map()],
@@ -1556,34 +1554,47 @@ function normalizeNeutralItems(neutralRows, itemMap) {
     [5, new Map()],
   ]);
 
-  for (const row of neutralRows) {
-    const meta = itemMap.get(row?.itemId);
-    if (!meta || !meta.neutralTier) continue;
-    const slug = meta.shortName;
-    // Focus Tier 1–5 on real Neutral Artifacts (skip enchantments & crafting tokens)
-    if (
-      slug.startsWith('enhancement_') ||
-      slug.includes('token') ||
-      slug.includes('madstone') ||
-      meta.isRecipe
-    ) {
-      continue;
-    }
-    const count = Number(row.equippedMatchCount || row.matchCount || 0);
-    const wins = Number(row.equippedMatchWinCount || row.winCount || 0);
-    if (count < 5) continue;
+  const ingest = (rows, useEquipped) => {
+    for (const row of rows ?? []) {
+      const meta = itemMap.get(row?.itemId);
+      if (!meta || !meta.neutralTier) continue;
+      const slug = meta.shortName;
+      // Focus on active Neutral Artifacts (skip enchantments & crafting tokens)
+      if (
+        slug.startsWith('enhancement_') ||
+        slug.includes('token') ||
+        slug.includes('madstone') ||
+        meta.isRecipe
+      ) {
+        continue;
+      }
+      const count = useEquipped
+        ? Number(row.equippedMatchCount || row.matchCount || 0)
+        : Number(row.matchCount || 0);
+      const wins = useEquipped
+        ? Number(row.equippedMatchWinCount || row.winCount || 0)
+        : Number(row.winCount || 0);
+      if (count <= 0) continue;
 
-    const tierMap = aggByTier.get(meta.neutralTier);
-    if (!tierMap) continue;
-    const prev = tierMap.get(meta.id) ?? { meta, count: 0, wins: 0 };
-    prev.count += count;
-    prev.wins += wins;
-    tierMap.set(meta.id, prev);
+      const tierMap = aggByTier.get(meta.neutralTier);
+      if (!tierMap) continue;
+      const prev = tierMap.get(meta.id) ?? { meta, count: 0, wins: 0 };
+      prev.count += count;
+      prev.wins += wins;
+      tierMap.set(meta.id, prev);
+    }
+  };
+
+  ingest(neutralRows, true);
+  // Fallback: if STRATZ itemNeutral returned no artifact rows, check itemFullPurchase for active neutral artifacts
+  const hasAny = [...aggByTier.values()].some((m) => m.size > 0);
+  if (!hasAny) {
+    ingest(fullRows, false);
   }
 
   const groups = [];
   for (const tier of [1, 2, 3, 4, 5]) {
-    const entries = [...(aggByTier.get(tier)?.values() ?? [])];
+    const entries = [...(aggByTier.get(tier)?.values() ?? [])].filter((e) => e.count >= 5);
     if (entries.length === 0) continue;
     const tierTotal = Math.max(
       1,
@@ -1602,7 +1613,8 @@ function normalizeNeutralItems(neutralRows, itemMap) {
         winRate: round1((e.wins / Math.max(1, e.count)) * 100),
       }));
     if (top.length > 0) {
-      groups.push({ tier, items: top });
+      const timing = timingByTier?.get(tier);
+      groups.push({ tier, ...(timing ? { timing } : {}), items: top });
     }
   }
   return groups;
@@ -2041,12 +2053,13 @@ async function runLiveSync(args) {
   }
 
   console.log('[STRATZ] Fetching constants (game versions, heroes, items, abilities)...');
-  const [constantsData, steamGuidesByHero] = await Promise.all([
+  const [constantsData, steamGuidesByHero, valveNeutrals] = await Promise.all([
     stratzQuery(buildConstantsQuery(schema), {}, token),
     fetchSteamGuides().catch((err) => {
       console.warn(`[Steam Guides] Skipping handcrafted guides (${err.message}); STRATZ builds unaffected.`);
       return new Map();
     }),
+    fetchValveNeutralTiers().catch(() => ({ tierBySlug: new Map(), timingByTier: new Map() })),
   ]);
   const c = constantsData?.constants ?? {};
 
@@ -2065,7 +2078,7 @@ async function runLiveSync(args) {
       shortName: slug,
       cost: Number(item.stat?.cost ?? 0),
       isRecipe: Boolean(item.stat?.isRecipe),
-      neutralTier: parseNeutralTier(item.stat?.neutralItemTier),
+      neutralTier: valveNeutrals.tierBySlug.get(slug) ?? parseNeutralTier(item.stat?.neutralItemTier),
       componentIds: (item.components ?? []).map((cmp) => cmp.componentId).filter(Boolean),
     });
   }
@@ -2230,7 +2243,12 @@ async function runLiveSync(args) {
         stats[`x${p}`] ?? [],
       );
       const talents = normalizeTalents(rawHero, stats[`t${p}`] ?? [], abilityMap);
-      const neutralItems = normalizeNeutralItems(stats[`ni${p}`] ?? [], itemMap);
+      const neutralItems = normalizeNeutralItems(
+        stats[`ni${p}`] ?? [],
+        stats[`f${p}`] ?? [],
+        itemMap,
+        valveNeutrals.timingByTier,
+      );
 
       positions[p] = {
         position: p,
