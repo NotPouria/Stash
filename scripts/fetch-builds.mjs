@@ -15,7 +15,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fetchSteamGuides, fetchValveNeutralTiers } from './fetch-steam-guides.mjs';
+import {
+  fetchOpenDotaNeutralStats,
+  fetchSteamGuides,
+  fetchValveNeutralTiers,
+} from './fetch-steam-guides.mjs';
 import { buildMockDataset } from './mock-builds.mjs';
 
 const STRATZ_ENDPOINT = 'https://api.stratz.com/graphql';
@@ -1545,7 +1549,32 @@ function buildGuideAbilityTips(guide, abilities) {
   return Object.keys(tips).length > 0 ? tips : null;
 }
 
-function normalizeNeutralItems(neutralRows, fullRows, itemMap, timingByTier) {
+function slugToTitle(slug) {
+  return String(slug ?? '')
+    .split('_')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function stableSyntheticItemId(slug) {
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i += 1) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 900000 + (Math.abs(h) % 90000);
+}
+
+function normalizeNeutralItems(
+  neutralRows,
+  fullRows,
+  openDotaHeroNeutrals,
+  positionId,
+  itemMap,
+  slugToItemId,
+  valveNeutrals,
+) {
   const aggByTier = new Map([
     [1, new Map()],
     [2, new Map()],
@@ -1554,12 +1583,11 @@ function normalizeNeutralItems(neutralRows, fullRows, itemMap, timingByTier) {
     [5, new Map()],
   ]);
 
-  const ingest = (rows, useEquipped) => {
+  const ingestStratz = (rows, useEquipped) => {
     for (const row of rows ?? []) {
       const meta = itemMap.get(row?.itemId);
       if (!meta || !meta.neutralTier) continue;
       const slug = meta.shortName;
-      // Focus on active Neutral Artifacts (skip enchantments & crafting tokens)
       if (
         slug.startsWith('enhancement_') ||
         slug.includes('token') ||
@@ -1585,21 +1613,63 @@ function normalizeNeutralItems(neutralRows, fullRows, itemMap, timingByTier) {
     }
   };
 
-  ingest(neutralRows, true);
-  // Fallback: if STRATZ itemNeutral returned no artifact rows, check itemFullPurchase for active neutral artifacts
-  const hasAny = [...aggByTier.values()].some((m) => m.size > 0);
+  ingestStratz(neutralRows, true);
+  let hasAny = [...aggByTier.values()].some((m) => m.size > 0);
   if (!hasAny) {
-    ingest(fullRows, false);
+    ingestStratz(fullRows, false);
+    hasAny = [...aggByTier.values()].some((m) => m.size > 0);
   }
 
+  // Primary fallback when STRATZ itemNeutral returns empty (Patch 7.38+/7.42a):
+  // use OpenDota Explorer live neutral_item_history filtered by Valve's active neutral_items.txt
+  if (!hasAny && openDotaHeroNeutrals) {
+    const roleBucket = positionId <= 3 ? openDotaHeroNeutrals.core : openDotaHeroNeutrals.support;
+    const allBucket = openDotaHeroNeutrals.all;
+
+    const collectForTier = (bucket, targetTier) => {
+      const list = [];
+      let total = 0;
+      for (const [slug, st] of bucket.entries()) {
+        const tier = valveNeutrals?.tierBySlug?.get(slug);
+        if (tier !== targetTier || st.cnt <= 0) continue;
+        const itemId = slugToItemId.get(slug);
+        const existing = itemId ? itemMap.get(itemId) : null;
+        const meta = existing ?? {
+          id: stableSyntheticItemId(slug),
+          name: slugToTitle(slug),
+          shortName: slug,
+          cost: 0,
+          isRecipe: false,
+          neutralTier: targetTier,
+        };
+        list.push({ meta, count: st.cnt, wins: st.wins });
+        total += st.cnt;
+      }
+      return { list, total };
+    };
+
+    for (const tier of [1, 2, 3, 4, 5]) {
+      const roleData = collectForTier(roleBucket, tier);
+      const minRoleVol = tier >= 4 ? 6 : 15;
+      const chosen = roleData.total >= minRoleVol ? roleData : collectForTier(allBucket, tier);
+      const tierMap = aggByTier.get(tier);
+      for (const e of chosen.list) {
+        tierMap.set(e.meta.id, e);
+      }
+    }
+  }
+
+  const timingByTier = valveNeutrals?.timingByTier;
   const groups = [];
   for (const tier of [1, 2, 3, 4, 5]) {
-    const entries = [...(aggByTier.get(tier)?.values() ?? [])].filter((e) => e.count >= 5);
-    if (entries.length === 0) continue;
-    const tierTotal = Math.max(
-      1,
-      entries.reduce((sum, e) => sum + e.count, 0),
-    );
+    const minItemCount = tier >= 4 ? 1 : 2;
+    const minTierTotal = tier >= 4 ? 2 : 5;
+    const rawEntries = [...(aggByTier.get(tier)?.values() ?? [])];
+    const filtered = rawEntries.filter((e) => e.count >= minItemCount);
+    const entries = filtered.length > 0 ? filtered : rawEntries;
+    const tierTotal = entries.reduce((sum, e) => sum + e.count, 0);
+    if (entries.length === 0 || tierTotal < minTierTotal) continue;
+
     const top = entries
       .sort((a, b) => b.count - a.count || b.wins / b.count - a.wins / a.count)
       .slice(0, 3)
@@ -2061,6 +2131,7 @@ async function runLiveSync(args) {
     }),
     fetchValveNeutralTiers().catch(() => ({ tierBySlug: new Map(), timingByTier: new Map() })),
   ]);
+  const openDotaNeutralsByHero = await fetchOpenDotaNeutralStats(valveNeutrals).catch(() => new Map());
   const c = constantsData?.constants ?? {};
 
   const versions = [...(c.gameVersions ?? [])].sort((a, b) => b.id - a.id);
@@ -2110,10 +2181,11 @@ async function runLiveSync(args) {
     .filter((h) => !args.heroes || args.heroes.includes(h.id))
     .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
 
-  const canQueryNeutrals = schema.heroStatsFields.has('itemNeutral');
+  const canQueryNeutrals =
+    openDotaNeutralsByHero.size === 0 && schema.heroStatsFields.has('itemNeutral');
   const canQueryMatchUp = schema.heroStatsFields.has('matchUp');
   console.log(
-    `[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5 (neutrals=${canQueryNeutrals}, matchUp=${canQueryMatchUp})...`,
+    `[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5 (neutrals=${openDotaNeutralsByHero.size > 0 ? 'opendota' : canQueryNeutrals}, matchUp=${canQueryMatchUp})...`,
   );
 
   const normalizedHeroes = [];
@@ -2246,8 +2318,11 @@ async function runLiveSync(args) {
       const neutralItems = normalizeNeutralItems(
         stats[`ni${p}`] ?? [],
         stats[`f${p}`] ?? [],
+        openDotaNeutralsByHero.get(rawHero.id),
+        p,
         itemMap,
-        valveNeutrals.timingByTier,
+        slugToItemId,
+        valveNeutrals,
       );
 
       positions[p] = {

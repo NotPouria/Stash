@@ -779,3 +779,122 @@ export async function fetchValveNeutralTiers() {
   console.warn('[Valve Neutrals] Could not load neutral_items.txt; falling back to STRATZ constants.');
   return { tierBySlug, timingByTier };
 }
+
+const OPENDOTA_EXPLORER_URL = 'https://api.opendota.com/api/explorer?sql=';
+
+async function queryOpenDotaExplorer(sql) {
+  const url = `${OPENDOTA_EXPLORER_URL}${encodeURIComponent(sql)}`;
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'StashDotaCompanion/1.0', Accept: 'application/json' },
+      });
+      if (res.status === 429 || res.status >= 500) {
+        const waitMs = Math.min(12000, 1800 * attempt);
+        await sleep(waitMs);
+        continue;
+      }
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      if (json?.err) {
+        throw new Error(String(json.err));
+      }
+      return Array.isArray(json?.rows) ? json.rows : [];
+    } catch (err) {
+      if (attempt === 4) throw err;
+      await sleep(1600 * attempt);
+    }
+  }
+  return [];
+}
+
+/**
+ * Fetches live per-hero Neutral Item craft/equip history from OpenDota's public
+ * Explorer SQL endpoint across the latest 2 patches (chunked into fast indexed
+ * match_id slices), strictly filtered to active Valve neutral_items.txt artifacts.
+ *
+ * Returns Map<heroId, { core: Map<slug, {cnt, wins}>, support: Map<slug, {cnt, wins}>, all: Map<slug, {cnt, wins}> }>
+ */
+export async function fetchOpenDotaNeutralStats(valveNeutrals) {
+  const byHero = new Map();
+  if (!valveNeutrals?.tierBySlug || valveNeutrals.tierBySlug.size === 0) {
+    return byHero;
+  }
+
+  try {
+    const patches = await queryOpenDotaExplorer(
+      'SELECT patch, count(*)::int AS cnt, min(match_id)::bigint AS min_id, max(match_id)::bigint AS max_id FROM match_patch GROUP BY patch ORDER BY max(match_id) DESC LIMIT 2',
+    );
+    if (!patches.length) return byHero;
+
+    const minId = Math.min(...patches.map((p) => Number(p.min_id)).filter(Number.isFinite));
+    const maxId = Math.max(...patches.map((p) => Number(p.max_id)).filter(Number.isFinite));
+    if (!Number.isFinite(minId) || !Number.isFinite(maxId) || maxId <= minId) {
+      return byHero;
+    }
+
+    const chunks = 5;
+    const step = Math.ceil((maxId - minId + 1) / chunks);
+    let okChunks = 0;
+
+    for (let i = 0; i < chunks; i += 1) {
+      if (i > 0) await sleep(1250);
+      const lo = minId + i * step;
+      const hi = i === chunks - 1 ? maxId + 1 : minId + (i + 1) * step;
+      try {
+        const rows = await queryOpenDotaExplorer(`
+          SELECT
+            pm.hero_id,
+            (COALESCE(pm.gold_per_min, 0) >= 430)::int AS is_core,
+            elem->>'item_neutral' AS item_slug,
+            count(*)::int AS cnt,
+            sum(CASE WHEN (pm.player_slot < 128) = m.radiant_win THEN 1 ELSE 0 END)::int AS wins
+          FROM player_matches pm
+          JOIN matches m ON m.match_id = pm.match_id
+          CROSS JOIN LATERAL unnest(pm.neutral_item_history) AS elem
+          WHERE pm.match_id >= ${lo} AND pm.match_id < ${hi}
+            AND pm.neutral_item_history IS NOT NULL
+          GROUP BY pm.hero_id, (COALESCE(pm.gold_per_min, 0) >= 430)::int, elem->>'item_neutral'
+        `);
+        okChunks += 1;
+
+        for (const r of rows) {
+          const heroId = Number(r?.hero_id ?? 0);
+          const slug = cleanItemSlug(r?.item_slug);
+          const cnt = Number(r?.cnt ?? 0);
+          const wins = Number(r?.wins ?? 0);
+          if (!heroId || !slug || cnt <= 0 || !valveNeutrals.tierBySlug.has(slug)) continue;
+
+          let heroRec = byHero.get(heroId);
+          if (!heroRec) {
+            heroRec = { core: new Map(), support: new Map(), all: new Map() };
+            byHero.set(heroId, heroRec);
+          }
+
+          const addTo = (map) => {
+            const prev = map.get(slug) ?? { cnt: 0, wins: 0 };
+            prev.cnt += cnt;
+            prev.wins += wins;
+            map.set(slug, prev);
+          };
+
+          addTo(heroRec.all);
+          addTo(Number(r.is_core) === 1 ? heroRec.core : heroRec.support);
+        }
+      } catch (chunkErr) {
+        console.warn(`[OpenDota Neutrals] Chunk ${i + 1}/${chunks} skipped: ${chunkErr.message}`);
+      }
+    }
+
+    const patchNames = patches.map((p) => p.patch).join(' + ');
+    console.log(
+      `[OpenDota Neutrals] Loaded active neutral stats for ${byHero.size} heroes (${okChunks}/${chunks} slices, patches ${patchNames}).`,
+    );
+  } catch (err) {
+    console.warn(`[OpenDota Neutrals] Skipping OpenDota neutral stats (${err.message}).`);
+  }
+
+  return byHero;
+}
