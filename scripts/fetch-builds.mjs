@@ -410,6 +410,13 @@ function normalizeAttr(raw) {
   return 'all';
 }
 
+function parseNeutralTier(raw) {
+  if (raw == null) return null;
+  const s = String(raw).toUpperCase().replace('TIER_', '');
+  const n = Number(s);
+  return Number.isSafeInteger(n) && n >= 1 && n <= 5 ? n : null;
+}
+
 function cleanTalentText(raw) {
   const txt = String(raw ?? '').replace(/\s+/g, ' ').trim();
   if (!txt || txt.includes('{')) return '';
@@ -514,6 +521,9 @@ async function probeStratzSchema(token) {
     heroStatType: __type(name: "HeroStatType") {
       fields { name }
     }
+    itemStatType: __type(name: "ItemStatType") {
+      fields { name }
+    }
   }`;
   try {
     const data = await stratzQuery(query, {}, token);
@@ -523,6 +533,7 @@ async function probeStratzSchema(token) {
       constantsFields: toSet(data?.constantsType),
       heroFields: toSet(data?.heroType),
       heroStatFields: toSet(data?.heroStatType),
+      itemStatFields: toSet(data?.itemStatType),
       introspected: true,
     };
   } catch (err) {
@@ -530,9 +541,11 @@ async function probeStratzSchema(token) {
     return {
       heroStatsFields: new Set([
         'stats',
+        'matchUp',
         'itemStartingPurchase',
         'itemBootPurchase',
         'itemFullPurchase',
+        'itemNeutral',
         'talent',
         'abilityMinLevel',
         'abilityMaxLevel',
@@ -540,6 +553,7 @@ async function probeStratzSchema(token) {
       constantsFields: new Set(['gameVersions', 'heroes', 'items', 'abilities']),
       heroFields: new Set(['id', 'name', 'displayName', 'shortName', 'aliases', 'stats', 'abilities', 'talents']),
       heroStatFields: new Set(['primaryAttributeEnum']),
+      itemStatFields: new Set(['cost', 'isRecipe', 'isPurchasable', 'neutralItemTier']),
       introspected: false,
     };
   }
@@ -549,6 +563,9 @@ function buildConstantsQuery(schema) {
   const attrField = schema.heroStatFields.has('primaryAttributeEnum')
     ? 'primaryAttributeEnum'
     : 'primaryAttribute';
+  const neutralTierField = schema.itemStatFields?.has('neutralItemTier')
+    ? 'neutralItemTier'
+    : '';
 
   return `{
     constants {
@@ -568,7 +585,7 @@ function buildConstantsQuery(schema) {
         name
         displayName
         shortName
-        stat { cost isRecipe isPurchasable }
+        stat { cost isRecipe isPurchasable ${neutralTierField} }
         components { componentId }
       }
       abilities {
@@ -582,14 +599,21 @@ function buildConstantsQuery(schema) {
   }`;
 }
 
-function buildHeroStatsQuery(heroId, includeRankBrackets = true) {
+function buildHeroStatsQuery(
+  heroId,
+  { includeRankBrackets = true, includeNeutrals = true, includeMatchUp = true } = {},
+) {
   const posBlocks = POSITIONS.map((p) => {
     const posEnum = POSITION_META[p].enumName;
     const filter = `heroId: ${heroId}, bracketBasicIds: [${BRACKETS}], positionIds: [${posEnum}]`;
+    const neutralLine = includeNeutrals
+      ? `ni${p}: itemNeutral(${filter}) { itemId matchCount winCount equippedMatchCount equippedMatchWinCount }`
+      : '';
     return `
       s${p}: itemStartingPurchase(${filter}) { itemId instance wasGiven matchCount winCount }
       b${p}: itemBootPurchase(${filter}) { itemId timeAverage matchCount winCount }
       f${p}: itemFullPurchase(${filter}, matchLimit: 5) { itemId instance time matchCount winCount }
+      ${neutralLine}
       t${p}: talent(${filter}) { abilityId matchCount winCount }
       n${p}: abilityMinLevel(${filter}) { abilityId level matchCount }
       x${p}: abilityMaxLevel(${filter}) { abilityId level matchCount }
@@ -615,6 +639,12 @@ function buildHeroStatsQuery(heroId, includeRankBrackets = true) {
         .join('\n')
     : '';
 
+  const matchUpBlock = includeMatchUp
+    ? `matchUp(heroId: ${heroId}, bracketBasicIds: [${BRACKETS}], take: 200) {
+        vs { heroId2 matchCount winCount synergy }
+      }`
+    : '';
+
   return `{
     heroStats {
       posStats: stats(
@@ -630,6 +660,7 @@ function buildHeroStatsQuery(heroId, includeRankBrackets = true) {
         winCount
       }
       ${rankBlocks}
+      ${matchUpBlock}
       ${posBlocks}
     }
   }`;
@@ -1474,6 +1505,167 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
 // with Live STRATZ Item Stats, Guide-Specific Skills & Talents, and Tooltips
 // ---------------------------------------------------------------------------
 
+function buildGuideAbilityTips(guide, abilities) {
+  const rawTips = guide.abilityTooltips;
+  if (!rawTips || Object.keys(rawTips).length === 0 || !Array.isArray(abilities)) {
+    return null;
+  }
+
+  const tips = {};
+  const matchedSlugs = new Set();
+
+  for (const ab of abilities) {
+    const slug = ab.slug.toLowerCase();
+    let tip = rawTips[slug];
+    if (tip) {
+      matchedSlugs.add(slug);
+    } else if (slug === 'nevermore_shadowraze1') {
+      tip = rawTips.nevermore_shadowraze2 || rawTips.nevermore_shadowraze3;
+      if (tip) matchedSlugs.add('nevermore_shadowraze2');
+    } else if (slug === 'riki_backstab') {
+      tip = rawTips.riki_permanent_invisibility;
+      if (tip) matchedSlugs.add('riki_permanent_invisibility');
+    }
+    if (tip) {
+      tips[ab.key] = tip;
+    }
+  }
+
+  // Fallback for renamed ultimates (if R has no tip yet and exactly 1 hero-prefixed tooltip remains)
+  if (!tips.R && abilities.some((a) => a.key === 'R')) {
+    const prefix = `${guide.heroSlug}_`;
+    const leftover = Object.entries(rawTips).filter(
+      ([k]) => k.startsWith(prefix) && !matchedSlugs.has(k),
+    );
+    if (leftover.length === 1) {
+      tips.R = leftover[0][1];
+    }
+  }
+
+  return Object.keys(tips).length > 0 ? tips : null;
+}
+
+function normalizeNeutralItems(neutralRows, itemMap) {
+  if (!Array.isArray(neutralRows) || neutralRows.length === 0) return [];
+
+  const aggByTier = new Map([
+    [1, new Map()],
+    [2, new Map()],
+    [3, new Map()],
+    [4, new Map()],
+    [5, new Map()],
+  ]);
+
+  for (const row of neutralRows) {
+    const meta = itemMap.get(row?.itemId);
+    if (!meta || !meta.neutralTier) continue;
+    const slug = meta.shortName;
+    // Focus Tier 1–5 on real Neutral Artifacts (skip enchantments & crafting tokens)
+    if (
+      slug.startsWith('enhancement_') ||
+      slug.includes('token') ||
+      slug.includes('madstone') ||
+      meta.isRecipe
+    ) {
+      continue;
+    }
+    const count = Number(row.equippedMatchCount || row.matchCount || 0);
+    const wins = Number(row.equippedMatchWinCount || row.winCount || 0);
+    if (count < 5) continue;
+
+    const tierMap = aggByTier.get(meta.neutralTier);
+    if (!tierMap) continue;
+    const prev = tierMap.get(meta.id) ?? { meta, count: 0, wins: 0 };
+    prev.count += count;
+    prev.wins += wins;
+    tierMap.set(meta.id, prev);
+  }
+
+  const groups = [];
+  for (const tier of [1, 2, 3, 4, 5]) {
+    const entries = [...(aggByTier.get(tier)?.values() ?? [])];
+    if (entries.length === 0) continue;
+    const tierTotal = Math.max(
+      1,
+      entries.reduce((sum, e) => sum + e.count, 0),
+    );
+    const top = entries
+      .sort((a, b) => b.count - a.count || b.wins / b.count - a.wins / a.count)
+      .slice(0, 3)
+      .map((e) => ({
+        id: e.meta.id,
+        name: e.meta.name,
+        shortName: e.meta.shortName,
+        tier,
+        iconUrl: itemIconUrl(e.meta.shortName),
+        pickRate: round1((e.count / tierTotal) * 100),
+        winRate: round1((e.wins / Math.max(1, e.count)) * 100),
+      }));
+    if (top.length > 0) {
+      groups.push({ tier, items: top });
+    }
+  }
+  return groups;
+}
+
+function normalizeCounters(matchUpData, selfHeroId, heroMetaById) {
+  const list = Array.isArray(matchUpData) ? matchUpData : matchUpData ? [matchUpData] : [];
+  const agg = new Map();
+
+  for (const block of list) {
+    for (const row of block?.vs ?? []) {
+      const oppId = Number(row?.heroId2 ?? 0);
+      if (!oppId || oppId === selfHeroId) continue;
+      if (!heroMetaById.has(oppId)) continue;
+      const mc = Number(row.matchCount ?? 0);
+      const wc = Number(row.winCount ?? 0);
+      const syn = Number(row.synergy ?? 0);
+      if (mc <= 0 || !Number.isFinite(syn)) continue;
+      const prev = agg.get(oppId) ?? { count: 0, wins: 0, synWeighted: 0 };
+      prev.count += mc;
+      prev.wins += wc;
+      prev.synWeighted += syn * mc;
+      agg.set(oppId, prev);
+    }
+  }
+
+  if (agg.size === 0) return null;
+
+  const rawAvgs = [...agg.values()].map((st) => st.synWeighted / Math.max(1, st.count));
+  const maxAbsSyn = Math.max(0, ...rawAvgs.map((v) => Math.abs(v)));
+  const synScale = maxAbsSyn > 0 && maxAbsSyn <= 0.5 ? 100 : 1;
+
+  const all = [...agg.entries()].map(([oppId, st]) => {
+    const meta = heroMetaById.get(oppId);
+    return {
+      heroId: oppId,
+      name: meta.name,
+      shortName: meta.shortName,
+      iconUrl: heroIconUrl(meta.shortName),
+      winRate: round1((st.wins / Math.max(1, st.count)) * 100),
+      advantage: round1((st.synWeighted / Math.max(1, st.count)) * synScale),
+      matchCount: st.count,
+    };
+  });
+
+  const highVol = all.filter((x) => x.matchCount >= 100);
+  const pool = highVol.length >= 10 ? highVol : all.filter((x) => x.matchCount >= 25);
+  if (pool.length === 0) return null;
+
+  // Negative advantage = enemy counters this hero; positive advantage = this hero counters enemy
+  const worstAgainst = pool
+    .filter((x) => x.advantage < 0)
+    .sort((a, b) => a.advantage - b.advantage)
+    .slice(0, 5);
+  const bestAgainst = pool
+    .filter((x) => x.advantage > 0)
+    .sort((a, b) => b.advantage - a.advantage)
+    .slice(0, 5);
+
+  if (worstAgainst.length === 0 && bestAgainst.length === 0) return null;
+  return { worstAgainst, bestAgainst };
+}
+
 function buildGuideSkillOrder(guide, abilities, fallbackSkillOrder) {
   if (!guide.abilityOrderByLevel || guide.abilityOrderByLevel.size < 6) {
     return null;
@@ -1666,6 +1858,7 @@ function convertGuideToBuildPath({
 
   const skillOrder = buildGuideSkillOrder(guide, abilities, posBuild.skillOrder);
   const talents = buildGuideTalents(guide, rawHero, posBuild.talents, abilityMap);
+  const abilityTips = buildGuideAbilityTips(guide, abilities);
 
   return {
     id: pathId,
@@ -1688,6 +1881,7 @@ function convertGuideToBuildPath({
     },
     ...(skillOrder ? { skillOrder } : {}),
     ...(talents ? { talents } : {}),
+    ...(abilityTips ? { abilityTips } : {}),
   };
 }
 
@@ -1871,6 +2065,7 @@ async function runLiveSync(args) {
       shortName: slug,
       cost: Number(item.stat?.cost ?? 0),
       isRecipe: Boolean(item.stat?.isRecipe),
+      neutralTier: parseNeutralTier(item.stat?.neutralItemTier),
       componentIds: (item.components ?? []).map((cmp) => cmp.componentId).filter(Boolean),
     });
   }
@@ -1887,12 +2082,26 @@ async function runLiveSync(args) {
   }
 
   const abilityMap = new Map((c.abilities ?? []).map((a) => [a.id, a]));
+  const heroMetaById = new Map();
+  for (const h of c.heroes ?? []) {
+    const slug = cleanSlug(h.shortName || h.name, 'npc_dota_hero_');
+    if (!slug) continue;
+    heroMetaById.set(h.id, {
+      id: h.id,
+      name: h.displayName || slug,
+      shortName: slug,
+    });
+  }
 
   const rawHeroes = (c.heroes ?? [])
     .filter((h) => !args.heroes || args.heroes.includes(h.id))
     .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
 
-  console.log(`[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5...`);
+  const canQueryNeutrals = schema.heroStatsFields.has('itemNeutral');
+  const canQueryMatchUp = schema.heroStatsFields.has('matchUp');
+  console.log(
+    `[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5 (neutrals=${canQueryNeutrals}, matchUp=${canQueryMatchUp})...`,
+  );
 
   const normalizedHeroes = [];
   for (let idx = 0; idx < rawHeroes.length; idx += 1) {
@@ -1902,16 +2111,46 @@ async function runLiveSync(args) {
 
     let stats;
     try {
-      const res = await stratzQuery(buildHeroStatsQuery(rawHero.id, true), {}, token);
+      const res = await stratzQuery(
+        buildHeroStatsQuery(rawHero.id, {
+          includeRankBrackets: true,
+          includeNeutrals: canQueryNeutrals,
+          includeMatchUp: canQueryMatchUp,
+        }),
+        {},
+        token,
+      );
       stats = res?.heroStats ?? {};
     } catch (err) {
       try {
-        console.warn(`[STRATZ] Multi-rank query fallback for ${rawHero.displayName}: ${err.message}`);
-        const res = await stratzQuery(buildHeroStatsQuery(rawHero.id, false), {}, token);
+        console.warn(`[STRATZ] Fallback query (no neutrals/matchUp) for ${rawHero.displayName}: ${err.message}`);
+        const res = await stratzQuery(
+          buildHeroStatsQuery(rawHero.id, {
+            includeRankBrackets: true,
+            includeNeutrals: false,
+            includeMatchUp: false,
+          }),
+          {},
+          token,
+        );
         stats = res?.heroStats ?? {};
       } catch (err2) {
-        console.warn(`[STRATZ] Skipping ${rawHero.displayName} (#${rawHero.id}): ${err2.message}`);
-        continue;
+        try {
+          console.warn(`[STRATZ] Minimal fallback query for ${rawHero.displayName}: ${err2.message}`);
+          const res = await stratzQuery(
+            buildHeroStatsQuery(rawHero.id, {
+              includeRankBrackets: false,
+              includeNeutrals: false,
+              includeMatchUp: false,
+            }),
+            {},
+            token,
+          );
+          stats = res?.heroStats ?? {};
+        } catch (err3) {
+          console.warn(`[STRATZ] Skipping ${rawHero.displayName} (#${rawHero.id}): ${err3.message}`);
+          continue;
+        }
       }
     }
 
@@ -1991,6 +2230,7 @@ async function runLiveSync(args) {
         stats[`x${p}`] ?? [],
       );
       const talents = normalizeTalents(rawHero, stats[`t${p}`] ?? [], abilityMap);
+      const neutralItems = normalizeNeutralItems(stats[`ni${p}`] ?? [], itemMap);
 
       positions[p] = {
         position: p,
@@ -2002,11 +2242,14 @@ async function runLiveSync(args) {
         winRate,
         ...(Object.keys(rankStats).length > 0 ? { rankStats } : {}),
         items,
+        ...(neutralItems.length > 0 ? { neutralItems } : {}),
         skillOrder,
         talents,
         buildPaths,
       };
     }
+
+    const counters = normalizeCounters(stats.matchUp, rawHero.id, heroMetaById);
 
     const heroObj = {
       id: rawHero.id,
@@ -2019,6 +2262,7 @@ async function runLiveSync(args) {
       aliases: Array.isArray(rawHero.aliases) ? rawHero.aliases : [],
       defaultPosition,
       abilities,
+      ...(counters ? { counters } : {}),
       positions,
     };
 

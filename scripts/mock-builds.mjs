@@ -120,7 +120,7 @@ function mkTalent(level, leftName, leftPick, leftWr, rightName, rightPick, right
   };
 }
 
-function mkPos(pos, matchCount, pickRate, winRate, torteItems, stratzItems, abilities, skillKeys, talents, extraPaths = []) {
+function mkPos(pos, matchCount, pickRate, winRate, torteItems, stratzItems, abilities, skillKeys, talents, extraPaths = [], abilityTips = undefined, neutralItems = undefined) {
   const defaultSkillOrder = mkSkillSteps(abilities, skillKeys);
   const torteCoreNames = torteItems.core.slice(0, 3).map((i) => i.name).join(' → ');
   const stratzCoreNames = stratzItems.core.slice(0, 2).map((i) => i.name).join(' → ');
@@ -139,6 +139,7 @@ function mkPos(pos, matchCount, pickRate, winRate, torteItems, stratzItems, abil
       items: torteItems,
       skillOrder: defaultSkillOrder,
       talents,
+      ...(abilityTips ? { abilityTips } : {}),
     },
     ...extraPaths.map(({ skillKeys: sk, ...rest }) => ({
       ...rest,
@@ -174,6 +175,7 @@ function mkPos(pos, matchCount, pickRate, winRate, torteItems, stratzItems, abil
       high: { matchCount: Math.round(matchCount * 0.4), winRate: round1(winRate - 0.6), pickRate },
     },
     items: buildPaths[0].items,
+    ...(neutralItems ? { neutralItems } : {}),
     skillOrder: buildPaths[0].skillOrder,
     talents: buildPaths[0].talents,
     buildPaths,
@@ -270,6 +272,17 @@ export function buildMockDataset() {
       },
       skillKeys: ['W', 'E', 'W', 'Q', 'W', 'R', 'W', 'E', 'E', 'T', 'E', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'],
     };
+    const rikiTips = {
+      Q: 'Drop Smoke Screen right after Blink Strike so enemies cannot cast escape spells or fight back.',
+      W: 'Your gap-closer and escape — save one charge to jump back to an ally or creep if a fight goes wrong.',
+      E: 'Use Tricks of the Trade to dodge stuns, wait out Dust duration, or burst targets inside Smoke Screen.',
+      R: 'Backstab scales directly with Agility — always aim to strike from behind.',
+    };
+    const rikiNeutrals = [
+      { tier: 1, items: [{ id: 1600, name: 'Occult Bracelet', shortName: 'occult_bracelet', tier: 1, iconUrl: itemIconUrl('occult_bracelet'), pickRate: 38.4, winRate: 53.6 }, { id: 1601, name: 'Spark of Courage', shortName: 'spark_of_courage', tier: 1, iconUrl: itemIconUrl('spark_of_courage'), pickRate: 31.2, winRate: 54.1 }] },
+      { tier: 2, items: [{ id: 1602, name: 'Gossamer Cape', shortName: 'gossamer_cape', tier: 2, iconUrl: itemIconUrl('gossamer_cape'), pickRate: 35.0, winRate: 54.4 }] },
+      { tier: 3, items: [{ id: 1603, name: 'Serrated Shiv', shortName: 'serrated_shiv', tier: 3, iconUrl: itemIconUrl('serrated_shiv'), pickRate: 41.2, winRate: 56.2 }] },
+    ];
     heroes.push({
       id: 32,
       name: 'Riki',
@@ -279,8 +292,18 @@ export function buildMockDataset() {
       aliases: ['rikimaru', 'sa'],
       defaultPosition: 1,
       abilities,
+      counters: {
+        worstAgainst: [
+          { heroId: 2, name: 'Axe', shortName: 'axe', iconUrl: heroIconUrl('axe'), winRate: 46.8, advantage: -3.4, matchCount: 1840 },
+          { heroId: 41, name: 'Faceless Void', shortName: 'faceless_void', iconUrl: heroIconUrl('faceless_void'), winRate: 48.2, advantage: -2.1, matchCount: 1420 },
+        ],
+        bestAgainst: [
+          { heroId: 5, name: 'Crystal Maiden', shortName: 'crystal_maiden', iconUrl: heroIconUrl('crystal_maiden'), winRate: 57.6, advantage: 3.1, matchCount: 2110 },
+          { heroId: 53, name: "Nature's Prophet", shortName: 'furion', iconUrl: heroIconUrl('furion'), winRate: 56.4, advantage: 2.5, matchCount: 980 },
+        ],
+      },
       positions: {
-        1: mkPos(1, 29400, 64.2, 53.6, torteItems, stratzItems, abilities, ['W', 'Q', 'W', 'E', 'W', 'R', 'W', 'E', 'E', 'T', 'E', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'], talents, [immortalPath]),
+        1: mkPos(1, 29400, 64.2, 53.6, torteItems, stratzItems, abilities, ['W', 'Q', 'W', 'E', 'W', 'R', 'W', 'E', 'E', 'T', 'E', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'], talents, [immortalPath], rikiTips, rikiNeutrals),
       },
     });
   }

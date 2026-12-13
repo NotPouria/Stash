@@ -472,6 +472,7 @@ function parseGuideDocument(rawText, meta, author) {
   // Parse AbilityBuild
   const abilityBuildBlock = getBlockField(guideData, 'AbilityBuild');
   const abilityOrderBlock = getBlockField(abilityBuildBlock, 'AbilityOrder');
+  const abilityTooltipsBlock = getBlockField(abilityBuildBlock, 'AbilityTooltips');
   const abilityOrderByLevel = new Map();
   const talentSlugs = [];
 
@@ -487,6 +488,16 @@ function parseGuideDocument(rawText, meta, author) {
       }
     } else if (lvl >= 1 && lvl <= 18) {
       abilityOrderByLevel.set(lvl, abSlug);
+    }
+  }
+
+  const abilityTooltips = {};
+  for (const entry of abilityTooltipsBlock) {
+    if (entry.isBlock) continue;
+    const abSlug = String(entry.key ?? '').trim().toLowerCase();
+    const tip = cleanTooltip(entry.value);
+    if (abSlug && tip && !abSlug.startsWith('special_bonus_')) {
+      abilityTooltips[abSlug] = tip;
     }
   }
 
@@ -508,6 +519,7 @@ function parseGuideDocument(rawText, meta, author) {
     subscriptions: Number(meta.subscriptions ?? 0),
     phases,
     itemTooltips,
+    abilityTooltips,
     abilityOrderByLevel,
     talentSlugs,
   };

@@ -20,6 +20,12 @@ function collectPhaseUrls(phases: ItemPhases | undefined, out: Set<string>): voi
   }
 }
 
+/**
+ * Collects all unique Valve CDN image URLs in priority order:
+ * 1) Hero portraits (home grid)
+ * 2) Item icons (most visible inside hero detail)
+ * 3) Ability icons (skill build 1-18)
+ */
 export function collectDatasetImageUrls(dataset: BuildsDataset): string[] {
   const heroes = new Set<string>();
   const items = new Set<string>();
@@ -35,6 +41,11 @@ export function collectDatasetImageUrls(dataset: BuildsDataset): string[] {
       collectPhaseUrls(pos.items, items);
       for (const path of pos.buildPaths ?? []) {
         collectPhaseUrls(path.items, items);
+      }
+      for (const group of pos.neutralItems ?? []) {
+        for (const ni of group.items ?? []) {
+          if (ni?.iconUrl) items.add(ni.iconUrl);
+        }
       }
     }
   }

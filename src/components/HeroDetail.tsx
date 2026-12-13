@@ -9,8 +9,10 @@ import {
   type RoleTierList,
 } from '../utils/tierList';
 import { BuildPathSelector } from './BuildPathSelector';
+import { HeroCountersCard } from './HeroCountersCard';
 import { HeroNotesCard } from './HeroNotesCard';
 import { ItemProgression } from './ItemProgression';
+import { NeutralItemsCard } from './NeutralItemsCard';
 import { PositionTabs } from './PositionTabs';
 import { SkillBuildStrip } from './SkillBuildStrip';
 import { TalentTree } from './TalentTree';
@@ -22,6 +24,7 @@ interface HeroDetailProps {
   tierBracket?: RankBracketKey;
   note: string;
   onChangeNote: (text: string) => void;
+  onSelectHeroSlug?: (shortName: string) => void;
 }
 
 export function HeroDetail({
@@ -31,6 +34,7 @@ export function HeroDetail({
   tierBracket = 'mid',
   note,
   onChangeNote,
+  onSelectHeroSlug,
 }: HeroDetailProps) {
   const resolveStartPosition = (): PositionId =>
     initialPosition && hero.positions[initialPosition]
@@ -213,10 +217,21 @@ export function HeroDetail({
                   : undefined
             }
           />
+          {activeBuild.neutralItems && activeBuild.neutralItems.length > 0 && (
+            <NeutralItemsCard neutralItems={activeBuild.neutralItems} />
+          )}
           <SkillBuildStrip
             abilities={hero.abilities}
             skillOrder={displayedSkills}
             sourceLabel={skillSourceLabel}
+            abilityTips={activePath?.abilityTips}
+            authorLabel={
+              activePath?.source === 'torte'
+                ? 'Torte de Lini'
+                : activePath?.source === 'immortal'
+                  ? 'ImmortalFaith'
+                  : undefined
+            }
           />
           <TalentTree talents={displayedTalents} sourceLabel={talentSourceLabel} />
         </>
@@ -243,6 +258,14 @@ export function HeroDetail({
             Switch to {defaultMeta.shortLabel} · {defaultMeta.label}
           </button>
         </div>
+      )}
+
+      {hero.counters && (
+        <HeroCountersCard
+          heroName={hero.name}
+          counters={hero.counters}
+          onSelectHeroSlug={onSelectHeroSlug}
+        />
       )}
 
       <HeroNotesCard

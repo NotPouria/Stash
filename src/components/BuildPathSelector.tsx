@@ -63,15 +63,17 @@ export const BuildPathSelector = memo(function BuildPathSelector({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelectPath(path.id)}
-              className={`min-w-0 min-h-[62px] px-2 py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
+              className={`min-w-0 min-h-[62px] ${isThreeCol ? 'px-1.5' : 'px-2'} py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
                 isSelected
                   ? 'bg-[#E5B552]/14 border-[#E5B552]/70 text-[#F4F6FA]'
                   : 'bg-[#0B0D11] border-white/[0.06] text-[#98A2B3] hover:text-[#F4F6FA] hover:border-white/15'
               }`}
             >
-              <div className="flex items-center justify-between gap-1 min-w-0">
+              <div className="flex items-center justify-between gap-0.5 min-w-0">
                 <span
-                  className={`text-[11px] font-bold leading-tight truncate ${
+                  className={`${
+                    isThreeCol ? 'text-[10.5px] tracking-[-0.02em]' : 'text-[11px]'
+                  } font-bold leading-tight truncate ${
                     isSelected ? 'text-[#F6D588]' : 'text-[#E6E9F0]'
                   }`}
                 >
@@ -79,12 +81,14 @@ export const BuildPathSelector = memo(function BuildPathSelector({
                 </span>
                 {isGuide ? (
                   <BookOpen
-                    className={`w-3 h-3 shrink-0 ${
+                    className={`${isThreeCol ? 'w-2.5 h-2.5' : 'w-3 h-3'} shrink-0 ${
                       path.source === 'torte' ? 'text-[#3FD67F]' : 'text-[#E5B552]'
                     }`}
                   />
                 ) : (
-                  <BarChart3 className="w-3 h-3 shrink-0 text-[#38BDF8]" />
+                  <BarChart3
+                    className={`${isThreeCol ? 'w-2.5 h-2.5' : 'w-3 h-3'} shrink-0 text-[#38BDF8]`}
+                  />
                 )}
               </div>
 

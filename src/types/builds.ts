@@ -62,6 +62,38 @@ export interface TalentTier {
 
 export type BuildSource = 'torte' | 'immortal' | 'stratz';
 
+export type AbilityTipsMap = Partial<Record<'Q' | 'W' | 'E' | 'R', string>>;
+
+export interface NeutralItemEntry {
+  id: number;
+  name: string;
+  shortName: string;
+  tier: 1 | 2 | 3 | 4 | 5;
+  iconUrl: string;
+  pickRate: number;
+  winRate: number;
+}
+
+export interface NeutralTierGroup {
+  tier: 1 | 2 | 3 | 4 | 5;
+  items: NeutralItemEntry[];
+}
+
+export interface HeroMatchupEntry {
+  heroId: number;
+  name: string;
+  shortName: string;
+  iconUrl: string;
+  winRate: number;
+  advantage: number;
+  matchCount: number;
+}
+
+export interface HeroCounters {
+  worstAgainst: HeroMatchupEntry[];
+  bestAgainst: HeroMatchupEntry[];
+}
+
 export interface BuildPath {
   id: string;
   name: string;
@@ -76,6 +108,7 @@ export interface BuildPath {
   items: ItemPhases;
   skillOrder?: SkillLevelStep[];
   talents?: TalentTier[];
+  abilityTips?: AbilityTipsMap;
 }
 
 export interface PositionBuild {
@@ -88,6 +121,7 @@ export interface PositionBuild {
   winRate: number;
   rankStats?: Partial<Record<RankBracketKey, RankPositionStat>>;
   items: ItemPhases;
+  neutralItems?: NeutralTierGroup[];
   skillOrder: SkillLevelStep[];
   talents: TalentTier[];
   buildPaths?: BuildPath[];
@@ -102,6 +136,7 @@ export interface HeroBuild {
   aliases: string[];
   defaultPosition: PositionId;
   abilities: AbilityMeta[];
+  counters?: HeroCounters;
   positions: Partial<Record<PositionId, PositionBuild>>;
 }
 

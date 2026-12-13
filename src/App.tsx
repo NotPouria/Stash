@@ -176,6 +176,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
+  const handleSelectHeroSlug = useCallback((shortName: string) => {
+    const slug = shortName.toLowerCase();
+    setSelectedSlug(slug);
+    setSelectedPosOverride(null);
+    window.location.hash = `hero/${slug}`;
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
   const handleBack = useCallback(() => {
     setSelectedSlug(null);
     setSelectedPosOverride(null);
@@ -338,6 +346,7 @@ export default function App() {
             tierBracket={tierBracket}
             note={getNote(selectedHero.id)}
             onChangeNote={(text) => updateNote(selectedHero.id, text)}
+            onSelectHeroSlug={handleSelectHeroSlug}
           />
         ) : homeTab === 'tiers' && activeTierList && data ? (
           <TierListView
