@@ -5,6 +5,7 @@ import { formatPct } from '../utils/format';
 
 interface TalentTreeProps {
   talents: TalentTier[];
+  sourceLabel?: string;
 }
 
 const TalentBranchCard = memo(function TalentBranchCard({
@@ -54,7 +55,10 @@ const TalentBranchCard = memo(function TalentBranchCard({
   );
 });
 
-export const TalentTree = memo(function TalentTree({ talents }: TalentTreeProps) {
+export const TalentTree = memo(function TalentTree({
+  talents,
+  sourceLabel,
+}: TalentTreeProps) {
   if (talents.length === 0) return null;
 
   const sorted = [...talents].sort((a, b) => b.level - a.level);
@@ -62,11 +66,16 @@ export const TalentTree = memo(function TalentTree({ talents }: TalentTreeProps)
   return (
     <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-1.5">
-          <GitFork className="w-3.5 h-3.5 text-[#E5B552]" />
+        <div className="flex items-center gap-1.5 min-w-0">
+          <GitFork className="w-3.5 h-3.5 text-[#E5B552] shrink-0" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
             Talent Tree
           </h2>
+          {sourceLabel && (
+            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0">
+              {sourceLabel}
+            </span>
+          )}
         </div>
         <span className="text-[10px] text-[#98A2B3]">Left vs Right</span>
       </div>

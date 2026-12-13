@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { GitBranch } from 'lucide-react';
+import { BarChart3, BookOpen, GitBranch } from 'lucide-react';
 import type { BuildPath } from '../types/builds';
 import { formatCompactCount, formatPct } from '../utils/format';
 
@@ -29,8 +29,9 @@ export const BuildPathSelector = memo(function BuildPathSelector({
   if (paths.length <= 1) return null;
 
   const activePath = paths.find((p) => p.id === selectedPathId) ?? paths[0];
-  const isThreeCol = paths.length >= 3;
-  const colsClass = paths.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+  // 2 or 4 tabs -> 2 columns (2x2 for 4 tabs keeps names & stats roomy on 390px mobile); 3 tabs -> 3 columns
+  const isThreeCol = paths.length === 3;
+  const colsClass = isThreeCol ? 'grid-cols-3' : 'grid-cols-2';
 
   return (
     <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 space-y-2.5">
@@ -42,7 +43,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
           </h2>
         </div>
         <span className="text-[10px] text-[#98A2B3] tabular-nums">
-          {paths.length} options
+          {paths.length} builds · guides + live stats
         </span>
       </div>
 
@@ -54,6 +55,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
         {paths.map((path) => {
           const isSelected = path.id === activePath.id;
           const matches = resolvePathMatches(path, roleMatchCount);
+          const isGuide = path.source === 'torte' || path.source === 'immortal';
           return (
             <button
               key={path.id}
@@ -61,19 +63,30 @@ export const BuildPathSelector = memo(function BuildPathSelector({
               role="tab"
               aria-selected={isSelected}
               onClick={() => onSelectPath(path.id)}
-              className={`min-w-0 min-h-[60px] px-2 py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
+              className={`min-w-0 min-h-[62px] px-2 py-1.5 rounded-xl border text-left flex flex-col justify-between gap-1 transition-transform active:scale-95 ${
                 isSelected
                   ? 'bg-[#E5B552]/14 border-[#E5B552]/70 text-[#F4F6FA]'
                   : 'bg-[#0B0D11] border-white/[0.06] text-[#98A2B3] hover:text-[#F4F6FA] hover:border-white/15'
               }`}
             >
-              <span
-                className={`text-[11px] font-bold leading-tight line-clamp-1 ${
-                  isSelected ? 'text-[#F6D588]' : 'text-[#E6E9F0]'
-                }`}
-              >
-                {path.name}
-              </span>
+              <div className="flex items-center justify-between gap-1 min-w-0">
+                <span
+                  className={`text-[11px] font-bold leading-tight truncate ${
+                    isSelected ? 'text-[#F6D588]' : 'text-[#E6E9F0]'
+                  }`}
+                >
+                  {path.name}
+                </span>
+                {isGuide ? (
+                  <BookOpen
+                    className={`w-3 h-3 shrink-0 ${
+                      path.source === 'torte' ? 'text-[#3FD67F]' : 'text-[#E5B552]'
+                    }`}
+                  />
+                ) : (
+                  <BarChart3 className="w-3 h-3 shrink-0 text-[#38BDF8]" />
+                )}
+              </div>
 
               <div className="flex items-center justify-between gap-1 text-[10px] tabular-nums leading-none">
                 {typeof path.winRate === 'number' ? (
@@ -92,7 +105,8 @@ export const BuildPathSelector = memo(function BuildPathSelector({
                 )}
                 {matches !== null ? (
                   <span className="text-[9.5px] font-semibold text-[#98A2B3] truncate">
-                    {formatCompactCount(matches)} games
+                    {formatCompactCount(matches)}
+                    {!isThreeCol && ' games'}
                   </span>
                 ) : (
                   <span className="px-1 py-0.5 rounded bg-white/[0.06] text-[8.5px] font-semibold uppercase tracking-wide truncate">

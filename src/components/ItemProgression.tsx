@@ -1,15 +1,19 @@
-import { memo, useMemo, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { Info, ShoppingBag, X } from 'lucide-react';
 import type { ItemEntry, ItemPhases } from '../types/builds';
 import { formatGold, formatPct } from '../utils/format';
 
 interface ItemProgressionProps {
   items: ItemPhases;
+  preserveOrder?: boolean;
+  authorLabel?: string;
 }
 
 interface ItemTileProps {
   item: ItemEntry;
   showTiming?: boolean;
+  isSelected: boolean;
+  onSelect: () => void;
 }
 
 function sortPhaseChronological(entries: ItemEntry[]): ItemEntry[] {
@@ -22,14 +26,29 @@ function sortPhaseChronological(entries: ItemEntry[]): ItemEntry[] {
   });
 }
 
-const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTileProps) {
+const ItemTile = memo(function ItemTile({
+  item,
+  showTiming = false,
+  isSelected,
+  onSelect,
+}: ItemTileProps) {
   const [failed, setFailed] = useState(false);
   const hasStats =
     showTiming &&
     (typeof item.winRate === 'number' || typeof item.pickRate === 'number');
+  const hasTip = Boolean(item.tip);
 
   return (
-    <div className="min-w-0 rounded-xl bg-[#0B0D11] border border-white/[0.06] p-2 flex flex-col items-center text-center gap-1">
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={isSelected}
+      className={`min-w-0 rounded-xl border p-2 flex flex-col items-center text-center gap-1 transition-transform active:scale-95 ${
+        isSelected
+          ? 'bg-[#E5B552]/[0.11] border-[#E5B552]/75 ring-1 ring-[#E5B552]/40'
+          : 'bg-[#0B0D11] border-white/[0.06] hover:border-white/15'
+      }`}
+    >
       <div className="relative w-14 h-10 rounded-lg overflow-hidden bg-[#181B22] border border-white/10 shrink-0">
         {!failed ? (
           <img
@@ -55,6 +74,15 @@ const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTilePr
         {showTiming && typeof item.avgMinute === 'number' && item.avgMinute > 0 && (
           <span className="absolute top-0.5 left-0.5 px-1 rounded bg-[#050608]/85 text-[9px] font-bold text-[#D0D5DD] tabular-nums leading-tight">
             {item.avgMinute}m
+          </span>
+        )}
+
+        {hasTip && (
+          <span
+            aria-label="Has guide note"
+            className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#E5B552] text-[#050608] flex items-center justify-center shadow"
+          >
+            <Info className="w-2.5 h-2.5 stroke-[2.75]" />
           </span>
         )}
       </div>
@@ -90,16 +118,36 @@ const ItemTile = memo(function ItemTile({ item, showTiming = false }: ItemTilePr
           )}
         </div>
       )}
-    </div>
+    </button>
   );
 });
 
 export const ItemProgression = memo(function ItemProgression({
   items,
+  preserveOrder = false,
+  authorLabel,
 }: ItemProgressionProps) {
+  const [selected, setSelected] = useState<{
+    phaseKey: keyof ItemPhases;
+    itemKey: string;
+    item: ItemEntry;
+  } | null>(null);
+
+  useEffect(() => {
+    setSelected(null);
+  }, [items]);
+
   const startingGold = items.starting.reduce(
     (sum, item) => sum + item.cost * (item.qty ?? 1),
     0,
+  );
+
+  const anyTips = useMemo(
+    () =>
+      [...items.starting, ...items.early, ...items.core, ...items.late].some((i) =>
+        Boolean(i.tip),
+      ),
+    [items],
   );
 
   const phases = useMemo<
@@ -122,40 +170,56 @@ export const ItemProgression = memo(function ItemProgression({
       {
         key: 'early',
         title: 'Early Game',
-        subtitle: 'Boots & laning · left → right',
+        subtitle: preserveOrder ? 'Guide order · left → right' : 'Boots & laning · left → right',
         showTiming: true,
-        entries: sortPhaseChronological(items.early),
+        entries: preserveOrder ? items.early : sortPhaseChronological(items.early),
       },
       {
         key: 'core',
         title: 'Mid Game / Core',
-        subtitle: 'Ordered by timing · left → right',
+        subtitle: preserveOrder ? 'Guide order · left → right' : 'Ordered by timing · left → right',
         showTiming: true,
-        entries: sortPhaseChronological(items.core),
+        entries: preserveOrder ? items.core : sortPhaseChronological(items.core),
       },
       {
         key: 'late',
         title: 'Late / Situational',
-        subtitle: 'Luxury & counters',
+        subtitle: 'Upgrades & counters',
         showTiming: true,
-        entries: sortPhaseChronological(items.late),
+        entries: preserveOrder ? items.late : sortPhaseChronological(items.late),
       },
     ],
-    [items, startingGold],
+    [items, startingGold, preserveOrder],
   );
+
+  const handleToggleItem = (phaseKey: keyof ItemPhases, itemKey: string, item: ItemEntry) => {
+    setSelected((prev) =>
+      prev && prev.phaseKey === phaseKey && prev.itemKey === itemKey
+        ? null
+        : { phaseKey, itemKey, item },
+    );
+  };
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-center gap-1.5 px-0.5">
-        <ShoppingBag className="w-3.5 h-3.5 text-[#E5B552]" />
-        <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-          Item Progression
-        </h2>
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center gap-1.5">
+          <ShoppingBag className="w-3.5 h-3.5 text-[#E5B552]" />
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
+            Item Progression
+          </h2>
+        </div>
+        <span className="text-[10px] text-[#98A2B3]">
+          {anyTips ? 'Tap any item for tip & stats' : 'Tap any item for stats'}
+        </span>
       </div>
 
       <div className="space-y-2.5">
         {phases.map((phase) => {
           if (phase.entries.length === 0) return null;
+          const activeInPhase =
+            selected && selected.phaseKey === phase.key ? selected.item : null;
+
           return (
             <div
               key={phase.key}
@@ -172,14 +236,94 @@ export const ItemProgression = memo(function ItemProgression({
                 dir="ltr"
                 className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2"
               >
-                {phase.entries.map((entry, idx) => (
-                  <ItemTile
-                    key={`${phase.key}-${entry.id}-${idx}`}
-                    item={entry}
-                    showTiming={phase.showTiming}
-                  />
-                ))}
+                {phase.entries.map((entry, idx) => {
+                  const itemKey = `${entry.id}-${idx}`;
+                  const isSelected =
+                    selected?.phaseKey === phase.key && selected?.itemKey === itemKey;
+                  return (
+                    <ItemTile
+                      key={`${phase.key}-${itemKey}`}
+                      item={entry}
+                      showTiming={phase.showTiming}
+                      isSelected={isSelected}
+                      onSelect={() => handleToggleItem(phase.key, itemKey, entry)}
+                    />
+                  );
+                })}
               </div>
+
+              {activeInPhase && (
+                <div className="mt-2.5 rounded-xl bg-[#0B0D11] border border-[#E5B552]/40 p-2.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={activeInPhase.iconUrl}
+                        alt={activeInPhase.name}
+                        className="w-10 h-7 rounded-md object-cover border border-white/10 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-[#F4F6FA]">
+                            {activeInPhase.name}
+                          </span>
+                          <span className="text-[10px] font-bold text-[#E5B552] tabular-nums">
+                            {formatGold(activeInPhase.cost * (activeInPhase.qty ?? 1))}g
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] text-[#98A2B3] tabular-nums flex-wrap mt-0.5">
+                          {typeof activeInPhase.avgMinute === 'number' &&
+                            activeInPhase.avgMinute > 0 && (
+                              <span>Avg ~{activeInPhase.avgMinute}m</span>
+                            )}
+                          {typeof activeInPhase.winRate === 'number' && (
+                            <span
+                              className={`font-bold ${
+                                activeInPhase.winRate >= 50
+                                  ? 'text-[#3FD67F]'
+                                  : 'text-[#F06454]'
+                              }`}
+                            >
+                              {formatPct(activeInPhase.winRate)} WR
+                            </span>
+                          )}
+                          {typeof activeInPhase.pickRate === 'number' && (
+                            <span>{formatPct(activeInPhase.pickRate)} Pick</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelected(null)}
+                      aria-label="Close item note"
+                      className="p-1 rounded-lg text-[#98A2B3] hover:text-[#F4F6FA] hover:bg-white/[0.06] shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {activeInPhase.tip ? (
+                    <div className="pt-1 border-t border-white/[0.06] space-y-1">
+                      <p className="text-xs text-[#E6E9F0] leading-relaxed">
+                        {activeInPhase.tip}
+                      </p>
+                      {authorLabel && (
+                        <span className="inline-block text-[10px] font-semibold text-[#E5B552]/90">
+                          Guide note · {authorLabel}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="pt-1 border-t border-white/[0.06] text-[11px] text-[#98A2B3]">
+                      {typeof activeInPhase.pickRate === 'number' &&
+                      typeof activeInPhase.winRate === 'number'
+                        ? `Live stats on this role: picked in ${formatPct(activeInPhase.pickRate)} of games with ${formatPct(activeInPhase.winRate)} win rate.`
+                        : 'No extra guide note for this item.'}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

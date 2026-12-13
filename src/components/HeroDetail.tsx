@@ -40,7 +40,7 @@ export function HeroDetail({
   const [selectedPosition, setSelectedPosition] = useState<PositionId>(
     resolveStartPosition,
   );
-  const [selectedPathId, setSelectedPathId] = useState<string>('standard');
+  const [selectedPathId, setSelectedPathId] = useState<string>('');
   const [portraitFailed, setPortraitFailed] = useState(false);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export function HeroDetail({
         ? initialPosition
         : hero.defaultPosition,
     );
-    setSelectedPathId('standard');
+    setSelectedPathId('');
     setPortraitFailed(false);
   }, [hero.id, hero.defaultPosition, initialPosition, hero.positions]);
 
@@ -92,6 +92,20 @@ export function HeroDetail({
   const displayedItems = activePath?.items ?? activeBuild?.items;
   const displayedSkills = activePath?.skillOrder ?? activeBuild?.skillOrder ?? [];
   const displayedTalents = activePath?.talents ?? activeBuild?.talents ?? [];
+  const skillSourceLabel = activePath?.skillOrder
+    ? activePath.source === 'torte'
+      ? 'Torte de Lini'
+      : activePath.source === 'immortal'
+        ? activePath.name
+        : 'STRATZ'
+    : 'STRATZ';
+  const talentSourceLabel = activePath?.talents
+    ? activePath.source === 'torte'
+      ? 'Torte de Lini'
+      : activePath.source === 'immortal'
+        ? activePath.name
+        : 'STRATZ'
+    : 'STRATZ';
 
   return (
     <div className="max-w-4xl mx-auto px-3 py-3 space-y-3 pb-10">
@@ -100,7 +114,7 @@ export function HeroDetail({
         selectedPosition={selectedPosition}
         onSelectPosition={(pos) => {
           setSelectedPosition(pos);
-          setSelectedPathId('standard');
+          setSelectedPathId('');
         }}
       />
 
@@ -184,16 +198,27 @@ export function HeroDetail({
           <BuildPathSelector
             paths={availablePaths}
             roleMatchCount={activeBuild.matchCount}
-            selectedPathId={activePath?.id ?? 'standard'}
+            selectedPathId={activePath?.id ?? ''}
             onSelectPath={setSelectedPathId}
           />
 
-          <ItemProgression items={displayedItems} />
+          <ItemProgression
+            items={displayedItems}
+            preserveOrder={Boolean(activePath?.preserveOrder)}
+            authorLabel={
+              activePath?.source === 'torte'
+                ? 'Torte de Lini'
+                : activePath?.source === 'immortal'
+                  ? 'ImmortalFaith'
+                  : undefined
+            }
+          />
           <SkillBuildStrip
             abilities={hero.abilities}
             skillOrder={displayedSkills}
+            sourceLabel={skillSourceLabel}
           />
-          <TalentTree talents={displayedTalents} />
+          <TalentTree talents={displayedTalents} sourceLabel={talentSourceLabel} />
         </>
       ) : (
         <div className="rounded-2xl bg-[#111318] border border-white/[0.08] px-4 py-8 text-center space-y-3">
@@ -211,7 +236,7 @@ export function HeroDetail({
             type="button"
             onClick={() => {
               setSelectedPosition(hero.defaultPosition);
-              setSelectedPathId('standard');
+              setSelectedPathId('');
             }}
             className="px-4 py-2 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] active:scale-95 transition-transform"
           >

@@ -30,6 +30,7 @@ export interface ItemEntry {
   avgMinute?: number;
   pickRate?: number;
   winRate?: number;
+  tip?: string;
 }
 
 export interface ItemPhases {
@@ -59,10 +60,15 @@ export interface TalentTier {
   right: TalentOption;
 }
 
+export type BuildSource = 'torte' | 'immortal' | 'stratz';
+
 export interface BuildPath {
   id: string;
   name: string;
   tag: string;
+  source?: BuildSource;
+  preserveOrder?: boolean;
+  guidePatch?: string;
   summary: string;
   winRate?: number;
   pickRate?: number;

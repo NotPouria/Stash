@@ -5,6 +5,7 @@ import type { AbilityMeta, SkillLevelStep, SkillSlotKey } from '../types/builds'
 interface SkillBuildStripProps {
   abilities: AbilityMeta[];
   skillOrder: SkillLevelStep[];
+  sourceLabel?: string;
 }
 
 const SLOT_STYLES: Record<
@@ -168,6 +169,7 @@ const SkillLevelCell = memo(function SkillLevelCell({
 export const SkillBuildStrip = memo(function SkillBuildStrip({
   abilities,
   skillOrder,
+  sourceLabel,
 }: SkillBuildStripProps) {
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
 
@@ -188,11 +190,16 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
   return (
     <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Zap className="w-3.5 h-3.5 text-[#E5B552]" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Zap className="w-3.5 h-3.5 text-[#E5B552] shrink-0" />
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD] truncate">
             Skill Build (Lv 1–18)
           </h2>
+          {sourceLabel && (
+            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0">
+              {sourceLabel}
+            </span>
+          )}
         </div>
         <span className="text-[10px] text-[#98A2B3]">
           T = Talent · + = Stats

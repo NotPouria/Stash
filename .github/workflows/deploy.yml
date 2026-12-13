@@ -75,9 +75,9 @@ jobs:
             echo "Existing live dataset check: $CHECK"
           fi
 
-          # Check if the latest commit modified scripts/fetch-builds.mjs
+          # Check if the latest commit modified data-fetching scripts
           SCRIPT_CHANGED="false"
-          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q "^scripts/fetch-builds.mjs$"; then
+          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q "^scripts/fetch-"; then
             SCRIPT_CHANGED="true"
           fi
 
