@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { BuildPath, HeroBuild, PositionId, RankBracketKey } from '../types/builds';
-import { formatPct, POSITION_META } from '../utils/format';
+import { formatPct } from '../utils/format';
 import {
   findHeroRoleTier,
-  RANK_BRACKET_META,
   TIER_META,
   type RoleTierList,
 } from '../utils/tierList';
@@ -36,6 +36,8 @@ export function HeroDetail({
   onChangeNote,
   onSelectHeroSlug,
 }: HeroDetailProps) {
+  const { t } = useI18n();
+
   const resolveStartPosition = (): PositionId =>
     initialPosition && hero.positions[initialPosition]
       ? initialPosition
@@ -58,8 +60,8 @@ export function HeroDetail({
   }, [hero.id, hero.defaultPosition, initialPosition, hero.positions]);
 
   const activeBuild = hero.positions[selectedPosition];
-  const posMeta = POSITION_META[selectedPosition];
-  const defaultMeta = POSITION_META[hero.defaultPosition];
+  const posMeta = t.positions[selectedPosition];
+  const defaultMeta = t.positions[hero.defaultPosition];
   const roleTier = useMemo(
     () => findHeroRoleTier(roleTierLists ?? null, hero.id, selectedPosition),
     [roleTierLists, hero.id, selectedPosition],
@@ -147,7 +149,12 @@ export function HeroDetail({
               </span>
               {roleTier && (
                 <span
-                  title={`Tier ${roleTier.tier} (#${roleTier.rank}) in ${RANK_BRACKET_META[tierBracket].label}`}
+                  dir="ltr"
+                  title={t.tierBadgeTitle(
+                    roleTier.tier,
+                    roleTier.rank,
+                    t.bracketFullLabels[tierBracket],
+                  )}
                   className={`px-1.5 py-0.5 rounded text-[10px] font-black leading-none border shrink-0 ${TIER_META[roleTier.tier].badgeClass}`}
                 >
                   {roleTier.tier} · #{roleTier.rank}
@@ -156,33 +163,34 @@ export function HeroDetail({
             </div>
             {activeBuild && (
               <span className="text-[11px] text-[#98A2B3] tabular-nums shrink-0">
-                {activeBuild.matchCount.toLocaleString('en-US')} games
+                {activeBuild.matchCount.toLocaleString('en-US')} {t.gamesLabel}
               </span>
             )}
           </div>
 
           {activeBuild ? (
             <div className="mt-1.5 flex items-baseline gap-4 tabular-nums">
-              <div>
+              <div className="flex items-baseline gap-1">
                 <span
+                  dir="ltr"
                   className={`text-xl font-extrabold leading-none ${
                     activeBuild.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
                   }`}
                 >
                   {formatPct(activeBuild.winRate)}
                 </span>
-                <span className="text-[11px] text-[#98A2B3] ml-1">Win Rate</span>
+                <span className="text-[11px] text-[#98A2B3]">{t.winRateLabel}</span>
               </div>
-              <div>
-                <span className="text-base font-bold text-[#F4F6FA] leading-none">
+              <div className="flex items-baseline gap-1">
+                <span dir="ltr" className="text-base font-bold text-[#F4F6FA] leading-none">
                   {formatPct(activeBuild.pickRate)}
                 </span>
-                <span className="text-[11px] text-[#98A2B3] ml-1">Role Share</span>
+                <span className="text-[11px] text-[#98A2B3]">{t.roleShareLabel}</span>
               </div>
             </div>
           ) : (
             <p className="text-xs text-[#98A2B3] mt-1">
-              Not commonly played in {posMeta.shortLabel} ({posMeta.label}).
+              {t.notCommonlyPlayed(posMeta.shortLabel, posMeta.label)}
             </p>
           )}
         </div>
@@ -193,9 +201,7 @@ export function HeroDetail({
           {!activeBuild.sufficientData && (
             <div className="rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 px-3 py-2 flex items-center gap-2 text-xs text-[#FCD34D]">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>
-                Low match volume for {posMeta.shortLabel}. Stats may be noisy.
-              </span>
+              <span>{t.lowVolumeWarning(posMeta.shortLabel)}</span>
             </div>
           )}
 
@@ -240,11 +246,10 @@ export function HeroDetail({
           <AlertCircle className="w-6 h-6 text-[#6B7485] mx-auto" />
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[#F4F6FA]">
-              Insufficient data for {posMeta.shortLabel} ({posMeta.label})
+              {t.insufficientDataTitle(posMeta.shortLabel, posMeta.label)}
             </p>
             <p className="text-xs text-[#98A2B3]">
-              {hero.name} is primarily played as {defaultMeta.shortLabel} (
-              {defaultMeta.label}).
+              {t.primarilyPlayedAs(hero.name, defaultMeta.shortLabel, defaultMeta.label)}
             </p>
           </div>
           <button
@@ -255,7 +260,7 @@ export function HeroDetail({
             }}
             className="px-4 py-2 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] active:scale-95 transition-transform"
           >
-            Switch to {defaultMeta.shortLabel} · {defaultMeta.label}
+            {t.switchToRole(defaultMeta.shortLabel, defaultMeta.label)}
           </button>
         </div>
       )}

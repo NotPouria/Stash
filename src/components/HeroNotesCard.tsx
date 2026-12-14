@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, StickyNote, Trash2 } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface HeroNotesCardProps {
   heroName: string;
@@ -12,6 +13,7 @@ export function HeroNotesCard({
   note,
   onChangeNote,
 }: HeroNotesCardProps) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const hasContent = note.trim().length > 0;
 
@@ -21,7 +23,7 @@ export function HeroNotesCard({
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left active:bg-white/[0.03] transition"
+        className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-start active:bg-white/[0.03] transition"
       >
         <div className="flex items-center gap-2 min-w-0">
           <StickyNote
@@ -32,11 +34,11 @@ export function HeroNotesCard({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[#F4F6FA]">
-                My Notes
+                {t.myNotesTitle}
               </span>
               {hasContent && (
                 <span className="px-1.5 py-0.5 rounded bg-[#E5B552]/15 text-[#F6D588] text-[10px] font-semibold">
-                  Saved
+                  {t.notesSavedBadge}
                 </span>
               )}
             </div>
@@ -44,7 +46,7 @@ export function HeroNotesCard({
               <p className="text-[11px] text-[#98A2B3] truncate mt-0.5">
                 {hasContent
                   ? note.trim()
-                  : `Add matchup reminders or custom tweaks for ${heroName}...`}
+                  : t.notesCollapsedPlaceholder(heroName)}
               </p>
             )}
           </div>
@@ -65,16 +67,14 @@ export function HeroNotesCard({
             value={note}
             onChange={(e) => onChangeNote(e.target.value)}
             rows={4}
-            placeholder={`Write matchup notes, lane counters, or item reminders for ${heroName}...`}
-            aria-label={`Personal notes for ${heroName}`}
+            placeholder={t.notesTextareaPlaceholder(heroName)}
+            aria-label={t.notesTextareaAria(heroName)}
             className="w-full rounded-xl bg-[#080A0F] border border-white/[0.09] px-3 py-2.5 text-sm text-[#F4F6FA] placeholder-[#6B7485] focus:outline-none focus:border-[#E5B552]/70 focus:ring-1 focus:ring-[#E5B552]/40 resize-y"
           />
 
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-[#98A2B3]">
-              {hasContent
-                ? 'Auto-saved to device storage'
-                : 'Notes save automatically on this device'}
+              {hasContent ? t.notesAutoSaved : t.notesAutoSaveHint}
             </span>
             {hasContent && (
               <button
@@ -83,7 +83,7 @@ export function HeroNotesCard({
                 className="inline-flex items-center gap-1 text-[#E05246] hover:underline font-medium"
               >
                 <Trash2 className="w-3 h-3" />
-                Clear
+                {t.clearNote}
               </button>
             )}
           </div>

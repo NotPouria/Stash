@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { NeutralItemEntry, NeutralTierGroup } from '../types/builds';
 import { formatPct } from '../utils/format';
 
@@ -46,7 +47,7 @@ const NeutralItemPill = memo(function NeutralItemPill({
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="min-w-0 rounded-xl bg-[#0B0D11] border border-white/[0.06] px-1.5 py-1.5 flex flex-col items-center text-center gap-1">
+    <div className="min-w-0 rounded-xl bg-[#0B0D11] border border-white/[0.06] px-1 py-1.5 flex flex-col items-center text-center gap-1">
       <div className="w-11 h-8 rounded-md overflow-hidden bg-[#181B22] border border-white/10 shrink-0">
         {!failed ? (
           <img
@@ -68,7 +69,7 @@ const NeutralItemPill = memo(function NeutralItemPill({
         {item.name}
       </span>
 
-      <div className="flex items-center justify-center gap-1 text-[9px] tabular-nums leading-none max-w-full truncate">
+      <div className="flex items-center justify-center gap-0.5 text-[8.5px] tabular-nums leading-none max-w-full truncate">
         <span
           className={`font-bold ${
             item.winRate >= 51
@@ -90,6 +91,7 @@ const NeutralItemPill = memo(function NeutralItemPill({
 export const NeutralItemsCard = memo(function NeutralItemsCard({
   neutralItems,
 }: NeutralItemsCardProps) {
+  const { t } = useI18n();
   if (!neutralItems || neutralItems.length === 0) return null;
 
   return (
@@ -98,20 +100,17 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
         <div className="flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-[#E5B552]" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-            Neutral Items
+            {t.neutralItemsTitle}
           </h2>
         </div>
-        <span className="text-[10px] text-[#98A2B3]">Top picks by tier</span>
+        <span className="text-[10px] text-[#98A2B3]">{t.neutralItemsSubtitle}</span>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2" dir="ltr">
         {neutralItems.map((group) => {
           const st = TIER_STYLES[group.tier];
           return (
-            <div
-              key={group.tier}
-              className="flex items-stretch gap-2"
-            >
+            <div key={group.tier} className="flex items-stretch gap-2">
               <div
                 className={`w-10 shrink-0 rounded-xl border flex flex-col items-center justify-center tabular-nums ${st.badge}`}
               >
@@ -123,10 +122,7 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
                 </span>
               </div>
 
-              <div
-                dir="ltr"
-                className="flex-1 min-w-0 grid grid-cols-3 gap-1.5"
-              >
+              <div className="flex-1 min-w-0 grid grid-cols-3 gap-1.5">
                 {group.items.slice(0, 3).map((item) => (
                   <NeutralItemPill key={`${group.tier}-${item.id}`} item={item} />
                 ))}

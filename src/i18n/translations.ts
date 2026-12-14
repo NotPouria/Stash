@@ -1,0 +1,656 @@
+import type { PositionId, PrimaryAttribute, RankBracketKey } from '../types/builds';
+import type { TierRank, TierSortMode } from '../utils/tierList';
+
+export type Language = 'en' | 'fa';
+
+export interface Translations {
+  // Header & Navigation
+  backToHeroes: string;
+  settingsAria: string;
+  switchLangAria: string;
+  langToggleChip: string;
+  online: string;
+  offline: string;
+  offlineMode: string;
+  patchPrefix: string;
+  sample: string;
+  syncing: string;
+  iconsProgress: (pct: number) => string;
+  offlineReady: string;
+  cachedSuffix: (syncLabel: string) => string;
+  refresh: string;
+  refreshAria: string;
+  tabHeroes: string;
+  tabTierList: string;
+  toastSynced: string;
+  toastOfflineCache: string;
+
+  // Loading & Errors
+  couldNotLoadBuilds: string;
+  retry: string;
+
+  // Search & Filters
+  searchPlaceholder: string;
+  searchAria: string;
+  clearSearch: string;
+  filterAll: string;
+  noHeroesFound: (query: string) => string;
+  noHeroesHint: string;
+  resetSearchFilter: string;
+  hasPersonalNotes: string;
+  noStats: string;
+
+  // Tier List
+  tierRankAria: string;
+  tierRolesAria: string;
+  tierAll: string;
+  tierSortLabels: Record<TierSortMode, string>;
+  tierSortAria: (label: string) => string;
+  tierPickSuffix: string;
+  tierTapHeroHint: string;
+  tierHeaderLabel: (tier: TierRank) => string;
+  tierNoData: (roleShort: string) => string;
+  tierNoDataHint: string;
+  tierMetaSubtitles: Record<TierRank, string>;
+  bracketShortLabels: Record<RankBracketKey, string>;
+  bracketFullLabels: Record<RankBracketKey, string>;
+  tierBadgeTitle: (tier: TierRank, rank: number, bracketLabel: string) => string;
+
+  // Positions & Attributes
+  positions: Record<PositionId, { label: string; shortLabel: string; tag: string }>;
+  attributes: Record<PrimaryAttribute, { label: string; short: string }>;
+  posLowData: string;
+  positionsAria: string;
+
+  // Hero Detail
+  gamesLabel: string;
+  winRateLabel: string;
+  roleShareLabel: string;
+  notCommonlyPlayed: (shortLabel: string, label: string) => string;
+  lowVolumeWarning: (shortLabel: string) => string;
+  insufficientDataTitle: (shortLabel: string, label: string) => string;
+  primarilyPlayedAs: (heroName: string, shortLabel: string, label: string) => string;
+  switchToRole: (shortLabel: string, label: string) => string;
+
+  // Build Paths
+  buildPathsTitle: string;
+  buildPathsSubtitle: (count: number) => string;
+  buildPathsAria: string;
+  wrShort: string;
+  gamesShort: string;
+  buildTags: Record<string, string>;
+
+  // Item Progression
+  itemsTitle: string;
+  itemsHintWithTips: string;
+  itemsHintStatsOnly: string;
+  phaseStarting: string;
+  phaseEarly: string;
+  phaseCore: string;
+  phaseLate: string;
+  startingTotalGold: (formattedGold: string) => string;
+  laneOpen: string;
+  guideOrderLtr: string;
+  bootsOrderLtr: string;
+  timingOrderLtr: string;
+  upgradesCounters: string;
+  avgMinute: (min: number) => string;
+  pickShort: string;
+  closeItemNote: string;
+  guideNoteBy: (author: string) => string;
+  liveItemRoleStats: (pickPct: string, winPct: string) => string;
+  noExtraItemNote: string;
+  hasGuideNote: string;
+  winLetter: string;
+  pickLetter: string;
+
+  // Neutral Items
+  neutralItemsTitle: string;
+  neutralItemsSubtitle: string;
+
+  // Skill Build
+  skillBuildTitle: string;
+  tapSkillForTip: string;
+  skillLegendHint: string;
+  hasAbilityNote: string;
+  closeAbilityTip: string;
+  noAbilityTipForBuild: string;
+  levelLabel: (lvl: number) => string;
+  levelTalentName: (lvl: number) => string;
+  attributeBonusName: string;
+
+  // Talent Tree
+  talentTreeTitle: string;
+  leftVsRight: string;
+
+  // Counters
+  countersTitle: string;
+  countersSubtitle: string;
+  counteredByTab: string;
+  strongAgainstTab: string;
+  counteredByDesc: (heroName: string) => string;
+  strongAgainstDesc: (heroName: string) => string;
+  matchupDirectionAria: string;
+
+  // Personal Notes
+  myNotesTitle: string;
+  notesSavedBadge: string;
+  notesCollapsedPlaceholder: (heroName: string) => string;
+  notesTextareaPlaceholder: (heroName: string) => string;
+  notesTextareaAria: (heroName: string) => string;
+  notesAutoSaved: string;
+  notesAutoSaveHint: string;
+  clearNote: string;
+
+  // Settings Modal
+  settingsTitle: string;
+  closeSettings: string;
+  languageTitle: string;
+  languageHint: string;
+  langEnglish: string;
+  langPersian: string;
+  offlineIconsTitle: string;
+  offlineIconsReady: string;
+  offlineIconsDownloading: (pct: number) => string;
+  offlineIconsIdle: string;
+  offlineIconsCachingBtn: (pct: number) => string;
+  offlineIconsDownloadBtn: string;
+  offlineIconsConnectBtn: string;
+  notesBackupTitle: string;
+  notesSavedCount: (count: number) => string;
+  notesBackupDesc: string;
+  exportJsonBtn: string;
+  importJsonBtn: string;
+  exportedNotesFeedback: (count: number) => string;
+  importedNotesFeedback: (imported: number, total: number) => string;
+  importFailedFallback: string;
+  datasetTitle: string;
+  datasetPatch: string;
+  datasetSource: string;
+  datasetSourceStratz: string;
+  datasetSourceMock: string;
+  datasetHeroes: string;
+  datasetLastSync: string;
+  refreshingBuildsBtn: string;
+  refreshBuildsNowBtn: string;
+  installTip: string;
+}
+
+const EN: Translations = {
+  backToHeroes: 'Back to hero list',
+  settingsAria: 'Settings and backup',
+  switchLangAria: 'Switch language to Persian',
+  langToggleChip: 'فا',
+  online: 'Online',
+  offline: 'Offline',
+  offlineMode: 'Offline Mode',
+  patchPrefix: 'Patch',
+  sample: 'Sample',
+  syncing: 'Syncing...',
+  iconsProgress: (pct) => `Icons ${pct}%`,
+  offlineReady: 'Offline Ready',
+  cachedSuffix: (syncLabel) => `${syncLabel} (Cached)`,
+  refresh: 'Refresh',
+  refreshAria: 'Refresh build data',
+  tabHeroes: 'Heroes',
+  tabTierList: 'Tier List',
+  toastSynced: 'Builds synced',
+  toastOfflineCache: 'Offline — showing cached builds',
+
+  couldNotLoadBuilds: 'Could not load hero builds',
+  retry: 'Retry',
+
+  searchPlaceholder: 'Search hero or AM, PA, QoP, Bara, Naix...',
+  searchAria: 'Search heroes by name or abbreviation',
+  clearSearch: 'Clear search',
+  filterAll: 'All',
+  noHeroesFound: (query) => `No heroes found${query ? ` for "${query}"` : ''}.`,
+  noHeroesHint: 'Try a nickname like AM, QoP, Bara, Naix, or switch attribute filter.',
+  resetSearchFilter: 'Reset search & filter',
+  hasPersonalNotes: 'Has personal notes',
+  noStats: 'No stats',
+
+  tierRankAria: 'Rank bracket',
+  tierRolesAria: 'Tier list roles',
+  tierAll: 'All',
+  tierSortLabels: {
+    meta: 'Meta Tier',
+    winRate: 'Win Rate',
+    pickRate: 'Pick Rate',
+  },
+  tierSortAria: (label) => `Sort by ${label}`,
+  tierPickSuffix: 'pick',
+  tierTapHeroHint: 'Tap hero for build',
+  tierHeaderLabel: (tier) => `Tier ${tier}`,
+  tierNoData: (roleShort) => `No tier data available for ${roleShort}`,
+  tierNoDataHint: 'Try switching to another role or refreshing build data.',
+  tierMetaSubtitles: {
+    S: 'Meta Kings',
+    A: 'Strong Picks',
+    B: 'Solid & Reliable',
+    C: 'Situational',
+    D: 'Out of Meta',
+  },
+  bracketShortLabels: {
+    low: 'Herald–Archon',
+    mid: 'Legend–Ancient',
+    high: 'Divine–Immortal',
+  },
+  bracketFullLabels: {
+    low: 'Herald – Archon',
+    mid: 'Legend – Ancient',
+    high: 'Divine – Immortal',
+  },
+  tierBadgeTitle: (tier, rank, bracketLabel) =>
+    `Tier ${tier} (#${rank}) in ${bracketLabel}`,
+
+  positions: {
+    1: { label: 'Carry', shortLabel: 'Pos 1', tag: 'P1' },
+    2: { label: 'Mid', shortLabel: 'Pos 2', tag: 'P2' },
+    3: { label: 'Offlane', shortLabel: 'Pos 3', tag: 'P3' },
+    4: { label: 'Soft Sup', shortLabel: 'Pos 4', tag: 'P4' },
+    5: { label: 'Hard Sup', shortLabel: 'Pos 5', tag: 'P5' },
+  },
+  attributes: {
+    str: { label: 'Strength', short: 'STR' },
+    agi: { label: 'Agility', short: 'AGI' },
+    int: { label: 'Intelligence', short: 'INT' },
+    all: { label: 'Universal', short: 'UNI' },
+  },
+  posLowData: 'Low',
+  positionsAria: 'Hero positions',
+
+  gamesLabel: 'games',
+  winRateLabel: 'Win Rate',
+  roleShareLabel: 'Role Share',
+  notCommonlyPlayed: (shortLabel, label) =>
+    `Not commonly played in ${shortLabel} (${label}).`,
+  lowVolumeWarning: (shortLabel) =>
+    `Low match volume for ${shortLabel}. Stats may be noisy.`,
+  insufficientDataTitle: (shortLabel, label) =>
+    `Insufficient data for ${shortLabel} (${label})`,
+  primarilyPlayedAs: (heroName, shortLabel, label) =>
+    `${heroName} is primarily played as ${shortLabel} (${label}).`,
+  switchToRole: (shortLabel, label) => `Switch to ${shortLabel} · ${label}`,
+
+  buildPathsTitle: 'Build Paths',
+  buildPathsSubtitle: (count) => `${count} builds · guides + live stats`,
+  buildPathsAria: 'Build paths',
+  wrShort: 'WR',
+  gamesShort: 'games',
+  buildTags: {
+    Guide: 'Guide',
+    Stats: 'Stats',
+    Popular: 'Popular',
+    Spell: 'Spell',
+    Physical: 'Physical',
+    Farm: 'Farm',
+    Tank: 'Tank',
+    Utility: 'Utility',
+  },
+
+  itemsTitle: 'Item Progression',
+  itemsHintWithTips: 'Tap any item for tip & stats',
+  itemsHintStatsOnly: 'Tap any item for stats',
+  phaseStarting: 'Starting Items',
+  phaseEarly: 'Early Game',
+  phaseCore: 'Mid Game / Core',
+  phaseLate: 'Late / Situational',
+  startingTotalGold: (gold) => `${gold}g total`,
+  laneOpen: 'Lane open',
+  guideOrderLtr: 'Guide order · left → right',
+  bootsOrderLtr: 'Boots & laning · left → right',
+  timingOrderLtr: 'Ordered by timing · left → right',
+  upgradesCounters: 'Upgrades & counters',
+  avgMinute: (min) => `Avg ~${min}m`,
+  pickShort: 'Pick',
+  closeItemNote: 'Close item note',
+  guideNoteBy: (author) => `Guide note · ${author}`,
+  liveItemRoleStats: (pickPct, winPct) =>
+    `Live stats on this role: picked in ${pickPct} of games with ${winPct} win rate.`,
+  noExtraItemNote: 'No extra guide note for this item.',
+  hasGuideNote: 'Has guide note',
+  winLetter: 'W',
+  pickLetter: 'P',
+
+  neutralItemsTitle: 'Neutral Items',
+  neutralItemsSubtitle: 'Top picks by tier',
+
+  skillBuildTitle: 'Skill Build (Lv 1–18)',
+  tapSkillForTip: 'Tap skill for tip',
+  skillLegendHint: 'T = Talent · + = Stats',
+  hasAbilityNote: 'Has ability note',
+  closeAbilityTip: 'Close ability tip',
+  noAbilityTipForBuild: 'No guide note for this ability on the selected build.',
+  levelLabel: (lvl) => `Level ${lvl}`,
+  levelTalentName: (lvl) => `Level ${lvl} Talent`,
+  attributeBonusName: 'Attribute Bonus',
+
+  talentTreeTitle: 'Talent Tree',
+  leftVsRight: 'Left vs Right',
+
+  countersTitle: 'Matchups & Counters',
+  countersSubtitle: 'STRATZ advantage',
+  counteredByTab: 'Countered By',
+  strongAgainstTab: 'Strong Against',
+  counteredByDesc: (heroName) =>
+    `Heroes that counter ${heroName} hardest (shows ${heroName}'s win rate vs them):`,
+  strongAgainstDesc: (heroName) =>
+    `Heroes ${heroName} performs strongest against:`,
+  matchupDirectionAria: 'Matchup direction',
+
+  myNotesTitle: 'My Notes',
+  notesSavedBadge: 'Saved',
+  notesCollapsedPlaceholder: (heroName) =>
+    `Add matchup reminders or custom tweaks for ${heroName}...`,
+  notesTextareaPlaceholder: (heroName) =>
+    `Write matchup notes, lane counters, or item reminders for ${heroName}...`,
+  notesTextareaAria: (heroName) => `Personal notes for ${heroName}`,
+  notesAutoSaved: 'Auto-saved to device storage',
+  notesAutoSaveHint: 'Notes save automatically on this device',
+  clearNote: 'Clear',
+
+  settingsTitle: 'Stash Settings & Backup',
+  closeSettings: 'Close settings',
+  languageTitle: 'Language / زبان برنامه',
+  languageHint:
+    'Switch the app and guide tips between English and Persian anytime — works offline.',
+  langEnglish: 'English',
+  langPersian: 'فارسی',
+  offlineIconsTitle: 'Offline Icons Pack',
+  offlineIconsReady:
+    'All hero, item, and ability icons are saved on this device for instant offline viewing.',
+  offlineIconsDownloading: (pct) =>
+    `Downloading hero, item & ability icons in the background (${pct}%)...`,
+  offlineIconsIdle:
+    'Downloads all hero, item, and ability icons once so every page works offline.',
+  offlineIconsCachingBtn: (pct) => `Caching Icons (${pct}%)...`,
+  offlineIconsDownloadBtn: 'Download All Icons Now',
+  offlineIconsConnectBtn: 'Connect to Internet to Download',
+  notesBackupTitle: 'Personal Notes Backup',
+  notesSavedCount: (count) => `${count} saved`,
+  notesBackupDesc:
+    'Your matchup notes are stored locally on this phone. Export a backup anytime so you never lose them if browser data is cleared.',
+  exportJsonBtn: 'Export Backup',
+  importJsonBtn: 'Import Backup',
+  exportedNotesFeedback: (count) =>
+    `Exported ${count} hero ${count === 1 ? 'note' : 'notes'}.`,
+  importedNotesFeedback: (imported, total) =>
+    `Imported ${imported} hero ${imported === 1 ? 'note' : 'notes'} (${total} total saved).`,
+  importFailedFallback: 'Failed to import notes.',
+  datasetTitle: 'Build Dataset',
+  datasetPatch: 'Patch',
+  datasetSource: 'Source',
+  datasetSourceStratz: 'STRATZ Daily',
+  datasetSourceMock: 'Sample Data',
+  datasetHeroes: 'Heroes',
+  datasetLastSync: 'Last Sync',
+  refreshingBuildsBtn: 'Refreshing builds...',
+  refreshBuildsNowBtn: 'Refresh Builds Now',
+  installTip:
+    'Install Stash from your Android browser menu for instant offline access and full-screen AMOLED viewing beside your keyboard.',
+};
+
+const FA: Translations = {
+  backToHeroes: 'بازگشت به لیست هیروها',
+  settingsAria: 'تنظیمات و پشتیبان‌گیری',
+  switchLangAria: 'تغییر زبان به انگلیسی',
+  langToggleChip: 'EN',
+  online: 'آنلاین',
+  offline: 'آفلاین',
+  offlineMode: 'حالت آفلاین',
+  patchPrefix: 'پچ',
+  sample: 'نمونه',
+  syncing: 'بروزرسانی...',
+  iconsProgress: (pct) => `آیکون‌ها ${pct}%`,
+  offlineReady: 'آماده آفلاین',
+  cachedSuffix: (syncLabel) => `${syncLabel} (ذخیره‌شده)`,
+  refresh: 'بروزرسانی',
+  refreshAria: 'بروزرسانی بیلدها',
+  tabHeroes: 'هیروها',
+  tabTierList: 'تیر لیست',
+  toastSynced: 'بیلدها بروزرسانی شدند',
+  toastOfflineCache: 'آفلاین — نمایش بیلدهای ذخیره‌شده',
+
+  couldNotLoadBuilds: 'بارگذاری بیلدها ممکن نشد',
+  retry: 'تلاش مجدد',
+
+  searchPlaceholder: 'جستجوی هیرو... مثلاً AM، ریکی، PA، بارا',
+  searchAria: 'جستجوی هیرو با نام انگلیسی، مخفف یا فارسی',
+  clearSearch: 'پاک کردن جستجو',
+  filterAll: 'همه',
+  noHeroesFound: (query) =>
+    `هیرویی${query ? ` برای «${query}»` : ''} پیدا نشد.`,
+  noHeroesHint: 'نام فارسی یا مخففی مثل AM، ریکی، QoP، بارا را امتحان کنید یا فیلتر را عوض کنید.',
+  resetSearchFilter: 'پاک کردن جستجو و فیلتر',
+  hasPersonalNotes: 'دارای یادداشت شخصی',
+  noStats: 'بدون آمار',
+
+  tierRankAria: 'بازه رنک',
+  tierRolesAria: 'پوزیشن‌های تیر لیست',
+  tierAll: 'همه',
+  tierSortLabels: {
+    meta: 'رتبه متا',
+    winRate: 'نرخ برد',
+    pickRate: 'میزان پیک',
+  },
+  tierSortAria: (label) => `مرتب‌سازی بر اساس ${label}`,
+  tierPickSuffix: 'پیک',
+  tierTapHeroHint: 'برای بیلد لمس کنید',
+  tierHeaderLabel: (tier) => `تایر ${tier}`,
+  tierNoData: (roleShort) => `آماری برای ${roleShort} ثبت نشده`,
+  tierNoDataHint: 'نقش دیگری انتخاب کنید یا بیلدها را بروزرسانی کنید.',
+  tierMetaSubtitles: {
+    S: 'قوی‌ترین متا',
+    A: 'انتخاب عالی',
+    B: 'مطمئن و پایدار',
+    C: 'موقعیتی',
+    D: 'ضعیف در متا',
+  },
+  bracketShortLabels: {
+    low: 'Herald–Archon',
+    mid: 'Legend–Ancient',
+    high: 'Divine–Immortal',
+  },
+  bracketFullLabels: {
+    low: 'رنک پایین (Herald – Archon)',
+    mid: 'رنک متوسط (Legend – Ancient)',
+    high: 'رنک بالا (Divine – Immortal)',
+  },
+  tierBadgeTitle: (tier, rank, bracketLabel) =>
+    `تایر ${tier} (رتبه #${rank}) در ${bracketLabel}`,
+
+  positions: {
+    1: { label: 'کری', shortLabel: 'Pos 1', tag: 'P1' },
+    2: { label: 'مید', shortLabel: 'Pos 2', tag: 'P2' },
+    3: { label: 'آفلین', shortLabel: 'Pos 3', tag: 'P3' },
+    4: { label: 'ساپ ۴', shortLabel: 'Pos 4', tag: 'P4' },
+    5: { label: 'ساپ ۵', shortLabel: 'Pos 5', tag: 'P5' },
+  },
+  attributes: {
+    str: { label: 'Strength (قدرت)', short: 'STR' },
+    agi: { label: 'Agility (چابکی)', short: 'AGI' },
+    int: { label: 'Intelligence (هوش)', short: 'INT' },
+    all: { label: 'Universal (همه‌کاره)', short: 'UNI' },
+  },
+  posLowData: 'کم',
+  positionsAria: 'پوزیشن‌های هیرو',
+
+  gamesLabel: 'بازی',
+  winRateLabel: 'نرخ برد',
+  roleShareLabel: 'سهم نقش',
+  notCommonlyPlayed: (shortLabel, label) =>
+    `این هیرو معمولاً در ${shortLabel} (${label}) بازی نمی‌شود.`,
+  lowVolumeWarning: (shortLabel) =>
+    `تعداد بازی‌های ${shortLabel} کم است و ممکن است آمار دقیق نباشد.`,
+  insufficientDataTitle: (shortLabel, label) =>
+    `آمار کافی برای ${shortLabel} (${label}) وجود ندارد`,
+  primarilyPlayedAs: (heroName, shortLabel, label) =>
+    `${heroName} معمولاً در نقش ${shortLabel} (${label}) بازی می‌شود.`,
+  switchToRole: (shortLabel, label) => `رفتن به ${shortLabel} · ${label}`,
+
+  buildPathsTitle: 'مسیرهای بیلد',
+  buildPathsSubtitle: (count) => `${count} بیلد · راهنما + آمار زنده`,
+  buildPathsAria: 'مسیرهای بیلد',
+  wrShort: 'برد',
+  gamesShort: 'بازی',
+  buildTags: {
+    Guide: 'راهنما',
+    Stats: 'آمار',
+    Popular: 'محبوب',
+    Spell: 'اسپل',
+    Physical: 'فیزیکال',
+    Farm: 'فارم',
+    Tank: 'تانک',
+    Utility: 'ساپورت',
+  },
+
+  itemsTitle: 'روند خرید آیتم‌ها',
+  itemsHintWithTips: 'برای نکته و آمار هر آیتم لمس کنید',
+  itemsHintStatsOnly: 'برای آمار هر آیتم لمس کنید',
+  phaseStarting: 'آیتم‌های شروع بازی',
+  phaseEarly: 'اوایل بازی (Early Game)',
+  phaseCore: 'آیتم‌های اصلی (Core)',
+  phaseLate: 'اواخر بازی / موقعیتی',
+  startingTotalGold: (gold) => `مجموع ${gold} طلا`,
+  laneOpen: 'شروع لین',
+  guideOrderLtr: 'ترتیب راهنما · چپ به راست',
+  bootsOrderLtr: 'کفش و لین · چپ به راست',
+  timingOrderLtr: 'به ترتیب زمان خرید · چپ به راست',
+  upgradesCounters: 'ارتقا و کانتر حریف',
+  avgMinute: (min) => `میانگین دقیقه ${min}`,
+  pickShort: 'پیک',
+  closeItemNote: 'بستن نکته آیتم',
+  guideNoteBy: (author) => `نکته راهنما · ${author}`,
+  liveItemRoleStats: (pickPct, winPct) =>
+    `آمار زنده این نقش: در ${pickPct} بازی‌ها خریده شده با نرخ برد ${winPct}.`,
+  noExtraItemNote: 'نکته اضافه‌ای برای این آیتم ثبت نشده است.',
+  hasGuideNote: 'دارای نکته راهنما',
+  winLetter: 'W',
+  pickLetter: 'P',
+
+  neutralItemsTitle: 'آیتم‌های خنثی (Neutral)',
+  neutralItemsSubtitle: 'برترین انتخاب هر تایر',
+
+  skillBuildTitle: 'ترتیب لول‌آپ (۱ تا ۱۸)',
+  tapSkillForTip: 'برای نکته اسکیل لمس کنید',
+  skillLegendHint: 'T = تلنت · + = استت',
+  hasAbilityNote: 'دارای نکته اسکیل',
+  closeAbilityTip: 'بستن نکته اسکیل',
+  noAbilityTipForBuild: 'برای این اسکیل در بیلد انتخاب‌شده نکته‌ای ثبت نشده است.',
+  levelLabel: (lvl) => `لول ${lvl}`,
+  levelTalentName: (lvl) => `تلنت لول ${lvl}`,
+  attributeBonusName: 'امتیاز استت (+Stats)',
+
+  talentTreeTitle: 'درخت تلنت',
+  leftVsRight: 'چپ در برابر راست',
+
+  countersTitle: 'کانترها و مچ‌آپ‌ها',
+  countersSubtitle: 'برتری آماری STRATZ',
+  counteredByTab: 'ضعیف در برابر',
+  strongAgainstTab: 'قوی در برابر',
+  counteredByDesc: (heroName) =>
+    `هیروهایی که ${heroName} را بیشتر کانتر می‌کنند (نرخ برد ${heroName} برابر آن‌ها):`,
+  strongAgainstDesc: (heroName) =>
+    `هیروهایی که ${heroName} مقابل آن‌ها عملکرد بسیار خوبی دارد:`,
+  matchupDirectionAria: 'جهت مچ‌آپ',
+
+  myNotesTitle: 'یادداشت‌های من',
+  notesSavedBadge: 'ذخیره‌شده',
+  notesCollapsedPlaceholder: (heroName) =>
+    `یادآوری مچ‌آپ یا نکته شخصی برای ${heroName} اضافه کنید...`,
+  notesTextareaPlaceholder: (heroName) =>
+    `نکات شخصی، کانترهای لین یا یادآور آیتم برای ${heroName} بنویسید...`,
+  notesTextareaAria: (heroName) => `یادداشت شخصی برای ${heroName}`,
+  notesAutoSaved: 'به‌صورت خودکار روی گوشی ذخیره شد',
+  notesAutoSaveHint: 'یادداشت‌ها خودکار روی همین گوشی ذخیره می‌شوند',
+  clearNote: 'پاک کردن',
+
+  settingsTitle: 'تنظیمات و پشتیبان‌گیری',
+  closeSettings: 'بستن تنظیمات',
+  languageTitle: 'زبان برنامه / Language',
+  languageHint:
+    'هر زمان می‌توانید زبان برنامه و نکات راهنماها را بین انگلیسی و فارسی عوض کنید — کاملاً آفلاین.',
+  langEnglish: 'English',
+  langPersian: 'فارسی',
+  offlineIconsTitle: 'بسته آیکون‌های آفلاین',
+  offlineIconsReady:
+    'همه آیکون‌های هیروها، آیتم‌ها و اسکیل‌ها برای استفاده سریع و آفلاین روی گوشی ذخیره شده‌اند.',
+  offlineIconsDownloading: (pct) =>
+    `در حال ذخیره آیکون‌های هیروها، آیتم‌ها و اسکیل‌ها (${pct}%)...`,
+  offlineIconsIdle:
+    'یک بار همه آیکون‌ها را ذخیره می‌کند تا تمام صفحات کاملاً آفلاین باز شوند.',
+  offlineIconsCachingBtn: (pct) => `در حال ذخیره آیکون‌ها (${pct}%)...`,
+  offlineIconsDownloadBtn: 'دانلود همه آیکون‌ها',
+  offlineIconsConnectBtn: 'برای دانلود به اینترنت وصل شوید',
+  notesBackupTitle: 'پشتیبان‌گیری از یادداشت‌ها',
+  notesSavedCount: (count) => `${count} یادداشت`,
+  notesBackupDesc:
+    'یادداشت‌های شما روی همین گوشی ذخیره می‌شوند. هر زمان خواستید یک فایل پشتیبان بگیرید تا با پاک شدن حافظه مرورگر از بین نروند.',
+  exportJsonBtn: 'دریافت پشتیبان',
+  importJsonBtn: 'بازگردانی پشتیبان',
+  exportedNotesFeedback: (count) => `${count} یادداشت هیرو ذخیره شد.`,
+  importedNotesFeedback: (imported, total) =>
+    `${imported} یادداشت بازیابی شد (مجموع ${total} یادداشت).`,
+  importFailedFallback: 'بازگردانی یادداشت‌ها انجام نشد.',
+  datasetTitle: 'اطلاعات بیلدها',
+  datasetPatch: 'پچ فعلی',
+  datasetSource: 'منبع آمار',
+  datasetSourceStratz: 'آپدیت روزانه STRATZ',
+  datasetSourceMock: 'داده نمونه',
+  datasetHeroes: 'تعداد هیروها',
+  datasetLastSync: 'آخرین بروزرسانی',
+  refreshingBuildsBtn: 'در حال بروزرسانی بیلدها...',
+  refreshBuildsNowBtn: 'بروزرسانی بیلدها',
+  installTip:
+    'از منوی مرورگر گوشی گزینه Install یا Add to Home screen را بزنید تا Stash تمام‌صفحه و آفلاین کنار کیبورد آماده باشد.',
+};
+
+export const TRANSLATIONS: Record<Language, Translations> = {
+  en: EN,
+  fa: FA,
+};
+
+export function translateBuildSummary(summary: string, lang: Language): string {
+  if (lang !== 'fa' || !summary) return summary;
+  return summary
+    .replace(/^Patch\s+([^\s]+)\s+guide:\s*/i, 'راهنمای پچ $1: ')
+    .replace(/^In-Game\s+guide:\s*/i, 'راهنمای داخل بازی: ')
+    .replace(/^Patch\s+([^\s]+)\s+reference guide by\s+/i, 'راهنمای پچ $1 از ')
+    .replace(/^Live pub stats progression:\s*/i, 'روند آیتم‌های آمار زنده: ')
+    .replace(/^Live pub stats progression for this role\.$/i, 'روند آیتم‌های آمار زنده برای این نقش.')
+    .replace(/^Alternative\s+(.+?)\s+route:\s*/i, 'مسیر جایگزین $1: ')
+    .replace(/^Spell-focused build around\s+/i, 'بیلد جادویی با محوریت ')
+    .replace(/^Right-click & skirmish build around\s+/i, 'بیلد فیزیکال و درگیری با محوریت ')
+    .replace(/^Scaling farm route around\s+/i, 'بیلد فارم و اسکیلینگ با محوریت ')
+    .replace(/^Frontline & team aura build around\s+/i, 'بیلد تانک و اورا با محوریت ')
+    .replace(/^Team utility & save route around\s+/i, 'بیلد ساپورت و سیو تیم با محوریت ');
+}
+
+export function formatRelativeTimeLocalized(isoString: string, lang: Language): string {
+  const ts = Date.parse(isoString);
+  if (Number.isNaN(ts)) return lang === 'fa' ? 'نامشخص' : 'Unknown';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return lang === 'fa' ? 'هم‌اکنون' : 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return lang === 'fa' ? `${diffMin} دقیقه پیش` : `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return lang === 'fa' ? `${diffHr} ساعت پیش` : `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 14) return lang === 'fa' ? `${diffDay} روز پیش` : `${diffDay}d ago`;
+  return new Date(ts).toLocaleDateString(lang === 'fa' ? 'fa-IR' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatExactTimestampLocalized(isoString: string, lang: Language): string {
+  const ts = Date.parse(isoString);
+  if (Number.isNaN(ts)) return isoString;
+  return new Date(ts).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

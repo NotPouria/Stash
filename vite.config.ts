@@ -51,19 +51,19 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        globIgnores: ['**/data/builds.json'],
+        globIgnores: ['**/data/builds.json', '**/data/tips-fa.json'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
         runtimeCaching: [
           {
-            urlPattern: /data\/builds\.json(\?.*)?$/i,
+            urlPattern: /data\/(builds|tips-fa)\.json(\?.*)?$/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'stash-builds-data',
               networkTimeoutSeconds: 3,
               expiration: {
-                maxEntries: 4,
+                maxEntries: 6,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {

@@ -1,19 +1,20 @@
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   DownloadCloud,
+  Languages,
   LayoutGrid,
   RefreshCw,
   Settings,
-  Sun,
   Trophy,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
-import type { WakeLockState } from '../hooks/useWakeLock';
+import { useI18n } from '../i18n/I18nContext';
+import { formatRelativeTimeLocalized } from '../i18n/translations';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
-import { ATTRIBUTE_META, formatRelativeTime } from '../utils/format';
 import { AttributeIcon } from './AttributeIcon';
 
 export type HomeTab = 'heroes' | 'tiers';
@@ -28,7 +29,6 @@ interface HeaderProps {
   online: boolean;
   refreshing: boolean;
   onRefresh: () => void;
-  wakeLock: WakeLockState;
   precache: AssetPrecacheState;
   onOpenSettings: () => void;
 }
@@ -43,15 +43,16 @@ export function Header({
   online,
   refreshing,
   onRefresh,
-  wakeLock,
   precache,
   onOpenSettings,
 }: HeaderProps) {
+  const { lang, isFa, t, toggleLang } = useI18n();
+
   const syncLabel = dataset
     ? dataset.source === 'mock'
-      ? 'Sample'
-      : formatRelativeTime(dataset.generatedAt)
-    : 'Syncing...';
+      ? t.sample
+      : formatRelativeTimeLocalized(dataset.generatedAt, lang)
+    : t.syncing;
 
   return (
     <div className="bg-[#050608] border-b border-white/[0.08]">
@@ -61,21 +62,28 @@ export function Header({
             <button
               type="button"
               onClick={onBack}
-              aria-label="Back to hero list"
-              className="w-10 h-10 -ml-1 flex items-center justify-center rounded-xl bg-[#111318] border border-white/[0.08] text-[#F4F6FA] active:scale-95 transition-transform shrink-0"
+              aria-label={t.backToHeroes}
+              className="w-10 h-10 -ms-1 flex items-center justify-center rounded-xl bg-[#111318] border border-white/[0.08] text-[#F4F6FA] active:scale-95 transition-transform shrink-0"
             >
-              <ArrowLeft className="w-5 h-5" />
+              {isFa ? (
+                <ArrowRight className="w-5 h-5" />
+              ) : (
+                <ArrowLeft className="w-5 h-5" />
+              )}
             </button>
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-base font-bold tracking-tight text-[#F4F6FA] truncate">
+                <h1
+                  dir="ltr"
+                  className="text-base font-bold tracking-tight text-[#F4F6FA] truncate"
+                >
                   {selectedHero.name}
                 </h1>
                 <AttributeIcon attr={selectedHero.primaryAttr} className="w-4 h-4 shrink-0" />
               </div>
-              <span className="text-[11px] text-[#98A2B3] leading-tight">
-                {ATTRIBUTE_META[selectedHero.primaryAttr].label}
-                {dataset ? ` · Patch ${dataset.patch}` : ''}
+              <span className="text-[11px] text-[#98A2B3] leading-tight truncate">
+                {t.attributes[selectedHero.primaryAttr].label}
+                {dataset ? ` · ${t.patchPrefix} ${dataset.patch}` : ''}
               </span>
             </div>
           </div>
@@ -86,7 +94,7 @@ export function Header({
               alt="Stash logo"
               className="w-7 h-7 rounded-lg shrink-0"
             />
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" dir="ltr">
               <span className="text-base font-extrabold tracking-wider text-[#F4F6FA]">
                 STASH
               </span>
@@ -98,27 +106,25 @@ export function Header({
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {wakeLock.supported && (
-            <button
-              type="button"
-              onClick={() => void wakeLock.toggle()}
-              aria-pressed={wakeLock.active}
-              title={wakeLock.active ? 'Screen Wake Lock active' : 'Keep Screen Awake'}
-              className={`h-9 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-transform active:scale-95 ${
-                wakeLock.active
-                  ? 'bg-[#E5B552]/20 border-[#E5B552]/60 text-[#F6D588]'
-                  : 'bg-[#111318] border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA]'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline sm:inline">Awake</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleLang}
+            aria-label={t.switchLangAria}
+            title={t.switchLangAria}
+            className={`h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-transform active:scale-95 ${
+              isFa
+                ? 'bg-[#E5B552]/18 border-[#E5B552]/55 text-[#F6D588]'
+                : 'bg-[#111318] border-white/[0.08] text-[#D0D5DD] hover:text-[#F4F6FA] hover:border-white/15'
+            }`}
+          >
+            <Languages className="w-3.5 h-3.5 text-[#E5B552]" />
+            <span>{t.langToggleChip}</span>
+          </button>
 
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Settings and backup"
+            aria-label={t.settingsAria}
             className="w-9 h-9 rounded-xl bg-[#111318] border border-white/[0.08] text-[#98A2B3] hover:text-[#F4F6FA] flex items-center justify-center active:scale-95 transition-transform"
           >
             <Settings className="w-4 h-4" />
@@ -134,35 +140,35 @@ export function Header({
                 {online ? (
                   <>
                     <Wifi className="w-3 h-3 text-[#3FD67F]" />
-                    <span className="text-[#3FD67F]">Online</span>
+                    <span className="text-[#3FD67F]">{t.online}</span>
                   </>
                 ) : (
                   <>
                     <WifiOff className="w-3 h-3 text-[#F59E0B]" />
-                    <span className="text-[#F59E0B]">Offline</span>
+                    <span className="text-[#F59E0B]">{t.offline}</span>
                   </>
                 )}
               </span>
               <span className="text-white/20">•</span>
-              <span className="font-semibold text-[#F4F6FA] tabular-nums shrink-0">
+              <span dir="ltr" className="font-semibold text-[#F4F6FA] tabular-nums shrink-0">
                 {dataset ? dataset.patch : '...'}
               </span>
               <span className="text-white/20">•</span>
               {precache.status === 'downloading' ? (
                 <span className="inline-flex items-center gap-1 text-[#E5B552] font-medium tabular-nums truncate">
                   <DownloadCloud className="w-3 h-3 shrink-0 animate-pulse" />
-                  <span>Icons {precache.percent}%</span>
+                  <span>{t.iconsProgress(precache.percent)}</span>
                 </span>
               ) : precache.status === 'ready' && precache.total > 0 ? (
                 <span className="inline-flex items-center gap-1 text-[#3FD67F]/90 font-medium truncate">
                   <CheckCircle2 className="w-3 h-3 shrink-0" />
                   <span className="truncate">
-                    {fromCache ? `${syncLabel} (Cached)` : 'Offline Ready'}
+                    {fromCache ? t.cachedSuffix(syncLabel) : t.offlineReady}
                   </span>
                 </span>
               ) : (
                 <span className="truncate tabular-nums">
-                  {fromCache ? `${syncLabel} (Cached)` : syncLabel}
+                  {fromCache ? t.cachedSuffix(syncLabel) : syncLabel}
                 </span>
               )}
             </div>
@@ -171,11 +177,11 @@ export function Header({
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              aria-label="Refresh build data"
+              aria-label={t.refreshAria}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#111318] border border-white/[0.08] text-[11px] font-semibold text-[#E5B552] hover:bg-[#181B22] disabled:opacity-50 active:scale-95 transition-transform shrink-0"
             >
               <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>{refreshing ? 'Syncing' : 'Refresh'}</span>
+              <span>{refreshing ? t.syncing : t.refresh}</span>
             </button>
           </div>
 
@@ -196,7 +202,7 @@ export function Header({
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Heroes</span>
+              <span>{t.tabHeroes}</span>
             </button>
             <button
               type="button"
@@ -210,7 +216,7 @@ export function Header({
               }`}
             >
               <Trophy className="w-3.5 h-3.5" />
-              <span>Tier List</span>
+              <span>{t.tabTierList}</span>
             </button>
           </div>
         </div>

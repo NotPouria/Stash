@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Check, GitFork } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { TalentOption, TalentTier } from '../types/builds';
 import { formatPct } from '../utils/format';
 
@@ -11,9 +12,11 @@ interface TalentTreeProps {
 const TalentBranchCard = memo(function TalentBranchCard({
   option,
   align,
+  wrShort,
 }: {
   option: TalentOption;
   align: 'left' | 'right';
+  wrShort: string;
 }) {
   return (
     <div
@@ -48,7 +51,7 @@ const TalentBranchCard = memo(function TalentBranchCard({
             option.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
           }`}
         >
-          {formatPct(option.winRate)} WR
+          {formatPct(option.winRate)} {wrShort}
         </span>
       </div>
     </div>
@@ -59,6 +62,7 @@ export const TalentTree = memo(function TalentTree({
   talents,
   sourceLabel,
 }: TalentTreeProps) {
+  const { t } = useI18n();
   if (talents.length === 0) return null;
 
   const sorted = [...talents].sort((a, b) => b.level - a.level);
@@ -69,24 +73,27 @@ export const TalentTree = memo(function TalentTree({
         <div className="flex items-center gap-1.5 min-w-0">
           <GitFork className="w-3.5 h-3.5 text-[#E5B552] shrink-0" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-            Talent Tree
+            {t.talentTreeTitle}
           </h2>
           {sourceLabel && (
-            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0">
+            <span
+              dir="ltr"
+              className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0"
+            >
               {sourceLabel}
             </span>
           )}
         </div>
-        <span className="text-[10px] text-[#98A2B3]">Left vs Right</span>
+        <span className="text-[10px] text-[#98A2B3]">{t.leftVsRight}</span>
       </div>
 
-      <div className="space-y-2">
+      <div dir="ltr" className="space-y-2">
         {sorted.map((tier) => (
           <div
             key={tier.level}
             className="grid grid-cols-[1fr_36px_1fr] gap-1.5 items-stretch"
           >
-            <TalentBranchCard option={tier.left} align="left" />
+            <TalentBranchCard option={tier.left} align="left" wrShort={t.wrShort} />
 
             <div className="flex items-center justify-center">
               <div className="w-8 h-8 rounded-full bg-[#080A0F] border border-[#E5B552]/50 text-[#F6D588] text-xs font-extrabold tabular-nums flex items-center justify-center">
@@ -94,7 +101,7 @@ export const TalentTree = memo(function TalentTree({
               </div>
             </div>
 
-            <TalentBranchCard option={tier.right} align="right" />
+            <TalentBranchCard option={tier.right} align="right" wrShort={t.wrShort} />
           </div>
         ))}
       </div>

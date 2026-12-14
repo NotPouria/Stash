@@ -117,6 +117,25 @@ jobs:
           fi
           test -s public/data/builds.json
 
+      - name: Sync Persian guide tip translations (Gemini API + cached dictionary)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            LIVE_TIPS_URL="https://${OWNER_LOWER}.github.io/data/tips-fa.json"
+          else
+            LIVE_TIPS_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data/tips-fa.json"
+          fi
+          if curl -fsSL --max-time 20 "${LIVE_TIPS_URL}?t=$(date +%s)" -o /tmp/live-tips-fa.json 2>/dev/null; then
+            echo "Downloaded existing live Persian tips cache from GitHub Pages."
+            node scripts/translate-tips.mjs --live-cache /tmp/live-tips-fa.json
+          else
+            node scripts/translate-tips.mjs
+          fi
+
       - name: Build Vite PWA for GitHub Pages
         env:
           REPO_NAME: ${{ github.event.repository.name }}
