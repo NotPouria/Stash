@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild, HeroNotesMap } from '../types/builds';
 import { HeroCard } from './HeroCard';
 
@@ -17,21 +18,21 @@ export const HeroGrid = memo(function HeroGrid({
   onResetFilters,
   onSelectHero,
 }: HeroGridProps) {
+  const { t } = useI18n();
+
   if (heroes.length === 0) {
     return (
       <div className="px-4 py-14 text-center">
         <p className="text-sm font-medium text-[#F4F6FA]">
-          No heroes found{query.trim() ? ` for "${query.trim()}"` : ''}.
+          {t.noHeroesFound(query.trim())}
         </p>
-        <p className="text-xs text-[#98A2B3] mt-1">
-          Try a nickname like AM, QoP, Bara, Naix, or switch attribute filter.
-        </p>
+        <p className="text-xs text-[#98A2B3] mt-1">{t.noHeroesHint}</p>
         <button
           type="button"
           onClick={onResetFilters}
           className="mt-4 px-4 py-2 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] active:scale-95 transition-transform"
         >
-          Reset search & filter
+          {t.resetSearchFilter}
         </button>
       </div>
     );

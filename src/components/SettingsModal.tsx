@@ -4,14 +4,16 @@ import {
   Database,
   Download,
   DownloadCloud,
+  Languages,
   RefreshCw,
   Smartphone,
   Upload,
   X,
 } from 'lucide-react';
 import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
+import { useI18n } from '../i18n/I18nContext';
+import { formatExactTimestampLocalized } from '../i18n/translations';
 import type { BuildsDataset } from '../types/builds';
-import { formatExactTimestamp } from '../utils/format';
 
 interface SettingsModalProps {
   open: boolean;
@@ -38,6 +40,7 @@ export function SettingsModal({
   onRefreshBuilds,
   precache,
 }: SettingsModalProps) {
+  const { lang, setLang, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
@@ -62,7 +65,7 @@ export function SettingsModal({
     const count = onExportNotes();
     setFeedback({
       type: 'success',
-      message: `Exported ${count} hero ${count === 1 ? 'note' : 'notes'} as JSON.`,
+      message: t.exportedNotesFeedback(count),
     });
   };
 
@@ -76,14 +79,12 @@ export function SettingsModal({
       const result = onImportNotes(text);
       setFeedback({
         type: 'success',
-        message: `Imported ${result.importedCount} hero ${
-          result.importedCount === 1 ? 'note' : 'notes'
-        } (${result.totalCount} total saved).`,
+        message: t.importedNotesFeedback(result.importedCount, result.totalCount),
       });
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to import notes.',
+        message: err instanceof Error ? err.message : t.importFailedFallback,
       });
     }
   };
@@ -101,12 +102,12 @@ export function SettingsModal({
       <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#111318] border border-white/10 shadow-2xl">
         <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between sticky top-0 bg-[#111318] z-10">
           <h2 id="settings-modal-title" className="text-sm font-bold text-[#F4F6FA]">
-            Stash Settings & Backup
+            {t.settingsTitle}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label={t.closeSettings}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-[#98A2B3] hover:text-[#F4F6FA] hover:bg-white/[0.06]"
           >
             <X className="w-4 h-4" />
@@ -114,16 +115,56 @@ export function SettingsModal({
         </div>
 
         <div className="p-4 space-y-3.5">
+          {/* Language */}
+          <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-2.5">
+            <div className="flex items-center gap-1.5">
+              <Languages className="w-3.5 h-3.5 text-[#E5B552]" />
+              <h3 className="text-xs font-bold tracking-wider text-[#E5B552]">
+                {t.languageTitle}
+              </h3>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`h-9 rounded-xl border text-xs font-bold transition-transform active:scale-95 ${
+                  lang === 'en'
+                    ? 'bg-[#E5B552]/18 border-[#E5B552]/65 text-[#F6D588]'
+                    : 'bg-[#181B22] border-white/10 text-[#98A2B3] hover:text-[#F4F6FA]'
+                }`}
+              >
+                {t.langEnglish}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('fa')}
+                aria-pressed={lang === 'fa'}
+                className={`h-9 rounded-xl border text-xs font-bold transition-transform active:scale-95 ${
+                  lang === 'fa'
+                    ? 'bg-[#E5B552]/18 border-[#E5B552]/65 text-[#F6D588]'
+                    : 'bg-[#181B22] border-white/10 text-[#98A2B3] hover:text-[#F4F6FA]'
+                }`}
+              >
+                {t.langPersian}
+              </button>
+            </div>
+            <p className="text-[11px] text-[#98A2B3] leading-relaxed">
+              {t.languageHint}
+            </p>
+          </div>
+
+          {/* Offline Icons Pack */}
           {precache.supported && (
             <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <DownloadCloud className="w-3.5 h-3.5 text-[#E5B552]" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
-                    Offline Icons Pack
+                    {t.offlineIconsTitle}
                   </h3>
                 </div>
-                <span className="text-[11px] font-semibold tabular-nums text-[#F4F6FA]">
+                <span dir="ltr" className="text-[11px] font-semibold tabular-nums text-[#F4F6FA]">
                   {precache.cached} / {precache.total}
                 </span>
               </div>
@@ -139,10 +180,10 @@ export function SettingsModal({
 
               <p className="text-[11px] text-[#98A2B3] leading-relaxed">
                 {precache.status === 'ready'
-                  ? 'All hero, item, and ability icons are saved on this device for instant offline viewing.'
+                  ? t.offlineIconsReady
                   : precache.status === 'downloading'
-                    ? `Downloading hero, item & ability icons in the background (${precache.percent}%)...`
-                    : 'Downloads all hero, item, and ability icons once so every page works offline.'}
+                    ? t.offlineIconsDownloading(precache.percent)
+                    : t.offlineIconsIdle}
               </p>
 
               {precache.status !== 'ready' && (
@@ -154,28 +195,28 @@ export function SettingsModal({
                 >
                   <DownloadCloud className="w-3.5 h-3.5" />
                   {precache.status === 'downloading'
-                    ? `Caching Icons (${precache.percent}%)...`
+                    ? t.offlineIconsCachingBtn(precache.percent)
                     : online
-                      ? 'Download All Icons Now'
-                      : 'Connect to Internet to Download'}
+                      ? t.offlineIconsDownloadBtn
+                      : t.offlineIconsConnectBtn}
                 </button>
               )}
             </div>
           )}
 
+          {/* Personal Notes Backup */}
           <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#E5B552]">
-                Personal Notes Backup
+                {t.notesBackupTitle}
               </h3>
               <span className="text-xs text-[#98A2B3] tabular-nums">
-                {noteCount} saved
+                {t.notesSavedCount(noteCount)}
               </span>
             </div>
 
             <p className="text-xs text-[#98A2B3] leading-relaxed">
-              Your matchup notes are stored locally on this phone. Export a JSON
-              backup anytime so you never lose them if browser data is cleared.
+              {t.notesBackupDesc}
             </p>
 
             <div className="grid grid-cols-2 gap-2">
@@ -185,7 +226,7 @@ export function SettingsModal({
                 className="h-10 px-3 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
               >
                 <Download className="w-3.5 h-3.5" />
-                Export JSON
+                {t.exportJsonBtn}
               </button>
 
               <button
@@ -194,7 +235,7 @@ export function SettingsModal({
                 className="h-10 px-3 rounded-xl bg-[#181B22] border border-white/10 text-xs font-bold text-[#F4F6FA] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
               >
                 <Upload className="w-3.5 h-3.5" />
-                Import JSON
+                {t.importJsonBtn}
               </button>
               <input
                 ref={fileInputRef}
@@ -219,12 +260,13 @@ export function SettingsModal({
             )}
           </div>
 
+          {/* Offline & Build Dataset Info */}
           <div className="rounded-xl bg-[#0B0D11] border border-white/[0.07] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Database className="w-3.5 h-3.5 text-[#98A2B3]" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-                  Build Dataset
+                  {t.datasetTitle}
                 </h3>
               </div>
               <span
@@ -232,27 +274,27 @@ export function SettingsModal({
                   online ? 'text-[#3FD67F]' : 'text-[#F59E0B]'
                 }`}
               >
-                {online ? 'Online' : 'Offline Mode'}
+                {online ? t.online : t.offlineMode}
               </span>
             </div>
 
             {dataset && (
               <dl className="grid grid-cols-2 gap-y-1.5 text-xs">
-                <dt className="text-[#98A2B3]">Patch</dt>
-                <dd className="text-right font-semibold text-[#F4F6FA] tabular-nums">
+                <dt className="text-[#98A2B3]">{t.datasetPatch}</dt>
+                <dd dir="ltr" className="text-end font-semibold text-[#F4F6FA] tabular-nums">
                   {dataset.patch}
                 </dd>
-                <dt className="text-[#98A2B3]">Source</dt>
-                <dd className="text-right font-semibold text-[#F4F6FA]">
-                  {dataset.source === 'stratz' ? 'STRATZ Daily' : 'Sample Data'}
+                <dt className="text-[#98A2B3]">{t.datasetSource}</dt>
+                <dd className="text-end font-semibold text-[#F4F6FA]">
+                  {dataset.source === 'stratz' ? t.datasetSourceStratz : t.datasetSourceMock}
                 </dd>
-                <dt className="text-[#98A2B3]">Heroes</dt>
-                <dd className="text-right font-semibold text-[#F4F6FA] tabular-nums">
+                <dt className="text-[#98A2B3]">{t.datasetHeroes}</dt>
+                <dd className="text-end font-semibold text-[#F4F6FA] tabular-nums">
                   {dataset.heroes.length}
                 </dd>
-                <dt className="text-[#98A2B3]">Last Sync</dt>
-                <dd className="text-right font-semibold text-[#F4F6FA] tabular-nums">
-                  {formatExactTimestamp(dataset.generatedAt)}
+                <dt className="text-[#98A2B3]">{t.datasetLastSync}</dt>
+                <dd className="text-end font-semibold text-[#F4F6FA] tabular-nums">
+                  {formatExactTimestampLocalized(dataset.generatedAt, lang)}
                 </dd>
               </dl>
             )}
@@ -264,16 +306,13 @@ export function SettingsModal({
               className="w-full h-9 rounded-xl bg-[#181B22] border border-white/10 text-xs font-semibold text-[#E5B552] flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-transform"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? 'Refreshing builds...' : 'Refresh Builds Now'}
+              {refreshing ? t.refreshingBuildsBtn : t.refreshBuildsNowBtn}
             </button>
           </div>
 
           <div className="flex items-start gap-2 text-[11px] text-[#98A2B3] px-1">
             <Smartphone className="w-3.5 h-3.5 text-[#E5B552] shrink-0 mt-0.5" />
-            <span>
-              Install Stash from your Android browser menu for instant offline
-              access and full-screen AMOLED viewing beside your keyboard.
-            </span>
+            <span>{t.installTip}</span>
           </div>
         </div>
       </div>

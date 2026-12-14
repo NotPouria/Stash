@@ -16,7 +16,7 @@ import { useAssetPrecache } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { useWakeLock } from './hooks/useWakeLock';
+import { useI18n } from './i18n/I18nContext';
 import type { HeroBuild, PositionId, RankBracketKey } from './types/builds';
 import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
 import {
@@ -75,9 +75,9 @@ function parseHashRoute(): HashRoute {
 const SORT_CYCLE: TierSortMode[] = ['meta', 'winRate', 'pickRate'];
 
 export default function App() {
+  const { t, refreshTipsFa } = useI18n();
   const { data, loading, refreshing, error, fromCache, refresh } = useBuilds();
   const online = useOnlineStatus();
-  const wakeLock = useWakeLock();
   const precache = useAssetPrecache(data, online);
   const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
     useHeroNotes();
@@ -253,9 +253,9 @@ export default function App() {
   }, []);
 
   const handleRefresh = useCallback(async () => {
-    await refresh();
-    setToast(online ? 'Builds synced' : 'Offline — showing cached builds');
-  }, [online, refresh]);
+    await Promise.all([refresh(), refreshTipsFa(true)]);
+    setToast(online ? t.toastSynced : t.toastOfflineCache);
+  }, [online, refresh, refreshTipsFa, t.toastOfflineCache, t.toastSynced]);
 
   const handleResetFilters = useCallback(() => {
     setQuery('');
@@ -275,7 +275,6 @@ export default function App() {
           online={online}
           refreshing={refreshing}
           onRefresh={() => void handleRefresh()}
-          wakeLock={wakeLock}
           precache={precache}
           onOpenSettings={() => setSettingsOpen(true)}
         />
@@ -327,7 +326,7 @@ export default function App() {
         ) : error && !data ? (
           <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
             <p className="text-sm font-semibold text-[#F06454]">
-              Could not load hero builds
+              {t.couldNotLoadBuilds}
             </p>
             <p className="text-xs text-[#98A2B3]">{error}</p>
             <button
@@ -335,7 +334,7 @@ export default function App() {
               onClick={() => void handleRefresh()}
               className="px-4 py-2 rounded-xl bg-[#E5B552]/20 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588]"
             >
-              Retry
+              {t.retry}
             </button>
           </div>
         ) : selectedHero ? (
@@ -369,7 +368,7 @@ export default function App() {
       </main>
 
       {toast && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[#181B22] border border-[#E5B552]/40 text-xs font-semibold text-[#F4F6FA] shadow-lg pointer-events-none">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[#181B22] border border-[#E5B552]/40 text-xs font-semibold text-[#F4F6FA] shadow-lg pointer-events-none whitespace-nowrap">
           {toast}
         </div>
       )}

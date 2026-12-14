@@ -1,7 +1,8 @@
 import { memo, useState } from 'react';
 import { StickyNote } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild } from '../types/builds';
-import { formatPct, POSITION_META } from '../utils/format';
+import { formatPct } from '../utils/format';
 import { AttributeIcon } from './AttributeIcon';
 
 interface HeroCardProps {
@@ -15,9 +16,10 @@ export const HeroCard = memo(function HeroCard({
   hasNote,
   onSelect,
 }: HeroCardProps) {
+  const { t } = useI18n();
   const [imgError, setImgError] = useState(false);
   const defaultBuild = hero.positions[hero.defaultPosition];
-  const posMeta = POSITION_META[hero.defaultPosition];
+  const posMeta = t.positions[hero.defaultPosition];
   const initials = hero.name
     .split(/[\s-]+/)
     .map((w) => w[0])
@@ -29,7 +31,7 @@ export const HeroCard = memo(function HeroCard({
     <button
       type="button"
       onClick={() => onSelect(hero)}
-      className="hero-card-perf group text-left rounded-xl bg-[#111318] border border-white/[0.07] hover:border-[#E5B552]/50 overflow-hidden active:scale-[0.97] transition-transform flex flex-col focus:outline-none focus:ring-2 focus:ring-[#E5B552]/60"
+      className="hero-card-perf group text-start rounded-xl bg-[#111318] border border-white/[0.07] hover:border-[#E5B552]/50 overflow-hidden active:scale-[0.97] transition-transform flex flex-col focus:outline-none focus:ring-2 focus:ring-[#E5B552]/60"
     >
       <div className="relative aspect-[16/10] w-full bg-[#0A0C10] overflow-hidden">
         {!imgError ? (
@@ -56,27 +58,34 @@ export const HeroCard = memo(function HeroCard({
         <div className="absolute top-1 right-1 flex items-center gap-1">
           {hasNote && (
             <span
-              title="Has personal notes"
+              title={t.hasPersonalNotes}
               className="w-4 h-4 rounded bg-[#050608]/85 border border-[#E5B552]/50 flex items-center justify-center text-[#E5B552]"
             >
               <StickyNote className="w-2.5 h-2.5" />
             </span>
           )}
-          <span className="px-1.5 py-0.5 rounded bg-[#050608]/85 border border-white/10 text-[10px] font-bold text-[#F4F6FA] tabular-nums">
+          <span
+            dir="ltr"
+            className="px-1.5 py-0.5 rounded bg-[#050608]/85 border border-white/10 text-[10px] font-bold text-[#F4F6FA] tabular-nums"
+          >
             {posMeta.tag}
           </span>
         </div>
       </div>
 
       <div className="px-2 py-1.5 flex-1 flex flex-col justify-between gap-0.5">
-        <span className="text-[12px] font-semibold text-[#F4F6FA] truncate leading-tight">
+        <span
+          dir="ltr"
+          className="text-[12px] font-semibold text-[#F4F6FA] truncate leading-tight text-start"
+        >
           {hero.name}
         </span>
         {defaultBuild ? (
-          <div className="flex items-center justify-between text-[10px] tabular-nums">
+          <div className="flex items-center justify-between gap-1 text-[10px] tabular-nums">
             <span className="text-[#98A2B3] truncate">{posMeta.label}</span>
             <span
-              className={`font-semibold ${
+              dir="ltr"
+              className={`font-semibold shrink-0 ${
                 defaultBuild.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
               }`}
             >
@@ -84,7 +93,7 @@ export const HeroCard = memo(function HeroCard({
             </span>
           </div>
         ) : (
-          <span className="text-[10px] text-[#6B7485]">No stats</span>
+          <span className="text-[10px] text-[#6B7485]">{t.noStats}</span>
         )}
       </div>
     </button>

@@ -1,9 +1,9 @@
 import { memo, useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, Flame } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild, PositionId, RankBracketKey } from '../types/builds';
-import { formatPct, POSITION_META } from '../utils/format';
+import { formatPct } from '../utils/format';
 import {
-  RANK_BRACKET_META,
   RANK_BRACKET_ORDER,
   TIER_META,
   TIER_ORDER,
@@ -31,12 +31,6 @@ interface TierControlsBarProps {
   tierCounts: Record<TierRank, number>;
 }
 
-const SORT_LABELS: Record<TierSortMode, string> = {
-  meta: 'Meta Tier',
-  winRate: 'Win Rate',
-  pickRate: 'Pick Rate',
-};
-
 export const TierControlsBar = memo(function TierControlsBar({
   selectedBracket,
   onSelectBracket,
@@ -49,13 +43,17 @@ export const TierControlsBar = memo(function TierControlsBar({
   onCycleSort,
   tierCounts,
 }: TierControlsBarProps) {
+  const { t } = useI18n();
+  const sortLabel = t.tierSortLabels[sortMode];
+
   return (
     <div className="bg-[#050608] border-b border-white/[0.06]">
       <div className="max-w-4xl mx-auto px-3 py-2 space-y-1.5">
         {multiRankAvailable && (
           <div
             role="tablist"
-            aria-label="Rank bracket"
+            aria-label={t.tierRankAria}
+            dir="ltr"
             className="grid grid-cols-3 gap-1"
           >
             {RANK_BRACKET_ORDER.map((rk) => {
@@ -73,7 +71,7 @@ export const TierControlsBar = memo(function TierControlsBar({
                       : 'bg-[#111318] border-white/[0.07] text-[#98A2B3] hover:text-[#F4F6FA]'
                   }`}
                 >
-                  {RANK_BRACKET_META[rk].shortLabel}
+                  {t.bracketShortLabels[rk]}
                 </button>
               );
             })}
@@ -82,11 +80,12 @@ export const TierControlsBar = memo(function TierControlsBar({
 
         <div
           role="tablist"
-          aria-label="Tier list roles"
+          aria-label={t.tierRolesAria}
+          dir="ltr"
           className="grid grid-cols-5 gap-1.5"
         >
           {POSITIONS.map((pos) => {
-            const meta = POSITION_META[pos];
+            const meta = t.positions[pos];
             const active = selectedRole === pos;
             return (
               <button
@@ -128,7 +127,7 @@ export const TierControlsBar = memo(function TierControlsBar({
                   : 'bg-[#111318] border-white/[0.07] text-[#98A2B3] hover:text-[#F4F6FA]'
               }`}
             >
-              All
+              {t.tierAll}
             </button>
             {TIER_ORDER.map((tier) => {
               const count = tierCounts[tier] ?? 0;
@@ -156,11 +155,11 @@ export const TierControlsBar = memo(function TierControlsBar({
           <button
             type="button"
             onClick={onCycleSort}
-            aria-label={`Sort by ${SORT_LABELS[sortMode]}`}
+            aria-label={t.tierSortAria(sortLabel)}
             className="h-7 px-2.5 rounded-lg bg-[#111318] border border-white/[0.09] text-[11px] font-semibold text-[#D0D5DD] hover:text-[#F4F6FA] inline-flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
           >
             <ArrowDownWideNarrow className="w-3.5 h-3.5 text-[#E5B552]" />
-            <span>{SORT_LABELS[sortMode]}</span>
+            <span>{sortLabel}</span>
           </button>
         </div>
       </div>
@@ -181,6 +180,7 @@ const TierHeroCard = memo(function TierHeroCard({
   showTierBadge,
   onSelectHero,
 }: TierHeroCardProps) {
+  const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const tierMeta = TIER_META[entry.tier];
   const wrColor =
@@ -194,7 +194,7 @@ const TierHeroCard = memo(function TierHeroCard({
     <button
       type="button"
       onClick={() => onSelectHero(entry.hero, entry.position)}
-      className={`hero-card-perf group relative flex flex-col rounded-xl bg-[#111318] border ${tierMeta.borderAccentClass} hover:border-[#E5B552]/60 active:scale-[0.97] transition-transform overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B552]`}
+      className={`hero-card-perf group relative flex flex-col rounded-xl bg-[#111318] border ${tierMeta.borderAccentClass} hover:border-[#E5B552]/60 active:scale-[0.97] transition-transform overflow-hidden text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B552]`}
     >
       <div className="relative w-full aspect-[16/10] bg-[#0A0C10] overflow-hidden">
         {!imgFailed ? (
@@ -214,7 +214,7 @@ const TierHeroCard = memo(function TierHeroCard({
 
         <div className="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#111318] to-transparent pointer-events-none" />
 
-        <div className="absolute top-1 left-1 flex items-center gap-1">
+        <div className="absolute top-1 left-1 flex items-center gap-1" dir="ltr">
           <span className="px-1.5 py-0.5 rounded bg-black/75 border border-white/10 text-[9px] font-bold text-[#F4F6FA] tabular-nums leading-none">
             #{displayRank}
           </span>
@@ -233,15 +233,18 @@ const TierHeroCard = memo(function TierHeroCard({
       </div>
 
       <div className="px-2 py-1.5 flex flex-col gap-0.5 min-w-0">
-        <span className="text-xs font-semibold text-[#F4F6FA] leading-tight truncate">
+        <span
+          dir="ltr"
+          className="text-xs font-semibold text-[#F4F6FA] leading-tight truncate text-start"
+        >
           {entry.hero.name}
         </span>
         <div className="flex items-center justify-between gap-1 text-[10px] tabular-nums leading-tight">
-          <span className={`font-bold ${wrColor}`}>
+          <span dir="ltr" className={`font-bold ${wrColor}`}>
             {formatPct(entry.winRate)}
           </span>
           <span className="text-[#98A2B3] truncate">
-            {formatPct(entry.rolePickRate)} pick
+            {formatPct(entry.rolePickRate)} {t.tierPickSuffix}
           </span>
         </div>
       </div>
@@ -266,9 +269,10 @@ export const TierListView = memo(function TierListView({
   patch,
   onSelectHero,
 }: TierListViewProps) {
-  const roleMeta = POSITION_META[roleTierList.position];
+  const { t } = useI18n();
+  const roleMeta = t.positions[roleTierList.position];
   const bracketLabel = multiRankAvailable
-    ? RANK_BRACKET_META[roleTierList.bracket].shortLabel
+    ? t.bracketShortLabels[roleTierList.bracket]
     : 'Legend–Immortal';
 
   const flatSortedEntries = useMemo(() => {
@@ -288,18 +292,16 @@ export const TierListView = memo(function TierListView({
 
   const visibleTiers = useMemo(() => {
     const tiers = tierFilter === 'ALL' ? TIER_ORDER : [tierFilter];
-    return tiers.filter((t) => roleTierList.byTier[t].length > 0);
+    return tiers.filter((tier) => roleTierList.byTier[tier].length > 0);
   }, [roleTierList, tierFilter]);
 
   if (roleTierList.entries.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-2">
         <p className="text-sm font-semibold text-[#F4F6FA]">
-          No tier data available for {roleMeta.shortLabel}
+          {t.tierNoData(roleMeta.shortLabel)}
         </p>
-        <p className="text-xs text-[#98A2B3]">
-          Try switching to another role or refreshing build data.
-        </p>
+        <p className="text-xs text-[#98A2B3]">{t.tierNoDataHint}</p>
       </div>
     );
   }
@@ -313,12 +315,12 @@ export const TierListView = memo(function TierListView({
             {roleMeta.shortLabel} {roleMeta.label}
           </span>
           <span className="text-white/20">·</span>
-          <span className="truncate">
+          <span dir="ltr" className="truncate">
             {bracketLabel} · {patch} · {roleTierList.entries.length}
           </span>
         </div>
         <span className="text-[10px] text-[#6B7485] shrink-0">
-          Tap hero for build
+          {t.tierTapHeroHint}
         </span>
       </div>
 
@@ -328,7 +330,7 @@ export const TierListView = memo(function TierListView({
             const entries = roleTierList.byTier[tier];
             const meta = TIER_META[tier];
             return (
-              <section key={tier} aria-label={`Tier ${tier}`} className="space-y-2">
+              <section key={tier} aria-label={t.tierHeaderLabel(tier)} className="space-y-2">
                 <div
                   className={`flex items-center justify-between px-2.5 py-1.5 rounded-xl border ${meta.headerBgClass}`}
                 >
@@ -339,10 +341,10 @@ export const TierListView = memo(function TierListView({
                       {meta.label}
                     </span>
                     <span className="text-xs font-bold text-[#F4F6FA]">
-                      Tier {meta.label}
+                      {t.tierHeaderLabel(tier)}
                     </span>
                     <span className="text-[11px] text-[#98A2B3]">
-                      · {meta.subtitle}
+                      · {t.tierMetaSubtitles[tier]}
                     </span>
                   </div>
                   <span className="text-[11px] font-semibold text-[#98A2B3] tabular-nums">
