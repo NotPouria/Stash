@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "fetch:builds": "node scripts/fetch-builds.mjs",
     "fetch:mock": "node scripts/fetch-builds.mjs --mock",
+    "translate:tips": "node scripts/translate-tips.mjs",
     "generate:icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@fontsource/vazirmatn": "^5.3.1",
     "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
