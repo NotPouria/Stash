@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { GitFork, Info, X, Zap } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type {
   AbilityMeta,
   AbilityTipsMap,
@@ -66,11 +67,13 @@ const SLOT_STYLES: Record<
 const AbilityLegendItem = memo(function AbilityLegendItem({
   ability,
   hasTip,
+  hasTipAria,
   isSelected,
   onSelect,
 }: {
   ability: AbilityMeta;
   hasTip: boolean;
+  hasTipAria: string;
   isSelected: boolean;
   onSelect: () => void;
 }) {
@@ -82,6 +85,7 @@ const AbilityLegendItem = memo(function AbilityLegendItem({
       type="button"
       onClick={onSelect}
       aria-pressed={isSelected}
+      dir="ltr"
       className={`flex items-center gap-2 min-w-0 rounded-xl border px-2 py-1.5 text-left transition-transform active:scale-95 ${
         isSelected
           ? 'bg-[#E5B552]/[0.11] border-[#E5B552]/70 ring-1 ring-[#E5B552]/35'
@@ -105,7 +109,7 @@ const AbilityLegendItem = memo(function AbilityLegendItem({
         )}
         {hasTip && (
           <span
-            aria-label="Has ability note"
+            aria-label={hasTipAria}
             className="absolute top-0 right-0 w-3 h-3 rounded-bl-md bg-[#E5B552] text-[#050608] flex items-center justify-center"
           >
             <Info className="w-2 h-2 stroke-[2.8]" />
@@ -203,6 +207,7 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
   abilityTips,
   authorLabel,
 }: SkillBuildStripProps) {
+  const { t, translateTip } = useI18n();
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
   const [selectedAbilityKey, setSelectedAbilityKey] = useState<
     'Q' | 'W' | 'E' | 'R' | null
@@ -230,9 +235,15 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
     ? abilities.find((a) => a.key === selectedAbilityKey) ?? null
     : null;
   const selectedAbilityTip = selectedAbilityKey
-    ? abilityTips?.[selectedAbilityKey]
+    ? translateTip(abilityTips?.[selectedAbilityKey])
     : undefined;
   const selectedStep = skillOrder.find((s) => s.level === selectedLevel) ?? null;
+
+  const formatStepAbilityName = (step: SkillLevelStep): string => {
+    if (step.slot === 'T') return t.levelTalentName(step.level);
+    if (step.slot === '+') return t.attributeBonusName;
+    return step.abilityName;
+  };
 
   const handleSelectLevel = (level: number) => {
     setSelectedLevel((prev) => (prev === level ? null : level));
@@ -248,27 +259,31 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
         <div className="flex items-center gap-1.5 min-w-0">
           <Zap className="w-3.5 h-3.5 text-[#E5B552] shrink-0" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD] truncate">
-            Skill Build (Lv 1–18)
+            {t.skillBuildTitle}
           </h2>
           {sourceLabel && (
-            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0">
+            <span
+              dir="ltr"
+              className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0"
+            >
               {sourceLabel}
             </span>
           )}
         </div>
         <span className="text-[10px] text-[#98A2B3] shrink-0">
-          {anyAbilityTips ? 'Tap skill for tip' : 'T = Talent · + = Stats'}
+          {anyAbilityTips ? t.tapSkillForTip : t.skillLegendHint}
         </span>
       </div>
 
       {abilities.length > 0 && (
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div dir="ltr" className="grid grid-cols-2 gap-1.5">
             {abilities.map((ab) => (
               <AbilityLegendItem
                 key={ab.id}
                 ability={ab}
                 hasTip={Boolean(abilityTips?.[ab.key])}
+                hasTipAria={t.hasAbilityNote}
                 isSelected={selectedAbilityKey === ab.key}
                 onSelect={() => handleSelectAbility(ab.key)}
               />
@@ -278,7 +293,7 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
           {selectedAbility && (
             <div className="rounded-xl bg-[#0B0D11] border border-[#E5B552]/40 p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0" dir="ltr">
                   <img
                     src={selectedAbility.iconUrl}
                     alt={selectedAbility.name}
@@ -296,7 +311,7 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
                 <button
                   type="button"
                   onClick={() => setSelectedAbilityKey(null)}
-                  aria-label="Close ability tip"
+                  aria-label={t.closeAbilityTip}
                   className="p-1 rounded-lg text-[#98A2B3] hover:text-[#F4F6FA] hover:bg-white/[0.06] shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -310,13 +325,13 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
                   </p>
                   {authorLabel && (
                     <span className="inline-block text-[10px] font-semibold text-[#E5B552]/90">
-                      Guide note · {authorLabel}
+                      {t.guideNoteBy(authorLabel)}
                     </span>
                   )}
                 </div>
               ) : (
                 <p className="pt-1 border-t border-white/[0.06] text-[11px] text-[#98A2B3]">
-                  No guide note for this ability on the selected build.
+                  {t.noAbilityTipForBuild}
                 </p>
               )}
             </div>
@@ -324,7 +339,7 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
         </div>
       )}
 
-      <div className="grid grid-cols-6 gap-1.5">
+      <div dir="ltr" className="grid grid-cols-6 gap-1.5">
         {skillOrder.slice(0, 18).map((step) => (
           <SkillLevelCell
             key={`${step.level}-${step.slot}`}
@@ -338,11 +353,11 @@ export const SkillBuildStrip = memo(function SkillBuildStrip({
 
       {selectedStep && (
         <div className="rounded-xl bg-[#0B0D11] border border-white/[0.08] px-3 py-2 flex items-center justify-between text-xs">
-          <span className="text-[#98A2B3] tabular-nums">
-            Level <strong className="text-[#F4F6FA]">{selectedStep.level}</strong>
+          <span className="text-[#98A2B3] tabular-nums font-semibold">
+            {t.levelLabel(selectedStep.level)}
           </span>
           <span className="font-semibold text-[#F4F6FA]">
-            {selectedStep.abilityName}{' '}
+            {formatStepAbilityName(selectedStep)}{' '}
             <span className="text-[#E5B552]">({selectedStep.slot})</span>
           </span>
         </div>

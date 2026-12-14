@@ -1,6 +1,6 @@
 import { memo } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild, PositionId } from '../types/builds';
-import { POSITION_META } from '../utils/format';
 
 interface PositionTabsProps {
   hero: HeroBuild;
@@ -15,15 +15,18 @@ export const PositionTabs = memo(function PositionTabs({
   selectedPosition,
   onSelectPosition,
 }: PositionTabsProps) {
+  const { t } = useI18n();
+
   return (
     <div
       role="tablist"
-      aria-label="Hero positions"
+      aria-label={t.positionsAria}
+      dir="ltr"
       className="grid grid-cols-5 gap-1.5"
     >
       {POSITIONS.map((pos) => {
         const build = hero.positions[pos];
-        const meta = POSITION_META[pos];
+        const meta = t.positions[pos];
         const isSelected = selectedPosition === pos;
         const sufficient = Boolean(build?.sufficientData);
 
@@ -53,7 +56,7 @@ export const PositionTabs = memo(function PositionTabs({
               {meta.label}
             </span>
             <span className="text-[9px] tabular-nums leading-none mt-0.5 text-[#98A2B3]">
-              {build && sufficient ? `${Math.round(build.pickRate)}%` : 'Low'}
+              {build && sufficient ? `${Math.round(build.pickRate)}%` : t.posLowData}
             </span>
           </button>
         );

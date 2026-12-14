@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { BarChart3, BookOpen, GitBranch } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { BuildPath } from '../types/builds';
 import { formatCompactCount, formatPct } from '../utils/format';
 
@@ -26,6 +27,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
   selectedPathId,
   onSelectPath,
 }: BuildPathSelectorProps) {
+  const { t, translateSummary } = useI18n();
   if (paths.length <= 1) return null;
 
   const activePath = paths.find((p) => p.id === selectedPathId) ?? paths[0];
@@ -39,23 +41,25 @@ export const BuildPathSelector = memo(function BuildPathSelector({
         <div className="flex items-center gap-1.5">
           <GitBranch className="w-3.5 h-3.5 text-[#E5B552]" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-            Build Paths
+            {t.buildPathsTitle}
           </h2>
         </div>
         <span className="text-[10px] text-[#98A2B3] tabular-nums">
-          {paths.length} builds · guides + live stats
+          {t.buildPathsSubtitle(paths.length)}
         </span>
       </div>
 
       <div
         role="tablist"
-        aria-label="Build paths"
+        aria-label={t.buildPathsAria}
+        dir="ltr"
         className={`grid ${colsClass} gap-1.5`}
       >
         {paths.map((path) => {
           const isSelected = path.id === activePath.id;
           const matches = resolvePathMatches(path, roleMatchCount);
           const isGuide = path.source === 'torte' || path.source === 'immortal';
+          const tagLabel = t.buildTags[path.tag] ?? path.tag;
           return (
             <button
               key={path.id}
@@ -100,21 +104,21 @@ export const BuildPathSelector = memo(function BuildPathSelector({
                     }`}
                   >
                     {formatPct(path.winRate)}
-                    {!isThreeCol && ' WR'}
+                    {!isThreeCol && ` ${t.wrShort}`}
                   </span>
                 ) : (
                   <span className="text-[9px] uppercase text-[#98A2B3]">
-                    {path.tag}
+                    {tagLabel}
                   </span>
                 )}
                 {matches !== null ? (
                   <span className="text-[9.5px] font-semibold text-[#98A2B3] truncate">
                     {formatCompactCount(matches)}
-                    {!isThreeCol && ' games'}
+                    {!isThreeCol && ` ${t.gamesShort}`}
                   </span>
                 ) : (
                   <span className="px-1 py-0.5 rounded bg-white/[0.06] text-[8.5px] font-semibold uppercase tracking-wide truncate">
-                    {path.tag}
+                    {tagLabel}
                   </span>
                 )}
               </div>
@@ -125,7 +129,7 @@ export const BuildPathSelector = memo(function BuildPathSelector({
 
       {activePath.summary && (
         <p className="text-[11px] text-[#98A2B3] leading-snug px-0.5">
-          {activePath.summary}
+          {translateSummary(activePath.summary)}
         </p>
       )}
     </section>

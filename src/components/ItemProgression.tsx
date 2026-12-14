@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Info, ShoppingBag, X } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 import type { ItemEntry, ItemPhases } from '../types/builds';
 import { formatGold, formatPct } from '../utils/format';
 
@@ -13,6 +14,7 @@ interface ItemTileProps {
   item: ItemEntry;
   showTiming?: boolean;
   isSelected: boolean;
+  hasGuideNoteAria: string;
   onSelect: () => void;
 }
 
@@ -30,6 +32,7 @@ const ItemTile = memo(function ItemTile({
   item,
   showTiming = false,
   isSelected,
+  hasGuideNoteAria,
   onSelect,
 }: ItemTileProps) {
   const [failed, setFailed] = useState(false);
@@ -79,7 +82,7 @@ const ItemTile = memo(function ItemTile({
 
         {hasTip && (
           <span
-            aria-label="Has guide note"
+            aria-label={hasGuideNoteAria}
             className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#E5B552] text-[#050608] flex items-center justify-center shadow"
           >
             <Info className="w-2.5 h-2.5 stroke-[2.75]" />
@@ -96,7 +99,7 @@ const ItemTile = memo(function ItemTile({
       </span>
 
       {hasStats && (
-        <div className="flex items-center justify-center gap-1 text-[9px] tabular-nums leading-none pt-0.5 max-w-full truncate">
+        <div className="flex items-center justify-center gap-0.5 text-[8.5px] tabular-nums leading-none pt-0.5 max-w-full truncate">
           {typeof item.winRate === 'number' && (
             <span
               className={`font-bold ${
@@ -127,6 +130,7 @@ export const ItemProgression = memo(function ItemProgression({
   preserveOrder = false,
   authorLabel,
 }: ItemProgressionProps) {
+  const { t, translateTip } = useI18n();
   const [selected, setSelected] = useState<{
     phaseKey: keyof ItemPhases;
     itemKey: string;
@@ -162,34 +166,37 @@ export const ItemProgression = memo(function ItemProgression({
     () => [
       {
         key: 'starting',
-        title: 'Starting Items',
-        subtitle: startingGold > 0 ? `${formatGold(startingGold)}g total` : 'Lane open',
+        title: t.phaseStarting,
+        subtitle:
+          startingGold > 0
+            ? t.startingTotalGold(formatGold(startingGold))
+            : t.laneOpen,
         showTiming: false,
         entries: items.starting,
       },
       {
         key: 'early',
-        title: 'Early Game',
-        subtitle: preserveOrder ? 'Guide order · left → right' : 'Boots & laning · left → right',
+        title: t.phaseEarly,
+        subtitle: preserveOrder ? t.guideOrderLtr : t.bootsOrderLtr,
         showTiming: true,
         entries: preserveOrder ? items.early : sortPhaseChronological(items.early),
       },
       {
         key: 'core',
-        title: 'Mid Game / Core',
-        subtitle: preserveOrder ? 'Guide order · left → right' : 'Ordered by timing · left → right',
+        title: t.phaseCore,
+        subtitle: preserveOrder ? t.guideOrderLtr : t.timingOrderLtr,
         showTiming: true,
         entries: preserveOrder ? items.core : sortPhaseChronological(items.core),
       },
       {
         key: 'late',
-        title: 'Late / Situational',
-        subtitle: 'Upgrades & counters',
+        title: t.phaseLate,
+        subtitle: t.upgradesCounters,
         showTiming: true,
         entries: preserveOrder ? items.late : sortPhaseChronological(items.late),
       },
     ],
-    [items, startingGold, preserveOrder],
+    [items, startingGold, preserveOrder, t],
   );
 
   const handleToggleItem = (phaseKey: keyof ItemPhases, itemKey: string, item: ItemEntry) => {
@@ -206,11 +213,11 @@ export const ItemProgression = memo(function ItemProgression({
         <div className="flex items-center gap-1.5">
           <ShoppingBag className="w-3.5 h-3.5 text-[#E5B552]" />
           <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
-            Item Progression
+            {t.itemsTitle}
           </h2>
         </div>
         <span className="text-[10px] text-[#98A2B3]">
-          {anyTips ? 'Tap any item for tip & stats' : 'Tap any item for stats'}
+          {anyTips ? t.itemsHintWithTips : t.itemsHintStatsOnly}
         </span>
       </div>
 
@@ -219,6 +226,9 @@ export const ItemProgression = memo(function ItemProgression({
           if (phase.entries.length === 0) return null;
           const activeInPhase =
             selected && selected.phaseKey === phase.key ? selected.item : null;
+          const activeTipText = activeInPhase
+            ? translateTip(activeInPhase.tip)
+            : undefined;
 
           return (
             <div
@@ -246,6 +256,7 @@ export const ItemProgression = memo(function ItemProgression({
                       item={entry}
                       showTiming={phase.showTiming}
                       isSelected={isSelected}
+                      hasGuideNoteAria={t.hasGuideNote}
                       onSelect={() => handleToggleItem(phase.key, itemKey, entry)}
                     />
                   );
@@ -263,17 +274,17 @@ export const ItemProgression = memo(function ItemProgression({
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-bold text-[#F4F6FA]">
+                          <span dir="ltr" className="text-xs font-bold text-[#F4F6FA]">
                             {activeInPhase.name}
                           </span>
-                          <span className="text-[10px] font-bold text-[#E5B552] tabular-nums">
+                          <span dir="ltr" className="text-[10px] font-bold text-[#E5B552] tabular-nums">
                             {formatGold(activeInPhase.cost * (activeInPhase.qty ?? 1))}g
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-[10px] text-[#98A2B3] tabular-nums flex-wrap mt-0.5">
                           {typeof activeInPhase.avgMinute === 'number' &&
                             activeInPhase.avgMinute > 0 && (
-                              <span>Avg ~{activeInPhase.avgMinute}m</span>
+                              <span>{t.avgMinute(activeInPhase.avgMinute)}</span>
                             )}
                           {typeof activeInPhase.winRate === 'number' && (
                             <span
@@ -283,11 +294,13 @@ export const ItemProgression = memo(function ItemProgression({
                                   : 'text-[#F06454]'
                               }`}
                             >
-                              {formatPct(activeInPhase.winRate)} WR
+                              {formatPct(activeInPhase.winRate)} {t.wrShort}
                             </span>
                           )}
                           {typeof activeInPhase.pickRate === 'number' && (
-                            <span>{formatPct(activeInPhase.pickRate)} Pick</span>
+                            <span>
+                              {formatPct(activeInPhase.pickRate)} {t.pickShort}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -296,21 +309,21 @@ export const ItemProgression = memo(function ItemProgression({
                     <button
                       type="button"
                       onClick={() => setSelected(null)}
-                      aria-label="Close item note"
+                      aria-label={t.closeItemNote}
                       className="p-1 rounded-lg text-[#98A2B3] hover:text-[#F4F6FA] hover:bg-white/[0.06] shrink-0"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  {activeInPhase.tip ? (
+                  {activeTipText ? (
                     <div className="pt-1 border-t border-white/[0.06] space-y-1">
                       <p className="text-xs text-[#E6E9F0] leading-relaxed">
-                        {activeInPhase.tip}
+                        {activeTipText}
                       </p>
                       {authorLabel && (
                         <span className="inline-block text-[10px] font-semibold text-[#E5B552]/90">
-                          Guide note · {authorLabel}
+                          {t.guideNoteBy(authorLabel)}
                         </span>
                       )}
                     </div>
@@ -318,8 +331,11 @@ export const ItemProgression = memo(function ItemProgression({
                     <p className="pt-1 border-t border-white/[0.06] text-[11px] text-[#98A2B3]">
                       {typeof activeInPhase.pickRate === 'number' &&
                       typeof activeInPhase.winRate === 'number'
-                        ? `Live stats on this role: picked in ${formatPct(activeInPhase.pickRate)} of games with ${formatPct(activeInPhase.winRate)} win rate.`
-                        : 'No extra guide note for this item.'}
+                        ? t.liveItemRoleStats(
+                            formatPct(activeInPhase.pickRate),
+                            formatPct(activeInPhase.winRate),
+                          )
+                        : t.noExtraItemNote}
                     </p>
                   )}
                 </div>
