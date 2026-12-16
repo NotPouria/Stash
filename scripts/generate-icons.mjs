@@ -1,15 +1,16 @@
 /**
- * Generates crisp Stash PWA app icons (SVG + PNGs including Android maskable)
- * using zero external dependencies (Node built-in zlib + CRC32).
+ * Generates crisp Stash PWA & Android app icons (SVG + PNGs including Android
+ * adaptive foreground, round, legacy, and AMOLED splash) using zero external
+ * dependencies (Node built-in zlib + CRC32).
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 
 const ICONS_DIR = path.resolve(process.cwd(), 'public', 'icons');
-fs.mkdirSync(ICONS_DIR, { recursive: true });
 
-const SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+export const SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#10141D" />
@@ -64,7 +65,7 @@ function pngChunk(type, data) {
   return Buffer.concat([len, typeBytes, data, crc]);
 }
 
-function encodePng(width, height, rgba) {
+export function encodePng(width, height, rgba) {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
@@ -138,7 +139,7 @@ function roundedRectSdf(x, y, cx, cy, halfW, halfH, radius) {
 function hexPoints(cx, cy, r) {
   const pts = [];
   for (let i = 0; i < 6; i += 1) {
-    const angle = (-Math.PI / 2) + (i * Math.PI) / 3;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 3;
     pts.push([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
   }
   return pts;
@@ -163,9 +164,16 @@ function mixColor(base, over, alpha) {
   ];
 }
 
-function renderIcon(size, maskable = false) {
+function renderIconRgba(size, variant = 'rounded') {
   const buf = Buffer.alloc(size * size * 4);
-  const scale = maskable ? 0.68 : 0.86;
+  const scale =
+    variant === 'foreground'
+      ? 0.58
+      : variant === 'maskable'
+        ? 0.68
+        : variant === 'round'
+          ? 0.8
+          : 0.86;
   const cx = 0.5;
   const cy = 0.5;
 
@@ -191,30 +199,43 @@ function renderIcon(size, maskable = false) {
       for (const [ox, oy] of samples) {
         const u = (px + ox) / size;
         const v = (py + oy) / size;
-
-        // Subtle diagonal dark obsidian gradient
         const grad = (u + v) * 0.5;
-        const bg = [
-          16 - grad * 11,
-          20 - grad * 14,
-          29 - grad * 21,
-          255,
-        ];
 
-        let col = bg;
-        if (!maskable) {
-          const sdfOuter = roundedRectSdf(u, v, 0.5, 0.5, 0.5, 0.5, 0.218);
-          if (sdfOuter > 0) {
-            col = [0, 0, 0, 0];
-          } else {
-            const sdfRing = roundedRectSdf(u, v, 0.5, 0.5, 0.46, 0.46, 0.185);
-            if (Math.abs(sdfRing) < 0.006) {
-              col = mixColor(col, [229, 181, 82], 0.24);
+        let col;
+        let drawEmblem = true;
+
+        if (variant === 'foreground') {
+          col = [0, 0, 0, 0];
+        } else {
+          col = [
+            16 - grad * 11,
+            20 - grad * 14,
+            29 - grad * 21,
+            255,
+          ];
+          if (variant === 'rounded') {
+            const sdfOuter = roundedRectSdf(u, v, 0.5, 0.5, 0.5, 0.5, 0.218);
+            if (sdfOuter > 0) {
+              col = [0, 0, 0, 0];
+              drawEmblem = false;
+            } else {
+              const sdfRing = roundedRectSdf(u, v, 0.5, 0.5, 0.46, 0.46, 0.185);
+              if (Math.abs(sdfRing) < 0.006) {
+                col = mixColor(col, [229, 181, 82], 0.24);
+              }
+            }
+          } else if (variant === 'round') {
+            const distCenter = Math.hypot(u - 0.5, v - 0.5);
+            if (distCenter > 0.5) {
+              col = [0, 0, 0, 0];
+              drawEmblem = false;
+            } else if (Math.abs(distCenter - 0.465) < 0.006) {
+              col = mixColor(col, [229, 181, 82], 0.28);
             }
           }
         }
 
-        if (col[3] > 0) {
+        if (drawEmblem) {
           const inHex = pointInPolygon(u, v, outerHex);
           const dOuterHex = minDistToEdges(u, v, outerHex);
           const dInnerHex = minDistToEdges(u, v, innerHex);
@@ -223,10 +244,13 @@ function renderIcon(size, maskable = false) {
           const inCore = pointInPolygon(u, v, innerDiamond);
 
           if (inHex) {
-            col = mixColor(col, [11, 14, 20], 0.9);
+            col =
+              variant === 'foreground'
+                ? [11, 14, 20, 255]
+                : mixColor(col, [11, 14, 20], 0.9);
           }
           if (dInnerHex < 0.006 * scale) {
-            col = mixColor(col, [229, 181, 82], 0.3);
+            col = mixColor(col, [229, 181, 82], 0.35);
           }
           if (dOuterHex < 0.022 * scale) {
             const goldTone = [
@@ -266,13 +290,68 @@ function renderIcon(size, maskable = false) {
     }
   }
 
-  return encodePng(size, size, buf);
+  return buf;
 }
 
-fs.writeFileSync(path.join(ICONS_DIR, 'icon.svg'), SVG_ICON, 'utf8');
-fs.writeFileSync(path.join(ICONS_DIR, 'pwa-192x192.png'), renderIcon(192, false));
-fs.writeFileSync(path.join(ICONS_DIR, 'pwa-512x512.png'), renderIcon(512, false));
-fs.writeFileSync(path.join(ICONS_DIR, 'apple-touch-icon-180x180.png'), renderIcon(180, false));
-fs.writeFileSync(path.join(ICONS_DIR, 'maskable-icon-512x512.png'), renderIcon(512, true));
+/**
+ * Renders the Stash icon in one of four variants:
+ * 'rounded' | 'maskable' | 'round' | 'foreground'
+ */
+export function renderIcon(size, variant = 'rounded') {
+  const mode = typeof variant === 'boolean' ? (variant ? 'maskable' : 'rounded') : variant;
+  return encodePng(size, size, renderIconRgba(size, mode));
+}
 
-console.log('Generated PWA icons in', ICONS_DIR);
+/**
+ * Renders a fast AMOLED #050608 splash screen PNG with the Stash emblem centered.
+ */
+export function renderSplash(width, height) {
+  const buf = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < buf.length; i += 4) {
+    buf[i] = 5;
+    buf[i + 1] = 6;
+    buf[i + 2] = 8;
+    buf[i + 3] = 255;
+  }
+
+  const emblemSize = Math.max(96, Math.min(240, Math.round(Math.min(width, height) * 0.34)));
+  const emblem = renderIconRgba(emblemSize, 'foreground');
+  const startX = Math.floor((width - emblemSize) / 2);
+  const startY = Math.floor((height - emblemSize) / 2);
+
+  for (let y = 0; y < emblemSize; y += 1) {
+    const dstY = startY + y;
+    if (dstY < 0 || dstY >= height) continue;
+    for (let x = 0; x < emblemSize; x += 1) {
+      const dstX = startX + x;
+      if (dstX < 0 || dstX >= width) continue;
+      const srcIdx = (y * emblemSize + x) * 4;
+      const alpha = emblem[srcIdx + 3] / 255;
+      if (alpha <= 0) continue;
+      const dstIdx = (dstY * width + dstX) * 4;
+      buf[dstIdx] = Math.round(buf[dstIdx] * (1 - alpha) + emblem[srcIdx] * alpha);
+      buf[dstIdx + 1] = Math.round(buf[dstIdx + 1] * (1 - alpha) + emblem[srcIdx + 1] * alpha);
+      buf[dstIdx + 2] = Math.round(buf[dstIdx + 2] * (1 - alpha) + emblem[srcIdx + 2] * alpha);
+      buf[dstIdx + 3] = 255;
+    }
+  }
+
+  return encodePng(width, height, buf);
+}
+
+export function generatePwaIcons() {
+  fs.mkdirSync(ICONS_DIR, { recursive: true });
+  fs.writeFileSync(path.join(ICONS_DIR, 'icon.svg'), SVG_ICON, 'utf8');
+  fs.writeFileSync(path.join(ICONS_DIR, 'pwa-192x192.png'), renderIcon(192, 'rounded'));
+  fs.writeFileSync(path.join(ICONS_DIR, 'pwa-512x512.png'), renderIcon(512, 'rounded'));
+  fs.writeFileSync(path.join(ICONS_DIR, 'apple-touch-icon-180x180.png'), renderIcon(180, 'rounded'));
+  fs.writeFileSync(path.join(ICONS_DIR, 'maskable-icon-512x512.png'), renderIcon(512, 'maskable'));
+  console.log('Generated PWA icons in', ICONS_DIR);
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+  generatePwaIcons();
+}

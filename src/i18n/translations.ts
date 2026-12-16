@@ -162,6 +162,10 @@ export interface Translations {
   exportJsonBtn: string;
   importJsonBtn: string;
   exportedNotesFeedback: (count: number) => string;
+  copiedNotesFeedback: (count: number) => string;
+  pasteJsonToggle: string;
+  pasteJsonPlaceholder: string;
+  restorePastedBtn: string;
   importedNotesFeedback: (imported: number, total: number) => string;
   importFailedFallback: string;
   datasetTitle: string;
@@ -375,6 +379,11 @@ const EN: Translations = {
   importJsonBtn: 'Import Backup',
   exportedNotesFeedback: (count) =>
     `Exported ${count} hero ${count === 1 ? 'note' : 'notes'}.`,
+  copiedNotesFeedback: (count) =>
+    `Copied ${count} hero ${count === 1 ? 'note' : 'notes'} to clipboard.`,
+  pasteJsonToggle: 'Or paste backup JSON text',
+  pasteJsonPlaceholder: 'Paste your Stash JSON backup here...',
+  restorePastedBtn: 'Restore Pasted Backup',
   importedNotesFeedback: (imported, total) =>
     `Imported ${imported} hero ${imported === 1 ? 'note' : 'notes'} (${total} total saved).`,
   importFailedFallback: 'Failed to import notes.',
@@ -590,6 +599,10 @@ const FA: Translations = {
   exportJsonBtn: 'دریافت پشتیبان',
   importJsonBtn: 'بازگردانی پشتیبان',
   exportedNotesFeedback: (count) => `${count} یادداشت هیرو ذخیره شد.`,
+  copiedNotesFeedback: (count) => `${count} یادداشت در کلیپ‌بورد کپی شد.`,
+  pasteJsonToggle: 'یا متن بکاپ JSON را اینجا پیست کنید',
+  pasteJsonPlaceholder: 'متن JSON بکاپ Stash را اینجا پیست کنید...',
+  restorePastedBtn: 'بازگردانی متن بکاپ',
   importedNotesFeedback: (imported, total) =>
     `${imported} یادداشت بازیابی شد (مجموع ${total} یادداشت).`,
   importFailedFallback: 'بازگردانی یادداشت‌ها انجام نشد.',

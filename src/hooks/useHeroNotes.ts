@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react';
+import { Share } from '@capacitor/share';
+import { isNativeApp } from '../services/native';
 import {
   exportNotesBackup,
   importNotesBackup,
@@ -6,6 +8,11 @@ import {
   saveHeroNote,
 } from '../services/storage';
 import type { HeroNotesMap } from '../types/builds';
+
+export interface ExportBackupResult {
+  count: number;
+  method: 'download' | 'share' | 'clipboard';
+}
 
 export function useHeroNotes() {
   const [notes, setNotes] = useState<HeroNotesMap>(() => loadAllNotes());
@@ -20,9 +27,32 @@ export function useHeroNotes() {
     setNotes({ ...next });
   }, []);
 
-  const exportBackup = useCallback(() => {
+  const exportBackup = useCallback(async (): Promise<ExportBackupResult> => {
     const payload = exportNotesBackup();
+    const count = Object.keys(payload.notes).length;
     const json = JSON.stringify(payload, null, 2);
+
+    if (isNativeApp()) {
+      try {
+        await Share.share({
+          title: 'Stash Notes Backup',
+          text: json,
+          dialogTitle: 'Export Stash Notes Backup',
+        });
+        return { count, method: 'share' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (msg.includes('cancel')) {
+          return { count, method: 'share' };
+        }
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(json);
+          return { count, method: 'clipboard' };
+        }
+        throw err;
+      }
+    }
+
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -33,7 +63,7 @@ export function useHeroNotes() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    return Object.keys(payload.notes).length;
+    return { count, method: 'download' };
   }, []);
 
   const importBackup = useCallback((rawJson: string) => {

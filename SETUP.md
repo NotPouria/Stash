@@ -102,17 +102,20 @@ The included workflow (`.github/workflows/deploy.yml`) automatically:
 
 ---
 
-## 6. Wrapping into a Native Android APK with Capacitor (Optional)
+## 6. Android APK (Automatic GitHub Actions Build)
 
-Stash already uses relative asset paths (`./data/builds.json`, `./icons/...`), hash navigation (`#hero/...`), and isolated local storage (`src/services/storage.ts`), so wrapping it into an Android APK requires **zero frontend code changes**:
+Stash automatically builds an installable native Android APK (`Stash.apk`) via Capacitor in `.github/workflows/build-apk.yml` and publishes it to **GitHub Releases**:
 
-```bash
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap init Stash com.example.stash --web-dir dist
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
-```
+- **Direct download link:** `https://github.com/<your-username>/Stash/releases/latest/download/Stash.apk`
+- **Features built into the APK:**
+  - Pre-bundled latest Dota 2 builds & Persian tips for instant first-launch offline use.
+  - Automatic background sync with your live GitHub Pages dataset whenever online (no need to reinstall the APK for daily patch updates).
+  - Permanent native disk cache for Valve hero, item, and ability icons.
+  - Native Android Back button navigation, AMOLED `#050608` launch theme, and Android Share notes backup.
 
-Build and install the signed/debug APK directly from Android Studio.
+### Optional: Persistent APK Signing Key (for In-Place APK Upgrades)
+Out of the box, the workflow signs every APK so it installs immediately on Android. If you want future APK code updates to install **over** an existing installation without uninstalling first, generate a keystore once (`keytool -genkeypair ...`) and add these 4 GitHub Repository Secrets:
+- `ANDROID_KEYSTORE_BASE64` (base64-encoded `.jks` / `.p12` file)
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`

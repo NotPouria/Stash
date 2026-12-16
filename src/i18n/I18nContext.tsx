@@ -10,9 +10,11 @@ import {
 import {
   fetchTipsFa,
   loadCachedTipsFa,
+  loadNativeOfflineTipsFa,
   lookupPersianTip,
   type TipsTranslationMap,
 } from '../services/tipsService';
+import { isNativeApp } from '../services/native';
 import {
   TRANSLATIONS,
   translateBuildSummary,
@@ -65,7 +67,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   // Load/prefetch Persian tips dictionary silently in background so switching to Persian works 100% offline
   useEffect(() => {
+    let cancelled = false;
+    if (isNativeApp()) {
+      void loadNativeOfflineTipsFa().then((offline) => {
+        if (!cancelled && Object.keys(offline).length > 0) {
+          setTipsFa((prev) => (Object.keys(prev).length > 0 ? prev : offline));
+        }
+      });
+    }
     void refreshTipsFa(false);
+    return () => {
+      cancelled = true;
+    };
   }, [refreshTipsFa]);
 
   const setLang = useCallback((next: Language) => {

@@ -1,0 +1,248 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'capacitor.config.ts'
+      - 'scripts/generate-icons.mjs'
+      - 'scripts/setup-android.mjs'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Optional APK version name (e.g. 1.1.0). Defaults to 1.0.<run_number>.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-stash-cap8-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            gradle-stash-cap8-${{ runner.os }}-
+
+      - name: Install npm dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Generate app icons
+        run: node scripts/generate-icons.mjs
+
+      - name: Bundle latest live builds & Persian tips for 0-second offline startup
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          mkdir -p public/data
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            BASE_URL="https://${OWNER_LOWER}.github.io/data"
+          else
+            BASE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data"
+          fi
+
+          # 1. Fetch latest live builds.json (all 128 heroes) so APK starts offline on day 1
+          if curl -fsSL --max-time 30 "${BASE_URL}/builds.json?t=$(date +%s)" -o /tmp/live-builds.json 2>/dev/null; then
+            META=$(node -e "
+              const fs = require('fs');
+              try {
+                const d = JSON.parse(fs.readFileSync('/tmp/live-builds.json', 'utf8'));
+                if (d && Array.isArray(d.heroes) && d.heroes.length >= 100) {
+                  console.log('OK|' + (d.patch || 'unknown') + '|' + d.heroes.length);
+                } else { console.log('BAD'); }
+              } catch { console.log('BAD'); }
+            ")
+            if [[ "$META" == OK* ]]; then
+              cp /tmp/live-builds.json public/data/builds.json
+              echo "Bundled live builds.json: $META"
+              IFS='|' read -r _ PATCH_VER HERO_CNT <<< "$META"
+              echo "BUNDLE_PATCH=$PATCH_VER" >> "$GITHUB_ENV"
+              echo "BUNDLE_HEROES=$HERO_CNT" >> "$GITHUB_ENV"
+            fi
+          fi
+
+          if [ ! -s public/data/builds.json ]; then
+            node scripts/fetch-builds.mjs --mock
+            echo "BUNDLE_PATCH=Sample" >> "$GITHUB_ENV"
+            echo "BUNDLE_HEROES=Sample" >> "$GITHUB_ENV"
+          fi
+
+          # 2. Fetch latest live Persian tips dictionary (tips-fa.json)
+          if curl -fsSL --max-time 30 "${BASE_URL}/tips-fa.json?t=$(date +%s)" -o /tmp/live-tips-fa.json 2>/dev/null; then
+            TIP_CNT=$(node -e "
+              const fs = require('fs');
+              try {
+                const d = JSON.parse(fs.readFileSync('/tmp/live-tips-fa.json', 'utf8'));
+                console.log(d && typeof d === 'object' ? Object.keys(d).length : 0);
+              } catch { console.log(0); }
+            ")
+            if [ "$TIP_CNT" -gt 100 ]; then
+              cp /tmp/live-tips-fa.json public/data/tips-fa.json
+              echo "Bundled live Persian tips dictionary ($TIP_CNT entries)."
+            fi
+          fi
+
+          if [ ! -s public/data/tips-fa.json ]; then
+            node scripts/translate-tips.mjs
+          fi
+
+      - name: Build web bundle for Capacitor Android
+        env:
+          VITE_CAPACITOR: 'true'
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/data"
+          else
+            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data"
+          fi
+          echo "Building Capacitor bundle with VITE_REMOTE_DATA_BASE=$VITE_REMOTE_DATA_BASE"
+          npm run build
+
+      - name: Generate and configure Capacitor Android project
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+          else
+            VERSION_NAME="1.0.${ANDROID_VERSION_CODE}"
+          fi
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          export ANDROID_VERSION_NAME="$VERSION_NAME"
+
+          rm -rf android
+          npx cap add android
+          node scripts/setup-android.mjs
+          npx cap sync android
+
+      - name: Prepare Android release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KS_FILE="/tmp/stash-release.jks"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS_FILE"
+            echo "ANDROID_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=persistent" >> "$GITHUB_ENV"
+            echo "Using persistent repository signing keystore."
+          else
+            RAND_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -v \
+              -keystore "$KS_FILE" \
+              -storetype PKCS12 \
+              -alias stash \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$RAND_PASS" \
+              -keypass "$RAND_PASS" \
+              -dname "CN=Stash, OU=Android, O=Stash, L=Web, S=Web, C=US"
+            echo "::add-mask::$RAND_PASS"
+            echo "ANDROID_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$RAND_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=stash" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$RAND_PASS" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+            echo "Generated signed release keystore for this build."
+          fi
+
+      - name: Compile signed release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || env.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || env.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || env.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signature & package artifact
+        run: |
+          APK_IN="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_IN"
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_IN"
+          fi
+          cp "$APK_IN" Stash.apk
+          APK_SIZE=$(du -h Stash.apk | cut -f1)
+          echo "APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+          ls -lh Stash.apk
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stash-Android-APK
+          path: Stash.apk
+          retention-days: 30
+
+      - name: Publish Stash.apk to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES=$(cat <<EOF
+          ## Stash — Dota 2 Build Companion (Android APK)
+
+          - **Version:** \`v${VERSION_NAME}\` (code \`${{ github.run_number }}\`)
+          - **Bundled Patch:** \`${BUNDLE_PATCH:-Live}\` (${BUNDLE_HEROES:-128} heroes + Persian tips offline on first launch)
+          - **Live Daily Updates:** Automatically fetches fresh daily STRATZ & guide updates in the background whenever online
+          - **APK Size:** \`${APK_SIZE}\`
+
+          ### Install on Android
+          1. Download **Stash.apk** below.
+          2. Tap the downloaded file and allow **Install unknown apps** if prompted.
+          3. Open **Stash** — all builds work offline immediately, and icons cache automatically to phone storage.
+          EOF
+          )
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Stash.apk --clobber
+            gh release edit latest --title "Stash Android APK (v${VERSION_NAME})" --notes "$NOTES" --latest
+          else
+            gh release create latest Stash.apk --title "Stash Android APK (v${VERSION_NAME})" --notes "$NOTES" --latest
+          fi

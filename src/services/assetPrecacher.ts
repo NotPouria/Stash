@@ -1,4 +1,5 @@
 import type { BuildsDataset, ItemPhases } from '../types/builds';
+import { isNativeApp } from './native';
 
 export const IMAGE_CACHE_NAME = 'stash-valve-cdn-images';
 const BATCH_SIZE = 6;
@@ -108,16 +109,32 @@ export async function precacheImageUrls(
       chunk.map(async (url) => {
         if (signal?.aborted) return;
         try {
-          const response = await fetch(url, {
-            mode: 'no-cors',
-            cache: 'force-cache',
-            signal,
-          });
-          if (response.type === 'opaque' || response.ok) {
-            await cache.put(url, response);
-            cached += 1;
+          if (isNativeApp()) {
+            const response = await fetch(url, {
+              mode: 'cors',
+              cache: 'no-store',
+              signal,
+            });
+            if (response.ok) {
+              // Full PNG bytes are already persisted on native disk by DotaIconCacheWebViewClient;
+              // store a tiny marker in Cache Storage so progress inspection stays instant with zero duplication.
+              await cache.put(url, new Response('1', { status: 200 }));
+              cached += 1;
+            } else {
+              failed += 1;
+            }
           } else {
-            failed += 1;
+            const response = await fetch(url, {
+              mode: 'no-cors',
+              cache: 'force-cache',
+              signal,
+            });
+            if (response.type === 'opaque' || response.ok) {
+              await cache.put(url, response);
+              cached += 1;
+            } else {
+              failed += 1;
+            }
           }
         } catch {
           failed += 1;

@@ -11,15 +11,17 @@ import {
   X,
 } from 'lucide-react';
 import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
+import type { ExportBackupResult } from '../hooks/useHeroNotes';
 import { useI18n } from '../i18n/I18nContext';
 import { formatExactTimestampLocalized } from '../i18n/translations';
+import { isNativeApp } from '../services/native';
 import type { BuildsDataset } from '../types/builds';
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   noteCount: number;
-  onExportNotes: () => number;
+  onExportNotes: () => Promise<ExportBackupResult>;
   onImportNotes: (rawJson: string) => { importedCount: number; totalCount: number };
   dataset: BuildsDataset | null;
   online: boolean;
@@ -41,7 +43,10 @@ export function SettingsModal({
   precache,
 }: SettingsModalProps) {
   const { lang, setLang, t } = useI18n();
+  const native = isNativeApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -50,6 +55,8 @@ export function SettingsModal({
   useEffect(() => {
     if (!open) {
       setFeedback(null);
+      setShowPasteBox(false);
+      setPasteText('');
       return;
     }
     const handleKey = (e: KeyboardEvent) => {
@@ -61,12 +68,39 @@ export function SettingsModal({
 
   if (!open) return null;
 
-  const handleExport = () => {
-    const count = onExportNotes();
-    setFeedback({
-      type: 'success',
-      message: t.exportedNotesFeedback(count),
-    });
+  const handleExport = async () => {
+    try {
+      const result = await onExportNotes();
+      setFeedback({
+        type: 'success',
+        message:
+          result.method === 'clipboard'
+            ? t.copiedNotesFeedback(result.count)
+            : t.exportedNotesFeedback(result.count),
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : t.importFailedFallback,
+      });
+    }
+  };
+
+  const handlePasteImport = () => {
+    try {
+      const result = onImportNotes(pasteText);
+      setPasteText('');
+      setShowPasteBox(false);
+      setFeedback({
+        type: 'success',
+        message: t.importedNotesFeedback(result.importedCount, result.totalCount),
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : t.importFailedFallback,
+      });
+    }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -222,7 +256,7 @@ export function SettingsModal({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={handleExport}
+                onClick={() => void handleExport()}
                 className="h-10 px-3 rounded-xl bg-[#E5B552]/18 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -240,11 +274,43 @@ export function SettingsModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="application/json,.json"
+                accept="application/json,.json,text/plain"
                 onChange={(e) => void handleFileChange(e)}
                 className="hidden"
               />
             </div>
+
+            {native && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPasteBox((v) => !v)}
+                  className="text-[11px] font-medium text-[#E5B552] hover:underline"
+                >
+                  {t.pasteJsonToggle}
+                </button>
+                {showPasteBox && (
+                  <div className="space-y-2">
+                    <textarea
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      rows={3}
+                      dir="ltr"
+                      placeholder={t.pasteJsonPlaceholder}
+                      className="w-full rounded-xl bg-[#111318] border border-white/10 p-2.5 text-xs text-[#F4F6FA] placeholder:text-[#667085] focus:outline-none focus:border-[#E5B552]/50"
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePasteImport}
+                      disabled={!pasteText.trim()}
+                      className="w-full h-9 rounded-xl bg-[#181B22] border border-[#E5B552]/40 text-xs font-bold text-[#F6D588] disabled:opacity-40 active:scale-95 transition-transform"
+                    >
+                      {t.restorePastedBtn}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {feedback && (
               <div
@@ -310,10 +376,12 @@ export function SettingsModal({
             </button>
           </div>
 
-          <div className="flex items-start gap-2 text-[11px] text-[#98A2B3] px-1">
-            <Smartphone className="w-3.5 h-3.5 text-[#E5B552] shrink-0 mt-0.5" />
-            <span>{t.installTip}</span>
-          </div>
+          {!native && (
+            <div className="flex items-start gap-2 text-[11px] text-[#98A2B3] px-1">
+              <Smartphone className="w-3.5 h-3.5 text-[#E5B552] shrink-0 mt-0.5" />
+              <span>{t.installTip}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

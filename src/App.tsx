@@ -1,4 +1,5 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Header, type HomeTab } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
@@ -17,6 +18,7 @@ import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useI18n } from './i18n/I18nContext';
+import { isNativeApp } from './services/native';
 import type { HeroBuild, PositionId, RankBracketKey } from './types/builds';
 import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
 import {
@@ -262,9 +264,70 @@ export default function App() {
     setAttrFilter('all_filter');
   }, []);
 
+  const backNavStateRef = useRef({
+    settingsOpen,
+    selectedSlug,
+    homeTab,
+    query,
+    handleBack,
+    handleChangeHomeTab,
+  });
+
+  useEffect(() => {
+    backNavStateRef.current = {
+      settingsOpen,
+      selectedSlug,
+      homeTab,
+      query,
+      handleBack,
+      handleChangeHomeTab,
+    };
+  }, [settingsOpen, selectedSlug, homeTab, query, handleBack, handleChangeHomeTab]);
+
+  // Native Android hardware/gesture Back button navigation
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let active = true;
+    let removeListener: (() => Promise<void>) | null = null;
+
+    void CapacitorApp.addListener('backButton', () => {
+      const state = backNavStateRef.current;
+      if (state.settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (state.selectedSlug) {
+        state.handleBack();
+        return;
+      }
+      if (state.homeTab === 'tiers') {
+        state.handleChangeHomeTab('heroes');
+        return;
+      }
+      if (state.query.trim().length > 0) {
+        setQuery('');
+        return;
+      }
+      void CapacitorApp.exitApp();
+    }).then((handle) => {
+      if (!active) {
+        void handle.remove();
+      } else {
+        removeListener = () => handle.remove();
+      }
+    });
+
+    return () => {
+      active = false;
+      if (removeListener) {
+        void removeListener();
+      }
+    };
+  }, []);
+
   return (
     <div className="min-h-dvh bg-[#050608] text-[#F4F6FA] flex flex-col">
-      <header className="sticky top-0 z-30">
+      <header className="sticky top-0 z-30 bg-[#050608] pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]">
         <Header
           selectedHero={selectedHero}
           onBack={handleBack}
