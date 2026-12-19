@@ -83,6 +83,95 @@ const UPGRADED_BOOTS = new Set([
   'boots_of_bearing',
 ]);
 
+// Used ONLY as a fallback when a Workshop guide lumps all post-core items into a single block
+const GUIDE_SITUATIONAL_SLUGS = new Set([
+  'black_king_bar',
+  'sphere',
+  'lotus_orb',
+  'nullifier',
+  'monkey_king_bar',
+  'aeon_disk',
+  'ghost',
+  'pipe',
+  'crimson_guard',
+  'heavens_halberd',
+  'silver_edge',
+  'spirit_vessel',
+  'force_staff',
+  'glimmer_cape',
+  'cyclone',
+  'blade_mail',
+  'eternal_shroud',
+  'mage_slayer',
+  'orchid',
+  'rod_of_atos',
+  'orb_of_corrosion',
+  'soul_ring',
+  'vanguard',
+  'magic_wand',
+  'urn_of_shadows',
+  'pavise',
+  'solar_crest',
+  'holy_locket',
+  'vladmir',
+  'mekansm',
+  'ancient_janggo',
+  'aether_lens',
+  'aghanims_shard',
+  'blink',
+  'invis_sword',
+  'consecrated_wraps',
+  'bloodslinger',
+  'diffusal_blade',
+  'phylactery',
+  'desolator',
+  'armlet',
+  'mask_of_madness',
+  'echo_sabre',
+  'dragon_lance',
+  'witch_blade',
+  'hand_of_midas',
+]);
+
+const GUIDE_LATE_LUXURY_SLUGS = new Set([
+  'abyssal_blade',
+  'bloodthorn',
+  'butterfly',
+  'disperser',
+  'greater_crit',
+  'heart',
+  'mjollnir',
+  'moon_shard',
+  'octarine_core',
+  'overwhelming_blink',
+  'swift_blink',
+  'arcane_blink',
+  'devastator',
+  'rapier',
+  'refresher',
+  'satanic',
+  'sheepstick',
+  'shivas_guard',
+  'skadi',
+  'assault',
+  'ultimate_scepter',
+  'wind_waker',
+  'travel_boots',
+  'travel_boots_2',
+  'boots_of_bearing',
+  'guardian_greaves',
+  'hurricane_pike',
+  'harpoon',
+  'gungir',
+  'khanda',
+  'bloodstone',
+  'ethereal_blade',
+  'dagon_5',
+  'radiance',
+  'crellas_crozier',
+  'hydras_breath',
+]);
+
 const HERO_SLUG_ALIASES = {
   bex_and_bogg: 'bex',
   bex_bogg: 'bex',
@@ -284,24 +373,43 @@ function classifyItemSection(sectionTitle) {
   ) {
     return 'core';
   }
+  // Situational / matchup-specific / counter / optional blocks
   if (
-    lower.includes('luxury') ||
     lower.includes('situational') ||
-    lower.includes('extension') ||
-    lower.includes('late') ||
     lower.includes('option') ||
-    lower.includes('defensive') ||
-    lower.includes('offensive') ||
     lower.includes('counter') ||
+    lower.includes('defensive') ||
+    lower.includes('survival') ||
+    lower.includes('alternative') ||
+    lower.includes('utility') ||
+    lower.includes('niche') ||
+    lower.includes('flex') ||
+    lower.includes('other') ||
+    lower.includes('misc') ||
+    lower.includes('against') ||
+    /\balt\b/.test(lower)
+  ) {
+    return 'situational';
+  }
+  // Dedicated Late Game / Extension / Luxury / Upgrade blocks
+  if (
+    lower.includes('late') ||
+    lower.includes('luxury') ||
+    lower.includes('extension') ||
     lower.includes('upgrade') ||
-    lower.includes('blink') ||
+    lower.includes('endgame') ||
+    lower.includes('end game') ||
+    lower.includes('final') ||
+    lower.includes('6th') ||
+    lower.includes('sixth') ||
+    lower.includes('offensive') ||
     lower.includes('damage') ||
-    lower.includes('utility')
+    lower.includes('blink')
   ) {
     return 'late';
   }
-  // Unrecognized non-ignored named section: treat as late/situational
-  return 'late';
+  // Unrecognized non-ignored named section: treat as situational
+  return 'situational';
 }
 
 function inferPositionsAndStyle(title, roleRaw) {
@@ -387,6 +495,7 @@ function parseGuideDocument(rawText, meta, author) {
     early: [], // array of slug
     core: [], // array of slug
     late: [], // array of slug
+    situational: [], // array of slug
   };
 
   const startingCounts = new Map();
@@ -394,6 +503,7 @@ function parseGuideDocument(rawText, meta, author) {
   const earlySeen = new Set();
   const coreSeen = new Set();
   const lateSeen = new Set();
+  const situationalSeen = new Set();
 
   for (const section of itemsBlock) {
     if (!section.isBlock) continue;
@@ -432,6 +542,14 @@ function parseGuideDocument(rawText, meta, author) {
         lateSeen.add(slug);
         phases.late.push(slug);
       }
+    } else if (phase === 'situational') {
+      for (const slug of rawItems) {
+        if (STARTING_CONSUMABLES.has(slug) || coreSeen.has(slug) || situationalSeen.has(slug)) {
+          continue;
+        }
+        situationalSeen.add(slug);
+        phases.situational.push(slug);
+      }
     }
   }
 
@@ -450,11 +568,54 @@ function parseGuideDocument(rawText, meta, author) {
   // Safety fallback if a custom section header left Core empty
   if (phases.core.length === 0 && phases.late.length > 0) {
     phases.core = phases.late.splice(0, 5);
+  } else if (phases.core.length === 0 && phases.situational.length > 0) {
+    phases.core = phases.situational.splice(0, 5);
   }
-  // Keep Core concise & accurate (max 7 handcrafted items, Late max 8 situational/luxury items)
+  // Keep Core concise & accurate (max 7 handcrafted items)
   phases.core = phases.core.slice(0, 7);
   const finalCoreSet = new Set(phases.core);
-  phases.late = phases.late.filter((s) => !finalCoreSet.has(s) && !earlySeen.has(s)).slice(0, 8);
+  const finalEarlySet = new Set(phases.early);
+
+  phases.late = phases.late.filter((s) => !finalCoreSet.has(s) && !finalEarlySet.has(s));
+  const finalLateSet = new Set(phases.late);
+  phases.situational = phases.situational.filter(
+    (s) => !finalCoreSet.has(s) && !finalEarlySet.has(s) && !finalLateSet.has(s),
+  );
+
+  // If the Workshop author put all post-core items into only ONE block (only Situational OR only Late),
+  // cleanly separate late-game luxury/upgrades from situational counters so both sections are clear.
+  if (phases.late.length === 0 && phases.situational.length >= 4) {
+    const promotedLate = [];
+    const remainingSit = [];
+    for (const slug of phases.situational) {
+      if (GUIDE_LATE_LUXURY_SLUGS.has(slug) && !GUIDE_SITUATIONAL_SLUGS.has(slug)) {
+        promotedLate.push(slug);
+      } else {
+        remainingSit.push(slug);
+      }
+    }
+    if (promotedLate.length > 0 && remainingSit.length >= 2) {
+      phases.late = promotedLate;
+      phases.situational = remainingSit;
+    }
+  } else if (phases.situational.length === 0 && phases.late.length >= 4) {
+    const movedSit = [];
+    const remainingLate = [];
+    for (const slug of phases.late) {
+      if (GUIDE_SITUATIONAL_SLUGS.has(slug)) {
+        movedSit.push(slug);
+      } else {
+        remainingLate.push(slug);
+      }
+    }
+    if (movedSit.length > 0 && remainingLate.length >= 2) {
+      phases.late = remainingLate;
+      phases.situational = movedSit;
+    }
+  }
+
+  phases.late = phases.late.slice(0, 6);
+  phases.situational = phases.situational.slice(0, 8);
 
   if (phases.core.length === 0 && phases.early.length === 0) return null;
 

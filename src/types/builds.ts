@@ -38,6 +38,7 @@ export interface ItemPhases {
   early: ItemEntry[];
   core: ItemEntry[];
   late: ItemEntry[];
+  situational?: ItemEntry[];
 }
 
 export interface SkillLevelStep {

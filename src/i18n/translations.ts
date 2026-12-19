@@ -88,12 +88,14 @@ export interface Translations {
   phaseEarly: string;
   phaseCore: string;
   phaseLate: string;
+  phaseSituational: string;
   startingTotalGold: (formattedGold: string) => string;
   laneOpen: string;
   guideOrderLtr: string;
   bootsOrderLtr: string;
   timingOrderLtr: string;
-  upgradesCounters: string;
+  lateUpgrades: string;
+  situationalCounters: string;
   avgMinute: (min: number) => string;
   pickShort: string;
   closeItemNote: string;
@@ -299,13 +301,15 @@ const EN: Translations = {
   phaseStarting: 'Starting Items',
   phaseEarly: 'Early Game',
   phaseCore: 'Mid Game / Core',
-  phaseLate: 'Late / Situational',
+  phaseLate: 'Late Game',
+  phaseSituational: 'Situational',
   startingTotalGold: (gold) => `${gold}g total`,
   laneOpen: 'Lane open',
   guideOrderLtr: 'Guide order · left → right',
   bootsOrderLtr: 'Boots & laning · left → right',
   timingOrderLtr: 'Ordered by timing · left → right',
-  upgradesCounters: 'Upgrades & counters',
+  lateUpgrades: 'Upgrades & luxury',
+  situationalCounters: 'Matchup & counters',
   avgMinute: (min) => `Avg ~${min}m`,
   pickShort: 'Pick',
   closeItemNote: 'Close item note',
@@ -520,13 +524,15 @@ const FA: Translations = {
   phaseStarting: 'آیتم‌های شروع بازی',
   phaseEarly: 'اوایل بازی (Early Game)',
   phaseCore: 'آیتم‌های اصلی (Core)',
-  phaseLate: 'اواخر بازی / موقعیتی',
+  phaseLate: 'اواخر بازی (Late Game)',
+  phaseSituational: 'موقعیتی (Situational)',
   startingTotalGold: (gold) => `مجموع ${gold} طلا`,
   laneOpen: 'شروع لین',
   guideOrderLtr: 'ترتیب راهنما · چپ به راست',
   bootsOrderLtr: 'کفش و لین · چپ به راست',
   timingOrderLtr: 'به ترتیب زمان خرید · چپ به راست',
-  upgradesCounters: 'ارتقا و کانتر حریف',
+  lateUpgrades: 'ارتقا و آیتم‌های نهایی',
+  situationalCounters: 'بر اساس حریف و شرایط بازی',
   avgMinute: (min) => `میانگین دقیقه ${min}`,
   pickShort: 'پیک',
   closeItemNote: 'بستن نکته آیتم',

@@ -13,7 +13,13 @@ export interface PrecacheProgress {
 
 function collectPhaseUrls(phases: ItemPhases | undefined, out: Set<string>): void {
   if (!phases) return;
-  for (const list of [phases.starting, phases.early, phases.core, phases.late]) {
+  for (const list of [
+    phases.starting,
+    phases.early,
+    phases.core,
+    phases.late,
+    phases.situational,
+  ]) {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (item?.iconUrl) out.add(item.iconUrl);

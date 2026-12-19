@@ -215,9 +215,12 @@ export function buildMockDataset() {
       ],
       late: [
         mkItem('ultimate_scepter', { avgMinute: 28, winRate: 57.3, pickRate: 38.0 }),
+        mkItem('abyssal_blade', { avgMinute: 39, winRate: 61.2, pickRate: 18.6 }),
+      ],
+      situational: [
         mkItem('black_king_bar', { avgMinute: 27, winRate: 54.2, pickRate: 29.4 }),
         mkItem('nullifier', { avgMinute: 35, winRate: 60.4, pickRate: 31.2, tip: 'Shuts down Ghost Scepter, Force Staff, and Glimmer Cape on supports.' }),
-        mkItem('abyssal_blade', { avgMinute: 39, winRate: 61.2, pickRate: 18.6 }),
+        mkItem('sphere', { avgMinute: 35, winRate: 56.8, pickRate: 11.4 }),
       ],
     };
     const stratzItems = {
@@ -235,9 +238,13 @@ export function buildMockDataset() {
       ],
       late: [
         mkItem('disperser', { avgMinute: 31, winRate: 59.1, pickRate: 49.5 }),
-        mkItem('nullifier', { avgMinute: 35, winRate: 60.4, pickRate: 31.2 }),
         mkItem('greater_crit', { avgMinute: 37, winRate: 58.9, pickRate: 24.5 }),
         mkItem('abyssal_blade', { avgMinute: 39, winRate: 61.2, pickRate: 18.6 }),
+      ],
+      situational: [
+        mkItem('nullifier', { avgMinute: 35, winRate: 60.4, pickRate: 31.2 }),
+        mkItem('black_king_bar', { avgMinute: 27, winRate: 54.2, pickRate: 29.4 }),
+        mkItem('monkey_king_bar', { avgMinute: 36, winRate: 57.4, pickRate: 14.2 }),
       ],
     };
     const immortalPath = {
@@ -265,9 +272,12 @@ export function buildMockDataset() {
           mkItem('ultimate_scepter', { avgMinute: 28, winRate: 57.3, pickRate: 38.0 }),
         ],
         late: [
+          mkItem('greater_crit', { avgMinute: 37, winRate: 58.9, pickRate: 24.5 }),
+          mkItem('butterfly', { avgMinute: 36, winRate: 59.6, pickRate: 16.4 }),
+        ],
+        situational: [
           mkItem('nullifier', { avgMinute: 35, winRate: 60.4, pickRate: 31.2 }),
           mkItem('black_king_bar', { avgMinute: 27, winRate: 54.2, pickRate: 29.4 }),
-          mkItem('greater_crit', { avgMinute: 37, winRate: 58.9, pickRate: 24.5 }),
         ],
       },
       skillKeys: ['W', 'E', 'W', 'Q', 'W', 'R', 'W', 'E', 'E', 'T', 'E', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'],
@@ -340,6 +350,10 @@ export function buildMockDataset() {
         mkItem('refresher', { avgMinute: 35, winRate: 61.3, pickRate: 31.4 }),
         mkItem('sheepstick', { avgMinute: 37, winRate: 60.1, pickRate: 24.0 }),
       ],
+      situational: [
+        mkItem('sphere', { avgMinute: 33, winRate: 54.8, pickRate: 12.1 }),
+        mkItem('shivas_guard', { avgMinute: 35, winRate: 56.9, pickRate: 14.3 }),
+      ],
     };
     const physPath = {
       id: 'immortal',
@@ -366,6 +380,10 @@ export function buildMockDataset() {
         late: [
           mkItem('hurricane_pike', { avgMinute: 27, winRate: 55.4, pickRate: 39.0 }),
           mkItem('butterfly', { avgMinute: 36, winRate: 59.9, pickRate: 22.1 }),
+        ],
+        situational: [
+          mkItem('monkey_king_bar', { avgMinute: 34, winRate: 56.5, pickRate: 15.8 }),
+          mkItem('manta', { avgMinute: 25, winRate: 54.9, pickRate: 13.4 }),
         ],
       },
       skillKeys: ['W', 'Q', 'W', 'Q', 'W', 'Q', 'W', 'E', 'E', 'T', 'R', 'R', 'E', 'E', 'T', 'Q', '+', 'R'],
@@ -414,6 +432,10 @@ export function buildMockDataset() {
         mkItem('satanic', { avgMinute: 37, winRate: 60.1, pickRate: 26.0 }),
         mkItem('refresher', { avgMinute: 40, winRate: 62.4, pickRate: 19.2 }),
       ],
+      situational: [
+        mkItem('monkey_king_bar', { avgMinute: 34, winRate: 56.2, pickRate: 18.4 }),
+        mkItem('sphere', { avgMinute: 33, winRate: 55.0, pickRate: 11.2 }),
+      ],
     };
     const maelPath = {
       id: 'stratz_maelstrom',
@@ -436,6 +458,10 @@ export function buildMockDataset() {
           mkItem('mjollnir', { avgMinute: 29, winRate: 57.1, pickRate: 34.2 }),
           mkItem('butterfly', { avgMinute: 35, winRate: 59.5, pickRate: 31.0 }),
           mkItem('satanic', { avgMinute: 37, winRate: 60.1, pickRate: 26.0 }),
+        ],
+        situational: [
+          mkItem('monkey_king_bar', { avgMinute: 34, winRate: 56.2, pickRate: 18.4 }),
+          mkItem('nullifier', { avgMinute: 36, winRate: 58.1, pickRate: 10.6 }),
         ],
       },
     };
@@ -479,7 +505,11 @@ export function buildMockDataset() {
       ],
       late: [
         mkItem('shivas_guard', { avgMinute: 32, winRate: 58.2, pickRate: 34.0 }),
+        mkItem('refresher', { avgMinute: 42, winRate: 61.0, pickRate: 14.2 }),
+      ],
+      situational: [
         mkItem('pipe', { avgMinute: 29, winRate: 56.0, pickRate: 24.5 }),
+        mkItem('sphere', { avgMinute: 34, winRate: 55.8, pickRate: 9.8 }),
       ],
     };
     heroes.push({
@@ -523,6 +553,10 @@ export function buildMockDataset() {
         mkItem('bloodthorn', { avgMinute: 34, winRate: 58.1, pickRate: 28.0 }),
         mkItem('sheepstick', { avgMinute: 36, winRate: 59.0, pickRate: 24.0 }),
       ],
+      situational: [
+        mkItem('glimmer_cape', { avgMinute: 26, winRate: 53.2, pickRate: 18.4 }),
+        mkItem('pipe', { avgMinute: 30, winRate: 55.4, pickRate: 12.1 }),
+      ],
     };
     heroes.push({
       id: 53,
@@ -563,9 +597,12 @@ export function buildMockDataset() {
         mkItem('aghanims_shard', { avgMinute: 21, winRate: 55.1, pickRate: 48.2 }),
       ],
       late: [
+        mkItem('ultimate_scepter', { avgMinute: 34, winRate: 58.8, pickRate: 24.0 }),
+        mkItem('octarine_core', { avgMinute: 41, winRate: 59.4, pickRate: 11.2 }),
+      ],
+      situational: [
         mkItem('blink', { avgMinute: 27, winRate: 56.4, pickRate: 36.0 }),
         mkItem('black_king_bar', { avgMinute: 32, winRate: 57.1, pickRate: 28.0 }),
-        mkItem('ultimate_scepter', { avgMinute: 34, winRate: 58.8, pickRate: 24.0 }),
       ],
     };
     heroes.push({

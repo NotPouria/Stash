@@ -28,6 +28,17 @@ function sortPhaseChronological(entries: ItemEntry[]): ItemEntry[] {
   });
 }
 
+function sortPhaseByRelevance(entries: ItemEntry[]): ItemEntry[] {
+  return [...entries].sort((a, b) => {
+    const pickDiff = (b.pickRate ?? 0) - (a.pickRate ?? 0);
+    if (pickDiff !== 0) return pickDiff;
+    const minA = typeof a.avgMinute === 'number' && a.avgMinute > 0 ? a.avgMinute : 999;
+    const minB = typeof b.avgMinute === 'number' && b.avgMinute > 0 ? b.avgMinute : 999;
+    if (minA !== minB) return minA - minB;
+    return a.cost - b.cost;
+  });
+}
+
 const ItemTile = memo(function ItemTile({
   item,
   showTiming = false,
@@ -146,12 +157,18 @@ export const ItemProgression = memo(function ItemProgression({
     0,
   );
 
+  const situationalItems = items.situational ?? [];
+
   const anyTips = useMemo(
     () =>
-      [...items.starting, ...items.early, ...items.core, ...items.late].some((i) =>
-        Boolean(i.tip),
-      ),
-    [items],
+      [
+        ...items.starting,
+        ...items.early,
+        ...items.core,
+        ...items.late,
+        ...situationalItems,
+      ].some((i) => Boolean(i.tip)),
+    [items, situationalItems],
   );
 
   const phases = useMemo<
@@ -191,12 +208,21 @@ export const ItemProgression = memo(function ItemProgression({
       {
         key: 'late',
         title: t.phaseLate,
-        subtitle: t.upgradesCounters,
+        subtitle: t.lateUpgrades,
         showTiming: true,
         entries: preserveOrder ? items.late : sortPhaseChronological(items.late),
       },
+      {
+        key: 'situational',
+        title: t.phaseSituational,
+        subtitle: t.situationalCounters,
+        showTiming: true,
+        entries: preserveOrder
+          ? situationalItems
+          : sortPhaseByRelevance(situationalItems),
+      },
     ],
-    [items, startingGold, preserveOrder, t],
+    [items, situationalItems, startingGold, preserveOrder, t],
   );
 
   const handleToggleItem = (phaseKey: keyof ItemPhases, itemKey: string, item: ItemEntry) => {
