@@ -371,6 +371,92 @@ const ARCHETYPE_DEFS = [
 
 const FLEX_ANCHOR_ITEMS = new Set(['black_king_bar', 'blink', 'aghanims_shard']);
 
+// Matchup-dependent defensive, utility, and counter items for STRATZ Situational section
+const STRATZ_SITUATIONAL_SLUGS = new Set([
+  'black_king_bar',
+  'sphere',
+  'lotus_orb',
+  'manta',
+  'cyclone',
+  'aeon_disk',
+  'ghost',
+  'glimmer_cape',
+  'force_staff',
+  'pavise',
+  'solar_crest',
+  'monkey_king_bar',
+  'nullifier',
+  'spirit_vessel',
+  'silver_edge',
+  'orchid',
+  'rod_of_atos',
+  'gungir',
+  'heavens_halberd',
+  'diffusal_blade',
+  'mage_slayer',
+  'pipe',
+  'crimson_guard',
+  'eternal_shroud',
+  'blade_mail',
+  'vanguard',
+  'mekansm',
+  'ancient_janggo',
+  'vladmir',
+  'holy_locket',
+  'aether_lens',
+  'blink',
+  'invis_sword',
+  'aghanims_shard',
+  'consecrated_wraps',
+  'bloodslinger',
+  'phylactery',
+  'mask_of_madness',
+  'armlet',
+  'echo_sabre',
+  'dragon_lance',
+  'witch_blade',
+  'desolator',
+]);
+
+// High-tier scaling & luxury late-game items for STRATZ Late Game section
+const STRATZ_LATE_LUXURY_SLUGS = new Set([
+  'abyssal_blade',
+  'assault',
+  'bloodstone',
+  'bloodthorn',
+  'boots_of_bearing',
+  'butterfly',
+  'crellas_crozier',
+  'dagon_5',
+  'devastator',
+  'disperser',
+  'ethereal_blade',
+  'greater_crit',
+  'guardian_greaves',
+  'harpoon',
+  'heart',
+  'hurricane_pike',
+  'hydras_breath',
+  'khanda',
+  'mjollnir',
+  'moon_shard',
+  'octarine_core',
+  'overwhelming_blink',
+  'radiance',
+  'rapier',
+  'refresher',
+  'satanic',
+  'sheepstick',
+  'shivas_guard',
+  'skadi',
+  'swift_blink',
+  'arcane_blink',
+  'travel_boots',
+  'travel_boots_2',
+  'ultimate_scepter',
+  'wind_waker',
+]);
+
 // Patch 7.38+ attribute overrides in case STRATZ hero constants lag behind Valve updates
 const HERO_ATTR_OVERRIDES = {
   furion: 'all',
@@ -1144,36 +1230,68 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
     return { corePicked, deferredUpgrades, rivalFarmCandidates };
   };
 
-  const pickLateItems = (basePool, deferredUpgrades, corePicked, usedIds) => {
+  const pickLateAndSituational = (basePool, deferredUpgrades, corePicked, usedIds) => {
     const coreCompIds = collectComponentTree(
       corePicked.map((x) => x.meta.id),
       itemMap,
     );
+    const deferredIds = new Set(deferredUpgrades.map((d) => d.meta.id));
     const orderedPool = [
       ...deferredUpgrades.sort((a, b) => b.share - a.share),
-      ...basePool.filter((x) => !deferredUpgrades.some((d) => d.meta.id === x.meta.id)),
+      ...basePool.filter((x) => !deferredIds.has(x.meta.id)),
     ];
 
     const latePicked = [];
-    const lateCompIds = new Set();
-    for (const cand of orderedPool) {
-      if (latePicked.length >= 6) break;
-      if (usedIds.has(cand.meta.id) || lateCompIds.has(cand.meta.id)) continue;
-      if (BOOT_SLUGS.has(cand.meta.shortName)) continue;
-      if (isPureComponentBlocked(cand)) continue;
-      // Do not show a sub-component of a Core item in Late (upgrades OF Core items ARE allowed!)
-      if (coreCompIds.has(cand.meta.id)) continue;
+    const situationalPicked = [];
+    const seenPostIds = new Set();
+    const postCompIds = new Set();
 
-      const candComps = collectComponentTree([cand.meta.id], itemMap);
-      for (let i = latePicked.length - 1; i >= 0; i -= 1) {
-        if (candComps.has(latePicked[i].meta.id) && latePicked[i].meta.cost < cand.meta.cost) {
-          latePicked.splice(i, 1);
+    const addUnique = (targetArr, cand, candComps) => {
+      for (let i = targetArr.length - 1; i >= 0; i -= 1) {
+        if (candComps.has(targetArr[i].meta.id) && targetArr[i].meta.cost < cand.meta.cost) {
+          targetArr.splice(i, 1);
         }
       }
-      latePicked.push(cand);
-      for (const id of candComps) lateCompIds.add(id);
+      targetArr.push(cand);
+      seenPostIds.add(cand.meta.id);
+      for (const id of candComps) postCompIds.add(id);
+    };
+
+    for (const cand of orderedPool) {
+      if (latePicked.length >= 5 && situationalPicked.length >= 6) break;
+      if (usedIds.has(cand.meta.id) || seenPostIds.has(cand.meta.id) || postCompIds.has(cand.meta.id)) {
+        continue;
+      }
+      if (BOOT_SLUGS.has(cand.meta.shortName) && !deferredIds.has(cand.meta.id)) continue;
+      if (isPureComponentBlocked(cand)) continue;
+      // Do not show a sub-component of a Core item in Late/Situational (upgrades OF Core items ARE allowed!)
+      if (coreCompIds.has(cand.meta.id)) continue;
+
+      const slug = cand.meta.shortName;
+      const isDeferred = deferredIds.has(cand.meta.id);
+      const isLateItem =
+        isDeferred ||
+        (!STRATZ_SITUATIONAL_SLUGS.has(slug) &&
+          (STRATZ_LATE_LUXURY_SLUGS.has(slug) ||
+            (cand.meta.cost >= 4200 && (cand.avgMinute ?? 0) >= 32) ||
+            (cand.meta.cost >= 3500 && (cand.avgMinute ?? 0) >= 35)));
+
+      const candComps = collectComponentTree([cand.meta.id], itemMap);
+      if (isLateItem) {
+        if (latePicked.length < 5) {
+          addUnique(latePicked, cand, candComps);
+        }
+      } else if (situationalPicked.length < 6) {
+        addUnique(situationalPicked, cand, candComps);
+      }
     }
-    return latePicked.map(toItemEntry).sort(sortByTiming);
+
+    return {
+      late: latePicked.map(toItemEntry).sort(sortByTiming),
+      situational: situationalPicked
+        .map(toItemEntry)
+        .sort((a, b) => (b.pickRate ?? 0) - (a.pickRate ?? 0) || (a.avgMinute ?? 99) - (b.avgMinute ?? 99)),
+    };
   };
 
   const buildStandardPhases = (bootRow) => {
@@ -1273,13 +1391,18 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
     }
     coreEntries.sort(sortByTiming);
 
-    const latePool = candidates
+    const postCorePool = candidates
       .filter((x) => !usedIds.has(x.meta.id) && x.meta.cost >= 1400)
       .sort((a, b) => b.share - a.share);
-    const late = pickLateItems(latePool, deferredUpgrades, corePicked, usedIds);
+    const { late, situational } = pickLateAndSituational(
+      postCorePool,
+      deferredUpgrades,
+      corePicked,
+      usedIds,
+    );
 
     return {
-      items: { starting, early, core: coreEntries, late },
+      items: { starting, early, core: coreEntries, late, situational },
       corePicked,
       rivalFarmCandidates,
     };
@@ -1343,10 +1466,15 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
       rUsed.add(c.meta.id);
       return toItemEntry(c);
     });
-    const rLatePool = candidates
+    const rPostPool = candidates
       .filter((x) => !rUsed.has(x.meta.id) && !forbid.has(x.meta.shortName) && x.meta.cost >= 1400)
       .sort((a, b) => b.share - a.share);
-    const rLate = pickLateItems(rLatePool, rDeferred, rCorePicked, rUsed);
+    const { late: rLate, situational: rSituational } = pickLateAndSituational(
+      rPostPool,
+      rDeferred,
+      rCorePicked,
+      rUsed,
+    );
 
     altCandidates.push({
       score: rival.share + 0.5,
@@ -1365,6 +1493,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           early: standardItems.early,
           core: rCore,
           late: rLate,
+          situational: rSituational,
         },
       },
     });
@@ -1444,20 +1573,25 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
     earlyAlt.sort(sortByTiming);
 
     const altUsed = new Set([...coreIdSet, ...earlyAlt.map((e) => e.id)]);
-    const lateAltPool = candidates
+    const postAltPool = candidates
       .filter(
         (c) =>
           !altUsed.has(c.meta.id) &&
           !BOOT_SLUGS.has(c.meta.shortName) &&
           c.meta.cost >= 1400 &&
-          (arch.items.has(c.meta.shortName) || c.share >= 0.12),
+          (arch.items.has(c.meta.shortName) || c.share >= 0.08),
       )
       .sort((a, b) => {
         const aHit = arch.items.has(a.meta.shortName) ? 1 : 0;
         const bHit = arch.items.has(b.meta.shortName) ? 1 : 0;
-        return bHit - aHit || b.winRate - a.winRate;
+        return bHit - aHit || b.share - a.share;
       });
-    const lateAlt = pickLateItems(lateAltPool, archDeferred, archPicked, altUsed);
+    const { late: lateAlt, situational: situationalAlt } = pickLateAndSituational(
+      postAltPool,
+      archDeferred,
+      archPicked,
+      altUsed,
+    );
 
     const score = distinctMatches.slice(0, 3).reduce((s, c) => s + c.share, 0);
     const estWr = round1(
@@ -1491,6 +1625,7 @@ function normalizeItemsAndPaths(startRows, bootRows, fullRows, posMatches, posWi
           early: earlyAlt,
           core: coreSorted,
           late: lateAlt,
+          situational: situationalAlt,
         },
       },
     });
@@ -1885,6 +2020,9 @@ function convertGuideToBuildPath({
   const late = (guide.phases.late ?? [])
     .map((slug) => resolveItem(slug, { includeStats: true }))
     .filter(Boolean);
+  const situational = (guide.phases.situational ?? [])
+    .map((slug) => resolveItem(slug, { includeStats: true }))
+    .filter(Boolean);
 
   if (core.length === 0 && early.length === 0) return null;
 
@@ -1960,6 +2098,7 @@ function convertGuideToBuildPath({
       early,
       core,
       late,
+      situational,
     },
     ...(skillOrder ? { skillOrder } : {}),
     ...(talents ? { talents } : {}),
