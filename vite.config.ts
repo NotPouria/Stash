@@ -24,8 +24,8 @@ export default defineConfig({
                 'Fast offline-first Dota 2 hero builds, item progression, skill orders, and matchup notes.',
               display: 'standalone',
               orientation: 'portrait',
-              background_color: '#050608',
-              theme_color: '#050608',
+              background_color: '#090607',
+              theme_color: '#090607',
               start_url: './',
               scope: './',
               icons: [

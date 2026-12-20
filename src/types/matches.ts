@@ -111,6 +111,15 @@ export interface PinnedPlayer {
   pinnedAt: string;
 }
 
+export interface OpenDotaPlayerHeroStat {
+  hero_id: number;
+  games: number;
+  win: number;
+  last_played: number;
+}
+
+export type MatchPosterStyle = 'broadcast' | 'story';
+
 export interface CachedMatchEntry {
   matchId: number;
   radiantWin: boolean;

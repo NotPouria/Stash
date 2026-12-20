@@ -4,12 +4,12 @@ const config: CapacitorConfig = {
   appId: 'io.github.notpouria.stash',
   appName: 'Stash',
   webDir: 'dist',
-  backgroundColor: '#050608',
+  backgroundColor: '#090607',
   server: {
     androidScheme: 'https',
   },
   android: {
-    backgroundColor: '#050608',
+    backgroundColor: '#090607',
   },
   plugins: {
     SystemBars: {

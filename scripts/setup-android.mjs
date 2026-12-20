@@ -88,7 +88,7 @@ function configureDarkThemeResources() {
     path.join(RES_DIR, 'values', 'ic_launcher_background.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#050608</color>
+    <color name="ic_launcher_background">#090607</color>
 </resources>
 `,
   );
@@ -97,9 +97,9 @@ function configureDarkThemeResources() {
     path.join(RES_DIR, 'values', 'colors.xml'),
     `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#050608</color>
-    <color name="colorPrimaryDark">#050608</color>
-    <color name="colorAccent">#E5B552</color>
+    <color name="colorPrimary">#090607</color>
+    <color name="colorPrimaryDark">#090607</color>
+    <color name="colorAccent">#EF4444</color>
 </resources>
 `,
   );
@@ -112,9 +112,9 @@ function configureDarkThemeResources() {
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
-        <item name="android:windowBackground">#050608</item>
-        <item name="android:statusBarColor">#050608</item>
-        <item name="android:navigationBarColor">#050608</item>
+        <item name="android:windowBackground">#090607</item>
+        <item name="android:statusBarColor">#090607</item>
+        <item name="android:navigationBarColor">#090607</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
@@ -122,26 +122,26 @@ function configureDarkThemeResources() {
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:windowBackground">#050608</item>
-        <item name="android:statusBarColor">#050608</item>
-        <item name="android:navigationBarColor">#050608</item>
+        <item name="android:windowBackground">#090607</item>
+        <item name="android:statusBarColor">#090607</item>
+        <item name="android:navigationBarColor">#090607</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#050608</item>
+        <item name="windowSplashScreenBackground">#090607</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <item name="android:windowBackground">#050608</item>
-        <item name="android:statusBarColor">#050608</item>
-        <item name="android:navigationBarColor">#050608</item>
+        <item name="android:windowBackground">#090607</item>
+        <item name="android:statusBarColor">#090607</item>
+        <item name="android:navigationBarColor">#090607</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
 `,
   );
 
-  console.log('Configured AMOLED #050608 theme, splash screen, and system bar resources.');
+  console.log('Configured Crimson Aegis #090607 theme, splash screen, and system bar resources.');
 }
 
 function installNativeIconCache() {

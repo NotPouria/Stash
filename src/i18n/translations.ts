@@ -20,9 +20,14 @@ export interface Translations {
   cachedSuffix: (syncLabel: string) => string;
   refresh: string;
   refreshAria: string;
+  tabHome: string;
   tabHeroes: string;
   tabTierList: string;
   tabMatches: string;
+  favoriteAddAria: string;
+  favoriteRemoveAria: string;
+  toastFavAdded: (name: string) => string;
+  toastFavRemoved: (name: string) => string;
   toastSynced: string;
   toastOfflineCache: string;
 
@@ -56,6 +61,61 @@ export interface Translations {
   bracketShortLabels: Record<RankBracketKey, string>;
   bracketFullLabels: Record<RankBracketKey, string>;
   tierBadgeTitle: (tier: TierRank, rank: number, bracketLabel: string) => string;
+  topMetaSpotlight: string;
+  heroCountPill: (count: number) => string;
+  hotInPatch: (patch: string) => string;
+  seeTierList: string;
+  colHero: string;
+  colTier: string;
+  colWinRate: string;
+  colPick: string;
+  viewListAria: string;
+  viewGridAria: string;
+  tierViewGridAria: string;
+  tierViewListAria: string;
+  matrixHint: string;
+
+  // Personalized Home
+  homeConnectTitle: string;
+  homeConnectDesc: string;
+  homeConnectPlaceholder: string;
+  homeConnectBtn: string;
+  homeSwitchAccount: string;
+  homeDisconnectAccount: string;
+  homeRecentRecord: (wins: number, losses: number) => string;
+  homeLast20Wr: string;
+  homeFavoritesTitle: string;
+  homeAddHeroBtn: string;
+  homeEditFavorites: string;
+  homeDoneEditing: string;
+  homeFavoritesEmptyTitle: string;
+  homeFavoritesEmptyDesc: string;
+  homePickFavoritesBtn: string;
+  homeMostPlayedTitle: string;
+  homeMostPlayedHint: string;
+  homePinHeroBtn: string;
+  homePinnedBadge: string;
+  homeMyStatsBadge: (games: number, wrPct: string) => string;
+  homeSearchHeroModalTitle: string;
+  homeSearchHeroPlaceholder: string;
+  homeLatestMatchLabel: string;
+  homeViewAllMatches: string;
+
+  // Matches Account-First & Poster Styles
+  matchesSetupTitle: string;
+  matchesSetupDesc: string;
+  matchesSetupPlaceholder: string;
+  matchesSetupBtn: string;
+  matchesSearchToggleBtn: string;
+  matchesLookupTitle: string;
+  matchesBackToMineBtn: string;
+  matchesSetAsMineBtn: string;
+  matchesViewingOtherLabel: string;
+  matchesAutoUpdating: string;
+  posterStyleBroadcast: string;
+  posterStyleStory: string;
+  posterSelectPlayerLabel: string;
+  posterStoryHint: string;
 
   // Positions & Attributes
   positions: Record<PositionId, { label: string; shortLabel: string; tag: string }>;
@@ -98,6 +158,15 @@ export interface Translations {
   phaseCore: string;
   phaseLate: string;
   phaseSituational: string;
+  phaseRailShort: {
+    starting: string;
+    early: string;
+    core: string;
+    late: string;
+    situational: string;
+  };
+  maxOrderLabel: string;
+  fullSkillTreeBtn: string;
   startingTotalGold: (formattedGold: string) => string;
   laneOpen: string;
   guideOrderLtr: string;
@@ -203,6 +272,9 @@ export interface Translations {
   // Settings Modal
   settingsTitle: string;
   closeSettings: string;
+  themeTitle: string;
+  themeHint: string;
+  themeDefaultBadge: string;
   languageTitle: string;
   languageHint: string;
   langEnglish: string;
@@ -254,9 +326,14 @@ const EN: Translations = {
   cachedSuffix: (syncLabel) => `${syncLabel} (Cached)`,
   refresh: 'Refresh',
   refreshAria: 'Refresh build data',
+  tabHome: 'Home',
   tabHeroes: 'Heroes',
   tabTierList: 'Tier List',
   tabMatches: 'Matches',
+  favoriteAddAria: 'Add to favorite heroes',
+  favoriteRemoveAria: 'Remove from favorite heroes',
+  toastFavAdded: (name) => `${name} added to Favorites`,
+  toastFavRemoved: (name) => `${name} removed from Favorites`,
   toastSynced: 'Builds synced',
   toastOfflineCache: 'Offline — showing cached builds',
 
@@ -306,6 +383,62 @@ const EN: Translations = {
   },
   tierBadgeTitle: (tier, rank, bracketLabel) =>
     `Tier ${tier} (#${rank}) in ${bracketLabel}`,
+  topMetaSpotlight: 'Top Meta Picks',
+  heroCountPill: (count) => `${count} heroes`,
+  hotInPatch: (patch) => `Meta Movers · ${patch}`,
+  seeTierList: 'Tier List',
+  colHero: 'Hero',
+  colTier: 'Tier',
+  colWinRate: 'Win Rate',
+  colPick: 'Pick',
+  viewListAria: 'List view',
+  viewGridAria: 'Compact grid view',
+  tierViewGridAria: 'Tier list view',
+  tierViewListAria: 'Categorized list view',
+  matrixHint: 'Tap ability for tip · tap level for detail',
+
+  homeConnectTitle: 'Connect Your Dota 2 Profile',
+  homeConnectDesc:
+    'Enter your Friend ID or in-game name once to sync your rank, recent win rate, and most-played heroes automatically.',
+  homeConnectPlaceholder: 'Friend ID or Dota 2 name...',
+  homeConnectBtn: 'Connect',
+  homeSwitchAccount: 'Change',
+  homeDisconnectAccount: 'Unlink',
+  homeRecentRecord: (w, l) => `${w}W – ${l}L`,
+  homeLast20Wr: 'Last 20',
+  homeFavoritesTitle: 'Favorite Heroes',
+  homeAddHeroBtn: 'Add Hero',
+  homeEditFavorites: 'Edit',
+  homeDoneEditing: 'Done',
+  homeFavoritesEmptyTitle: 'Build Your Personal Hero Pool',
+  homeFavoritesEmptyDesc:
+    'Pin the heroes you play most for 1-tap access to their live builds, win rates, and tier rankings right when you open Stash.',
+  homePickFavoritesBtn: 'Pick Favorite Heroes',
+  homeMostPlayedTitle: 'Your Most Played',
+  homeMostPlayedHint: 'Tap + to pin to your pool',
+  homePinHeroBtn: 'Pin',
+  homePinnedBadge: 'Pinned',
+  homeMyStatsBadge: (games, wrPct) => `${games}g · ${wrPct}`,
+  homeSearchHeroModalTitle: 'Manage Favorite Heroes',
+  homeSearchHeroPlaceholder: 'Search hero or AM, PA, QoP, Bara...',
+  homeLatestMatchLabel: 'Latest Match',
+  homeViewAllMatches: 'All Matches',
+
+  matchesSetupTitle: 'Link Your Dota 2 Account',
+  matchesSetupDesc:
+    'Enter your Friend ID or in-game name once — from then on, opening Matches automatically refreshes your latest games.',
+  matchesSetupPlaceholder: 'Your Friend ID or Dota 2 name...',
+  matchesSetupBtn: 'Save & Load',
+  matchesSearchToggleBtn: 'Search',
+  matchesLookupTitle: 'Look Up Match ID or Another Player',
+  matchesBackToMineBtn: 'Back to My Matches',
+  matchesSetAsMineBtn: 'Set as Mine',
+  matchesViewingOtherLabel: 'Viewing another player',
+  matchesAutoUpdating: 'Syncing...',
+  posterStyleBroadcast: 'Broadcast 16:9',
+  posterStyleStory: 'Story 9:16',
+  posterSelectPlayerLabel: 'Spotlight Player',
+  posterStoryHint: 'Vertical 9:16 Instagram Story card — tap any player above to spotlight them.',
 
   positions: {
     1: { label: 'Carry', shortLabel: 'Pos 1', tag: 'P1' },
@@ -368,6 +501,15 @@ const EN: Translations = {
   phaseCore: 'Mid Game / Core',
   phaseLate: 'Late Game',
   phaseSituational: 'Situational',
+  phaseRailShort: {
+    starting: 'START',
+    early: 'EARLY',
+    core: 'CORE',
+    late: 'LATE',
+    situational: 'SIT.',
+  },
+  maxOrderLabel: 'Max Order',
+  fullSkillTreeBtn: 'Lv 1–18',
   startingTotalGold: (gold) => `${gold}g total`,
   laneOpen: 'Lane open',
   guideOrderLtr: 'Guide order · left → right',
@@ -473,6 +615,9 @@ const EN: Translations = {
 
   settingsTitle: 'Stash Settings & Backup',
   closeSettings: 'Close settings',
+  themeTitle: 'Appearance Theme',
+  themeHint: 'Choose your favorite look — saved offline on this device.',
+  themeDefaultBadge: 'Default',
   languageTitle: 'Language / زبان برنامه',
   languageHint:
     'Switch the app and guide tips between English and Persian anytime — works offline.',
@@ -533,9 +678,14 @@ const FA: Translations = {
   cachedSuffix: (syncLabel) => `${syncLabel} (ذخیره‌شده)`,
   refresh: 'بروزرسانی',
   refreshAria: 'بروزرسانی بیلدها',
+  tabHome: 'خانه',
   tabHeroes: 'هیروها',
   tabTierList: 'تیر لیست',
   tabMatches: 'مسابقه‌ها',
+  favoriteAddAria: 'افزودن به هیروهای محبوب',
+  favoriteRemoveAria: 'حذف از هیروهای محبوب',
+  toastFavAdded: (name) => `${name} به هیروهای محبوب اضافه شد`,
+  toastFavRemoved: (name) => `${name} از هیروهای محبوب حذف شد`,
   toastSynced: 'بیلدها بروزرسانی شدند',
   toastOfflineCache: 'آفلاین — نمایش بیلدهای ذخیره‌شده',
 
@@ -586,6 +736,62 @@ const FA: Translations = {
   },
   tierBadgeTitle: (tier, rank, bracketLabel) =>
     `تایر ${tier} (رتبه #${rank}) در ${bracketLabel}`,
+  topMetaSpotlight: 'برترین‌های متا',
+  heroCountPill: (count) => `${count} هیرو`,
+  hotInPatch: (patch) => `داغ‌ترین‌های پچ ${patch}`,
+  seeTierList: 'تیر لیست',
+  colHero: 'هیرو',
+  colTier: 'تایر',
+  colWinRate: 'نرخ برد',
+  colPick: 'پیک',
+  viewListAria: 'نمایش لیستی',
+  viewGridAria: 'نمایش شبکه‌ای فشرده',
+  tierViewGridAria: 'نمای تیر لیست',
+  tierViewListAria: 'نمای لیستی دسته‌بندی‌شده',
+  matrixHint: 'برای نکته روی آیکون اسکیل لمس کنید',
+
+  homeConnectTitle: 'اتصال پروفایل دوتا ۲ شما',
+  homeConnectDesc:
+    'یک بار آیدی فرند یا نام داخل بازی را وارد کنید تا رنک، نرخ برد اخیر و هیروهای پرکاربردتان همیشه خودکار نمایش داده شود.',
+  homeConnectPlaceholder: 'آیدی فرند یا نام بازیکن...',
+  homeConnectBtn: 'اتصال',
+  homeSwitchAccount: 'تغییر اکانت',
+  homeDisconnectAccount: 'قطع اتصال',
+  homeRecentRecord: (w, l) => `${w} برد – ${l} باخت`,
+  homeLast20Wr: '۲۰ بازی اخیر',
+  homeFavoritesTitle: 'هیروهای محبوب من',
+  homeAddHeroBtn: 'افزودن هیرو',
+  homeEditFavorites: 'ویرایش',
+  homeDoneEditing: 'انجام شد',
+  homeFavoritesEmptyTitle: 'لیست هیروهای محبوب خودت را بساز',
+  homeFavoritesEmptyDesc:
+    'هیروهایی که بیشتر بازی می‌کنی اینجا اضافه کن تا هر وقت Stash را باز می‌کنی با یک لمس مستقیم وارد بیلدشان شوی.',
+  homePickFavoritesBtn: 'انتخاب هیروهای محبوب',
+  homeMostPlayedTitle: 'پربازی‌ترین هیروهای شما',
+  homeMostPlayedHint: 'برای افزودن به محبوب‌ها + بزنید',
+  homePinHeroBtn: 'افزودن',
+  homePinnedBadge: 'محبوب',
+  homeMyStatsBadge: (games, wrPct) => `${games} بازی · ${wrPct}`,
+  homeSearchHeroModalTitle: 'مدیریت هیروهای محبوب',
+  homeSearchHeroPlaceholder: 'جستجوی هیرو... مثلاً AM، ریکی، PA',
+  homeLatestMatchLabel: 'آخرین مسابقه',
+  homeViewAllMatches: 'همه مسابقه‌ها',
+
+  matchesSetupTitle: 'اتصال اکانت دوتا ۲',
+  matchesSetupDesc:
+    'فقط یک بار آیدی فرند یا نام خود را وارد کنید؛ از این به بعد هر وقت وارد تب مسابقه‌ها شوید، آخرین بازی‌هایتان خودکار بروزرسانی می‌شود.',
+  matchesSetupPlaceholder: 'آیدی فرند یا نام شما در دوتا ۲...',
+  matchesSetupBtn: 'ذخیره و نمایش',
+  matchesSearchToggleBtn: 'جستجو',
+  matchesLookupTitle: 'جستجوی شماره مچ یا بازیکن دیگر',
+  matchesBackToMineBtn: 'بازگشت به بازی‌های خودم',
+  matchesSetAsMineBtn: 'تنظیم به عنوان اکانت من',
+  matchesViewingOtherLabel: 'در حال مشاهده بازیکن دیگر',
+  matchesAutoUpdating: 'بروزرسانی...',
+  posterStyleBroadcast: 'پخش زنده ۱۶:۹',
+  posterStyleStory: 'استوری ۹:۱۶',
+  posterSelectPlayerLabel: 'بازیکن محور استوری',
+  posterStoryHint: 'کارت عمودی ۹:۱۶ مخصوص استوری اینستاگرام — می‌توانید هر بازیکنی را از بالا انتخاب کنید.',
 
   positions: {
     1: { label: 'کری', shortLabel: 'Pos 1', tag: 'P1' },
@@ -648,6 +854,15 @@ const FA: Translations = {
   phaseCore: 'آیتم‌های اصلی (Core)',
   phaseLate: 'اواخر بازی (Late Game)',
   phaseSituational: 'موقعیتی (Situational)',
+  phaseRailShort: {
+    starting: 'شروع',
+    early: 'اوایل',
+    core: 'اصلی',
+    late: 'اواخر',
+    situational: 'موقعیتی',
+  },
+  maxOrderLabel: 'اولویت لول',
+  fullSkillTreeBtn: 'لول ۱ تا ۱۸',
   startingTotalGold: (gold) => `مجموع ${gold} طلا`,
   laneOpen: 'شروع لین',
   guideOrderLtr: 'ترتیب راهنما · چپ به راست',
@@ -753,6 +968,9 @@ const FA: Translations = {
 
   settingsTitle: 'تنظیمات و پشتیبان‌گیری',
   closeSettings: 'بستن تنظیمات',
+  themeTitle: 'تم ظاهری برنامه',
+  themeHint: 'هر زمان می‌توانید تم را عوض کنید — به‌صورت آفلاین روی گوشی ذخیره می‌شود.',
+  themeDefaultBadge: 'پیش‌فرض',
   languageTitle: 'زبان برنامه / Language',
   languageHint:
     'هر زمان می‌توانید زبان برنامه و نکات راهنماها را بین انگلیسی و فارسی عوض کنید — کاملاً آفلاین.',

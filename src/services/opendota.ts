@@ -6,6 +6,7 @@ import type {
   OpenDotaHeroMeta,
   OpenDotaMatchDetail,
   OpenDotaMatchPlayer,
+  OpenDotaPlayerHeroStat,
   OpenDotaPlayerProfile,
   OpenDotaPlayerSearchResult,
   OpenDotaRecentMatch,
@@ -25,6 +26,7 @@ export const DOTA_MINIMAP_RAW_URL =
 const PINNED_PLAYER_KEY = 'stash_pinned_player_v1';
 const CACHED_MATCHES_KEY = 'stash_cached_matches_v1';
 const CACHED_RECENT_KEY = 'stash_cached_recent_v1';
+const CACHED_PLAYER_HEROES_KEY = 'stash_cached_player_heroes_v1';
 const CONSTANTS_CACHE_KEY = 'stash_opendota_constants_v1';
 const CONSTANTS_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const MAX_CACHED_MATCHES = 12;
@@ -557,6 +559,74 @@ function readCachedPlayerBundle(accountId?: number): LoadedPlayerBundle | null {
 
 export function getLastCachedPlayerBundle(): LoadedPlayerBundle | null {
   return readCachedPlayerBundle();
+}
+
+interface StoredPlayerHeroesPayload {
+  accountId: number;
+  heroes: OpenDotaPlayerHeroStat[];
+  savedAt: number;
+}
+
+export function getCachedPlayerHeroStats(
+  accountId: number,
+): OpenDotaPlayerHeroStat[] {
+  try {
+    const raw = window.localStorage.getItem(CACHED_PLAYER_HEROES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as StoredPlayerHeroesPayload;
+    if (parsed?.accountId !== accountId || !Array.isArray(parsed.heroes)) {
+      return [];
+    }
+    return parsed.heroes;
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPlayerHeroStats(
+  accountId: number,
+): Promise<OpenDotaPlayerHeroStat[]> {
+  try {
+    const res = await fetch(`${OPENDOTA_API}/players/${accountId}/heroes`);
+    if (!res.ok) {
+      throw new Error(`OpenDota player heroes failed (${res.status})`);
+    }
+    const raw = (await res.json()) as Array<{
+      hero_id?: number | string;
+      games?: number;
+      win?: number;
+      last_played?: number;
+    }>;
+    const list: OpenDotaPlayerHeroStat[] = Array.isArray(raw)
+      ? raw
+          .map((item) => ({
+            hero_id: Number(item.hero_id),
+            games: Number(item.games) || 0,
+            win: Number(item.win) || 0,
+            last_played: Number(item.last_played) || 0,
+          }))
+          .filter((item) => Number.isFinite(item.hero_id) && item.games > 0)
+          .sort((a, b) => b.games - a.games || b.win - a.win)
+          .slice(0, 60)
+      : [];
+
+    try {
+      const payload: StoredPlayerHeroesPayload = {
+        accountId,
+        heroes: list,
+        savedAt: Date.now(),
+      };
+      window.localStorage.setItem(
+        CACHED_PLAYER_HEROES_KEY,
+        JSON.stringify(payload),
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+    return list;
+  } catch {
+    return getCachedPlayerHeroStats(accountId);
+  }
 }
 
 export async function fetchPlayerProfileAndMatches(
