@@ -3,6 +3,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Header, type HomeTab } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
+import { MatchesView } from './components/MatchesView';
 import {
   SearchAndFilterBar,
   type AttributeFilterValue,
@@ -44,6 +45,7 @@ interface HashRoute {
   heroPos: PositionId | null;
   tab: HomeTab;
   tierRole: PositionId | null;
+  matchId: number | null;
 }
 
 function parsePosition(raw?: string): PositionId | null {
@@ -60,6 +62,26 @@ function parseHashRoute(): HashRoute {
       heroPos: parsePosition(heroMatch[2]),
       tab: 'heroes',
       tierRole: null,
+      matchId: null,
+    };
+  }
+  const matchDetail = hash.match(/^#match\/(\d{5,14})$/i);
+  if (matchDetail) {
+    return {
+      heroSlug: null,
+      heroPos: null,
+      tab: 'matches',
+      tierRole: null,
+      matchId: Number(matchDetail[1]),
+    };
+  }
+  if (/^#matches$/i.test(hash)) {
+    return {
+      heroSlug: null,
+      heroPos: null,
+      tab: 'matches',
+      tierRole: null,
+      matchId: null,
     };
   }
   const tierMatch = hash.match(/^#tiers(?:\/([1-5]))?$/i);
@@ -69,9 +91,16 @@ function parseHashRoute(): HashRoute {
       heroPos: null,
       tab: 'tiers',
       tierRole: parsePosition(tierMatch[1]),
+      matchId: null,
     };
   }
-  return { heroSlug: null, heroPos: null, tab: 'heroes', tierRole: null };
+  return {
+    heroSlug: null,
+    heroPos: null,
+    tab: 'heroes',
+    tierRole: null,
+    matchId: null,
+  };
 }
 
 const SORT_CYCLE: TierSortMode[] = ['meta', 'winRate', 'pickRate'];
@@ -104,6 +133,9 @@ export default function App() {
   );
   const [selectedPosOverride, setSelectedPosOverride] =
     useState<PositionId | null>(initialRoute.heroPos);
+  const [selectedMatchId, setSelectedMatchId] = useState<number | null>(
+    initialRoute.matchId,
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -112,6 +144,7 @@ export default function App() {
       const next = parseHashRoute();
       setSelectedSlug(next.heroSlug);
       setSelectedPosOverride(next.heroPos);
+      setSelectedMatchId(next.matchId);
       if (!next.heroSlug) {
         setHomeTab(next.tab);
         if (next.tierRole) {
@@ -195,6 +228,12 @@ export default function App() {
         '',
         `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
       );
+    } else if (homeTab === 'matches') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#matches`,
+      );
     } else if (window.location.hash) {
       window.history.replaceState(
         null,
@@ -207,11 +246,18 @@ export default function App() {
   const handleChangeHomeTab = useCallback(
     (tab: HomeTab) => {
       setHomeTab(tab);
+      setSelectedMatchId(null);
       if (tab === 'tiers') {
         window.history.replaceState(
           null,
           '',
           `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
+        );
+      } else if (tab === 'matches') {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}#matches`,
         );
       } else {
         window.history.replaceState(
@@ -224,6 +270,16 @@ export default function App() {
     },
     [tierRole],
   );
+
+  const handleActiveMatchChange = useCallback((matchId: number | null) => {
+    setSelectedMatchId(matchId);
+    const targetHash = matchId ? `#match/${matchId}` : '#matches';
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${targetHash}`,
+    );
+  }, []);
 
   const handleSelectTierBracket = useCallback((bracket: RankBracketKey) => {
     setTierBracket(bracket);
@@ -267,22 +323,35 @@ export default function App() {
   const backNavStateRef = useRef({
     settingsOpen,
     selectedSlug,
+    selectedMatchId,
     homeTab,
     query,
     handleBack,
     handleChangeHomeTab,
+    handleActiveMatchChange,
   });
 
   useEffect(() => {
     backNavStateRef.current = {
       settingsOpen,
       selectedSlug,
+      selectedMatchId,
       homeTab,
       query,
       handleBack,
       handleChangeHomeTab,
+      handleActiveMatchChange,
     };
-  }, [settingsOpen, selectedSlug, homeTab, query, handleBack, handleChangeHomeTab]);
+  }, [
+    settingsOpen,
+    selectedSlug,
+    selectedMatchId,
+    homeTab,
+    query,
+    handleBack,
+    handleChangeHomeTab,
+    handleActiveMatchChange,
+  ]);
 
   // Native Android hardware/gesture Back button navigation
   useEffect(() => {
@@ -300,7 +369,11 @@ export default function App() {
         state.handleBack();
         return;
       }
-      if (state.homeTab === 'tiers') {
+      if (state.selectedMatchId) {
+        state.handleActiveMatchChange(null);
+        return;
+      }
+      if (state.homeTab === 'tiers' || state.homeTab === 'matches') {
         state.handleChangeHomeTab('heroes');
         return;
       }
@@ -409,6 +482,14 @@ export default function App() {
             note={getNote(selectedHero.id)}
             onChangeNote={(text) => updateNote(selectedHero.id, text)}
             onSelectHeroSlug={handleSelectHeroSlug}
+          />
+        ) : homeTab === 'matches' ? (
+          <MatchesView
+            datasetHeroes={data?.heroes}
+            initialMatchId={selectedMatchId}
+            online={online}
+            onActiveMatchChange={handleActiveMatchChange}
+            onToast={setToast}
           />
         ) : homeTab === 'tiers' && activeTierList && data ? (
           <TierListView

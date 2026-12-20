@@ -89,6 +89,20 @@ export default defineConfig({
                     },
                   },
                 },
+                {
+                  urlPattern: /^https:\/\/wsrv\.nl\/\?.*/i,
+                  handler: 'CacheFirst',
+                  options: {
+                    cacheName: 'stash-poster-proxy-images',
+                    expiration: {
+                      maxEntries: 600,
+                      maxAgeSeconds: 60 * 60 * 24 * 30,
+                    },
+                    cacheableResponse: {
+                      statuses: [0, 200],
+                    },
+                  },
+                },
               ],
             },
           }),

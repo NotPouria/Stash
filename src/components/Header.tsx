@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   DownloadCloud,
+  History,
   Languages,
   LayoutGrid,
   RefreshCw,
@@ -17,7 +18,7 @@ import { formatRelativeTimeLocalized } from '../i18n/translations';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
 
-export type HomeTab = 'heroes' | 'tiers';
+export type HomeTab = 'heroes' | 'tiers' | 'matches';
 
 interface HeaderProps {
   selectedHero: HeroBuild | null;
@@ -188,7 +189,7 @@ export function Header({
           <div
             role="tablist"
             aria-label="Main view"
-            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0D0F14] border border-white/[0.07]"
+            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0D0F14] border border-white/[0.07]"
           >
             <button
               type="button"
@@ -201,8 +202,8 @@ export function Header({
                   : 'text-[#98A2B3] hover:text-[#F4F6FA] border border-transparent'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>{t.tabHeroes}</span>
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.tabHeroes}</span>
             </button>
             <button
               type="button"
@@ -215,8 +216,22 @@ export function Header({
                   : 'text-[#98A2B3] hover:text-[#F4F6FA] border border-transparent'
               }`}
             >
-              <Trophy className="w-3.5 h-3.5" />
-              <span>{t.tabTierList}</span>
+              <Trophy className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.tabTierList}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeTab === 'matches'}
+              onClick={() => onChangeHomeTab('matches')}
+              className={`h-8 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-[0.98] ${
+                homeTab === 'matches'
+                  ? 'bg-[#38BDF8]/16 text-[#7DD3FC] border border-[#38BDF8]/45 shadow-sm'
+                  : 'text-[#98A2B3] hover:text-[#F4F6FA] border border-transparent'
+              }`}
+            >
+              <History className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.tabMatches}</span>
             </button>
           </div>
         </div>

@@ -22,6 +22,7 @@ export interface Translations {
   refreshAria: string;
   tabHeroes: string;
   tabTierList: string;
+  tabMatches: string;
   toastSynced: string;
   toastOfflineCache: string;
 
@@ -152,6 +153,53 @@ export interface Translations {
   notesAutoSaveHint: string;
   clearNote: string;
 
+  // Matches & Poster
+  matchSearchPlaceholder: string;
+  matchSearchAria: string;
+  matchSearchBtn: string;
+  detectedMatchId: (id: number) => string;
+  detectedFriendId: (id: number) => string;
+  tryAsMatchId: string;
+  tryAsFriendId: string;
+  loadDemoMatchBtn: string;
+  pinMyIdBtn: string;
+  unpinMyIdBtn: string;
+  pinnedIdToast: string;
+  unpinnedIdToast: string;
+  exportCsvBtn: string;
+  csvExportedToast: (count: number) => string;
+  csvCopiedToast: string;
+  exportFailedToast: string;
+  playerResultsTitle: (count: number) => string;
+  noPlayersFound: (query: string) => string;
+  recentMatchesTitle: (count: number) => string;
+  tapMatchForPoster: string;
+  matchWinLabel: string;
+  matchLossLabel: string;
+  noPublicMatchesTitle: string;
+  noPublicMatchesHint: string;
+  exposePublicDataSteps: string;
+  cachedMatchesTitle: string;
+  availableOfflineLabel: string;
+  matchesEmptyTitle: string;
+  matchesEmptyDesc: string;
+  loadingMatchPoster: string;
+  loadingPlayerHistory: string;
+  searchingPlayers: string;
+  matchNotFound: (id: number) => string;
+  openDotaRequestFailed: string;
+  matchOfflineUnavailable: string;
+  backToMatches: string;
+  fitPosterBtn: string;
+  zoomPosterBtn: string;
+  downloadPngBtn: string;
+  exportingPngBtn: string;
+  sharePosterBtn: string;
+  posterDownloadedToast: (filename: string) => string;
+  posterSharedToast: string;
+  posterFitHint: string;
+  posterZoomHint: string;
+
   // Settings Modal
   settingsTitle: string;
   closeSettings: string;
@@ -208,6 +256,7 @@ const EN: Translations = {
   refreshAria: 'Refresh build data',
   tabHeroes: 'Heroes',
   tabTierList: 'Tier List',
+  tabMatches: 'Matches',
   toastSynced: 'Builds synced',
   toastOfflineCache: 'Offline — showing cached builds',
 
@@ -374,6 +423,54 @@ const EN: Translations = {
   notesAutoSaveHint: 'Notes save automatically on this device',
   clearNote: 'Clear',
 
+  matchSearchPlaceholder: 'Friend ID, player name, or Match ID...',
+  matchSearchAria: 'Search Dota 2 Friend ID, player name, or Match ID',
+  matchSearchBtn: 'Look Up',
+  detectedMatchId: (id) => `Detected Match #${id}`,
+  detectedFriendId: (id) => `Detected Friend ID #${id}`,
+  tryAsMatchId: 'Open as Match ID',
+  tryAsFriendId: 'Search as Friend ID',
+  loadDemoMatchBtn: 'Load Demo Match',
+  pinMyIdBtn: 'Pin My ID',
+  unpinMyIdBtn: 'Unpin',
+  pinnedIdToast: 'Friend ID pinned for 1-tap access',
+  unpinnedIdToast: 'Pinned Friend ID removed',
+  exportCsvBtn: 'Export CSV',
+  csvExportedToast: (count) => `Exported ${count} matches to CSV`,
+  csvCopiedToast: 'Match history CSV copied to clipboard',
+  exportFailedToast: 'Export failed — please try again',
+  playerResultsTitle: (count) => `Matching Players (${count})`,
+  noPlayersFound: (query) => `No Dota 2 players found for "${query}".`,
+  recentMatchesTitle: (count) => `Recent Matches (${count})`,
+  tapMatchForPoster: 'Tap match for poster',
+  matchWinLabel: 'WIN',
+  matchLossLabel: 'LOSS',
+  noPublicMatchesTitle: 'No Public Matches Found',
+  noPublicMatchesHint:
+    'This profile has no recent public matches visible on OpenDota. To share your match history, enable public match data inside Dota 2:',
+  exposePublicDataSteps: 'Dota 2 → Settings → Social → Expose Public Match Data',
+  cachedMatchesTitle: 'Saved Match Posters',
+  availableOfflineLabel: 'Opens offline',
+  matchesEmptyTitle: 'Esports Match Summary Posters',
+  matchesEmptyDesc:
+    'Enter your Dota 2 Friend ID, in-game name, or a Match ID to browse match history via OpenDota and generate a crisp 16:9 broadcast summary PNG.',
+  loadingMatchPoster: 'Loading match telemetry from OpenDota...',
+  loadingPlayerHistory: 'Loading player match history...',
+  searchingPlayers: 'Searching OpenDota players...',
+  matchNotFound: (id) => `Match #${id} was not found on OpenDota.`,
+  openDotaRequestFailed: 'Could not reach OpenDota right now. Please try again in a moment.',
+  matchOfflineUnavailable: 'You are offline and this match is not cached on your device yet.',
+  backToMatches: 'Matches',
+  fitPosterBtn: 'Fit',
+  zoomPosterBtn: 'Zoom',
+  downloadPngBtn: 'Download',
+  exportingPngBtn: 'Rendering...',
+  sharePosterBtn: 'Share',
+  posterDownloadedToast: (filename) => `Saved ${filename}`,
+  posterSharedToast: 'Match poster shared',
+  posterFitHint: 'Tap Zoom to inspect items & minimap up close, or Download for 2× HD PNG.',
+  posterZoomHint: 'Swipe horizontally to inspect the full 16:9 broadcast poster.',
+
   settingsTitle: 'Stash Settings & Backup',
   closeSettings: 'Close settings',
   languageTitle: 'Language / زبان برنامه',
@@ -438,6 +535,7 @@ const FA: Translations = {
   refreshAria: 'بروزرسانی بیلدها',
   tabHeroes: 'هیروها',
   tabTierList: 'تیر لیست',
+  tabMatches: 'مسابقه‌ها',
   toastSynced: 'بیلدها بروزرسانی شدند',
   toastOfflineCache: 'آفلاین — نمایش بیلدهای ذخیره‌شده',
 
@@ -604,6 +702,54 @@ const FA: Translations = {
   notesAutoSaved: 'به‌صورت خودکار روی گوشی ذخیره شد',
   notesAutoSaveHint: 'یادداشت‌ها خودکار روی همین گوشی ذخیره می‌شوند',
   clearNote: 'پاک کردن',
+
+  matchSearchPlaceholder: 'آیدی فرند، نام بازیکن یا شماره مچ...',
+  matchSearchAria: 'جستجوی آیدی فرند، نام بازیکن یا شماره مچ دوتا ۲',
+  matchSearchBtn: 'جستجو',
+  detectedMatchId: (id) => `تشخیص داده شد: شماره مچ #${id}`,
+  detectedFriendId: (id) => `تشخیص داده شد: آیدی فرند #${id}`,
+  tryAsMatchId: 'باز کردن به‌عنوان شماره مچ',
+  tryAsFriendId: 'جستجو به‌عنوان آیدی فرند',
+  loadDemoMatchBtn: 'نمایش مچ نمونه (Demo)',
+  pinMyIdBtn: 'سنجاق آیدی من',
+  unpinMyIdBtn: 'حذف سنجاق',
+  pinnedIdToast: 'آیدی شما برای دسترسی سریع ذخیره شد',
+  unpinnedIdToast: 'آیدی سنجاق‌شده حذف شد',
+  exportCsvBtn: 'خروجی CSV',
+  csvExportedToast: (count) => `فایل CSV برای ${count} مسابقه ذخیره شد`,
+  csvCopiedToast: 'اطلاعات CSV در کلیپ‌بورد کپی شد',
+  exportFailedToast: 'خطا در خروجی گرفتن — لطفاً دوباره تلاش کنید',
+  playerResultsTitle: (count) => `بازیکنان پیداشده (${count})`,
+  noPlayersFound: (query) => `بازیکنی با نام «${query}» پیدا نشد.`,
+  recentMatchesTitle: (count) => `مسابقه‌های اخیر (${count})`,
+  tapMatchForPoster: 'برای پوستر لمس کنید',
+  matchWinLabel: 'برد',
+  matchLossLabel: 'باخت',
+  noPublicMatchesTitle: 'مسابقه عمومی پیدا نشد',
+  noPublicMatchesHint:
+    'برای این پروفایل مسابقه‌ای در OpenDota ثبت نشده است. برای نمایش تاریخچه بازی‌ها، باید این گزینه را داخل دوتا ۲ روشن کنید:',
+  exposePublicDataSteps: 'Dota 2 → Settings → Social → Expose Public Match Data',
+  cachedMatchesTitle: 'پوسترهای ذخیره‌شده روی گوشی',
+  availableOfflineLabel: 'قابل مشاهده آفلاین',
+  matchesEmptyTitle: 'پوستر خلاصه مسابقه‌های دوتا ۲',
+  matchesEmptyDesc:
+    'آیدی فرند (Friend ID)، نام داخل بازی یا شماره مچ خود را وارد کنید تا تاریخچه بازی‌ها و پوستر حرفه‌ای ۱۶:۹ هر مسابقه را با کیفیت بالا دانلود و اشتراک‌گذاری کنید.',
+  loadingMatchPoster: 'در حال دریافت اطلاعات مسابقه از OpenDota...',
+  loadingPlayerHistory: 'در حال دریافت تاریخچه بازی‌های بازیکن...',
+  searchingPlayers: 'در حال جستجوی بازیکنان در OpenDota...',
+  matchNotFound: (id) => `مسابقه‌ای با شماره #${id} در OpenDota پیدا نشد.`,
+  openDotaRequestFailed: 'دریافت اطلاعات از OpenDota ممکن نشد. لحظه‌ای دیگر دوباره امتحان کنید.',
+  matchOfflineUnavailable: 'آفلاین هستید و این مسابقه قبلاً روی گوشی ذخیره نشده است.',
+  backToMatches: 'مسابقه‌ها',
+  fitPosterBtn: 'تمام‌صفحه',
+  zoomPosterBtn: 'بزرگنمایی',
+  downloadPngBtn: 'دانلود عکس',
+  exportingPngBtn: 'در حال ساخت...',
+  sharePosterBtn: 'اشتراک',
+  posterDownloadedToast: (filename) => `تصویر ${filename} ذخیره شد`,
+  posterSharedToast: 'پوستر مسابقه به اشتراک گذاشته شد',
+  posterFitHint: 'برای دیدن جزئیات آیتم‌ها و مپ، «بزرگنمایی» را بزنید یا نسخه HD دانلود کنید.',
+  posterZoomHint: 'برای مشاهده کل پوستر ۱۶:۹ صفحه را به چپ و راست بکشید.',
 
   settingsTitle: 'تنظیمات و پشتیبان‌گیری',
   closeSettings: 'بستن تنظیمات',
