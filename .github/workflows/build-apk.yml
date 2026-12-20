@@ -174,6 +174,9 @@ jobs:
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KS_FILE"
             echo "ANDROID_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
             echo "SIGNING_MODE=secret" >> "$GITHUB_ENV"
             echo "Using repository secret signing keystore."
           else
@@ -203,11 +206,11 @@ jobs:
               git init -q
               git checkout --orphan "$PERSIST_BRANCH"
               base64 -w 0 "$KS_FILE" > "$PERSIST_FILE"
-              cat > README.md <<'DOC'
-# Stash Android Persistent Signing Branch
-
-This orphan branch stores the consistent community release keystore (`stash-release.p12.b64`) used by `.github/workflows/build-apk.yml` so every future Android APK update installs seamlessly in-place without requiring users to uninstall previous versions.
-DOC
+              printf '%s\n' \
+                '# Stash Android Persistent Signing Branch' \
+                '' \
+                'This orphan branch stores the consistent release keystore (stash-release.p12.b64) used by .github/workflows/build-apk.yml so every future Android APK update installs seamlessly in-place without uninstalling.' \
+                > README.md
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git add "$PERSIST_FILE" README.md
@@ -229,10 +232,6 @@ DOC
           fi
 
       - name: Compile signed release APK
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || env.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || env.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || env.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
