@@ -431,7 +431,11 @@ export default function App() {
       </main>
 
       {toast && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[#181B22] border border-[#E5B552]/40 text-xs font-semibold text-[#F4F6FA] shadow-lg pointer-events-none whitespace-nowrap">
+        <div
+          className={`fixed ${
+            selectedHero ? 'bottom-20' : 'bottom-4'
+          } left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[#181B22] border border-[#E5B552]/40 text-xs font-semibold text-[#F4F6FA] shadow-lg pointer-events-none whitespace-nowrap`}
+        >
           {toast}
         </div>
       )}

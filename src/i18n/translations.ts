@@ -66,11 +66,19 @@ export interface Translations {
   gamesLabel: string;
   winRateLabel: string;
   roleShareLabel: string;
+  roleShareShort: string;
   notCommonlyPlayed: (shortLabel: string, label: string) => string;
   lowVolumeWarning: (shortLabel: string) => string;
   insufficientDataTitle: (shortLabel: string, label: string) => string;
   primarilyPlayedAs: (heroName: string, shortLabel: string, label: string) => string;
   switchToRole: (shortLabel: string, label: string) => string;
+  heroSectionsAria: string;
+  heroTabItems: string;
+  heroTabSkills: string;
+  heroTabNeutrals: string;
+  heroTabMatchups: string;
+  noNeutralsForRole: string;
+  noCountersForHero: string;
 
   // Build Paths
   buildPathsTitle: string;
@@ -269,6 +277,7 @@ const EN: Translations = {
   gamesLabel: 'games',
   winRateLabel: 'Win Rate',
   roleShareLabel: 'Role Share',
+  roleShareShort: 'Role',
   notCommonlyPlayed: (shortLabel, label) =>
     `Not commonly played in ${shortLabel} (${label}).`,
   lowVolumeWarning: (shortLabel) =>
@@ -278,6 +287,13 @@ const EN: Translations = {
   primarilyPlayedAs: (heroName, shortLabel, label) =>
     `${heroName} is primarily played as ${shortLabel} (${label}).`,
   switchToRole: (shortLabel, label) => `Switch to ${shortLabel} · ${label}`,
+  heroSectionsAria: 'Hero build sections',
+  heroTabItems: 'Items',
+  heroTabSkills: 'Skills',
+  heroTabNeutrals: 'Neutrals',
+  heroTabMatchups: 'Matchups',
+  noNeutralsForRole: 'No neutral item data available for this role yet.',
+  noCountersForHero: 'No matchup data available for this hero yet.',
 
   buildPathsTitle: 'Build Paths',
   buildPathsSubtitle: (count) => `${count} builds · guides + live stats`,
@@ -492,6 +508,7 @@ const FA: Translations = {
   gamesLabel: 'بازی',
   winRateLabel: 'نرخ برد',
   roleShareLabel: 'سهم نقش',
+  roleShareShort: 'سهم',
   notCommonlyPlayed: (shortLabel, label) =>
     `این هیرو معمولاً در ${shortLabel} (${label}) بازی نمی‌شود.`,
   lowVolumeWarning: (shortLabel) =>
@@ -501,6 +518,13 @@ const FA: Translations = {
   primarilyPlayedAs: (heroName, shortLabel, label) =>
     `${heroName} معمولاً در نقش ${shortLabel} (${label}) بازی می‌شود.`,
   switchToRole: (shortLabel, label) => `رفتن به ${shortLabel} · ${label}`,
+  heroSectionsAria: 'بخش‌های بیلد هیرو',
+  heroTabItems: 'آیتم‌ها',
+  heroTabSkills: 'لول و تلنت',
+  heroTabNeutrals: 'نئوترال',
+  heroTabMatchups: 'کانتر و نت',
+  noNeutralsForRole: 'آماری برای آیتم‌های خنثی این نقش ثبت نشده است.',
+  noCountersForHero: 'آماری برای مچ‌آپ‌های این هیرو ثبت نشده است.',
 
   buildPathsTitle: 'مسیرهای بیلد',
   buildPathsSubtitle: (count) => `${count} بیلد · راهنما + آمار زنده`,

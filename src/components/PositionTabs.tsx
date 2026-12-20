@@ -37,7 +37,7 @@ export const PositionTabs = memo(function PositionTabs({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onSelectPosition(pos)}
-            className={`min-w-0 min-h-[54px] px-1 py-1.5 rounded-xl border flex flex-col items-center justify-center transition-transform active:scale-95 ${
+            className={`min-w-0 min-h-[38px] px-1 py-1 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-transform active:scale-95 ${
               isSelected
                 ? 'bg-[#181B22] border-[#E5B552]/75 text-[#F4F6FA]'
                 : sufficient
@@ -45,18 +45,20 @@ export const PositionTabs = memo(function PositionTabs({
                   : 'bg-[#0B0D11] border-white/[0.04] text-[#6B7485] opacity-45 hover:opacity-70'
             }`}
           >
-            <span
-              className={`text-[11px] font-bold leading-none ${
-                isSelected ? 'text-[#F6D588]' : ''
-              }`}
-            >
-              {meta.shortLabel}
-            </span>
-            <span className="text-[10px] leading-tight mt-0.5 truncate max-w-full opacity-85">
+            <div className="flex items-baseline justify-center gap-1 leading-none">
+              <span
+                className={`text-[10.5px] font-extrabold ${
+                  isSelected ? 'text-[#F6D588]' : ''
+                }`}
+              >
+                {meta.tag}
+              </span>
+              <span className="text-[9px] tabular-nums text-[#98A2B3]">
+                {build && sufficient ? `${Math.round(build.pickRate)}%` : '–'}
+              </span>
+            </div>
+            <span className="text-[9.5px] leading-none truncate max-w-full opacity-85">
               {meta.label}
-            </span>
-            <span className="text-[9px] tabular-nums leading-none mt-0.5 text-[#98A2B3]">
-              {build && sufficient ? `${Math.round(build.pickRate)}%` : t.posLowData}
             </span>
           </button>
         );
