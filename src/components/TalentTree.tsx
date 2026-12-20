@@ -20,12 +20,12 @@ const TalentBranchCard = memo(function TalentBranchCard({
 }) {
   return (
     <div
-      className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1.5 ${
+      className={`rounded-lg border px-2.5 py-2 flex flex-col justify-between gap-1.5 ${
         align === 'left' ? 'text-right items-end' : 'text-left items-start'
       } ${
         option.recommended
-          ? 'bg-[#E5B552]/[0.10] border-[#E5B552]/55 text-[#F4F6FA]'
-          : 'bg-[#0B0D11] border-white/[0.05] text-[#8E98AB] opacity-70'
+          ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--text-primary)]'
+          : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] opacity-75'
       }`}
     >
       <div
@@ -34,7 +34,7 @@ const TalentBranchCard = memo(function TalentBranchCard({
         }`}
       >
         {option.recommended && (
-          <Check className="w-3.5 h-3.5 text-[#E5B552] shrink-0 mt-0.5" />
+          <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 mt-0.5" />
         )}
         <span className="text-[11px] font-semibold leading-snug">
           {option.name}
@@ -42,13 +42,19 @@ const TalentBranchCard = memo(function TalentBranchCard({
       </div>
 
       <div className="flex items-center gap-1.5 text-[10px] tabular-nums">
-        <span className={option.recommended ? 'text-[#D0D5DD]' : 'text-[#6B7485]'}>
+        <span
+          className={
+            option.recommended
+              ? 'text-[var(--text-secondary)]'
+              : 'text-[var(--text-muted)]'
+          }
+        >
           {formatPct(option.pickRate)}
         </span>
-        <span className="text-white/20">·</span>
+        <span className="opacity-30">·</span>
         <span
           className={`font-bold ${
-            option.winRate >= 50 ? 'text-[#3FD67F]' : 'text-[#E05246]'
+            option.winRate >= 50 ? 'text-[var(--win)]' : 'text-[var(--loss)]'
           }`}
         >
           {formatPct(option.winRate)} {wrShort}
@@ -68,35 +74,35 @@ export const TalentTree = memo(function TalentTree({
   const sorted = [...talents].sort((a, b) => b.level - a.level);
 
   return (
-    <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3">
-      <div className="flex items-center justify-between gap-2 mb-3">
+    <section className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3">
+      <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <GitFork className="w-3.5 h-3.5 text-[#E5B552] shrink-0" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
+          <GitFork className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
             {t.talentTreeTitle}
           </h2>
           {sourceLabel && (
             <span
               dir="ltr"
-              className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-semibold text-[#CBD5E1] shrink-0"
+              className="px-1.5 py-0.5 rounded bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[9.5px] font-semibold text-[var(--text-secondary)] shrink-0"
             >
               {sourceLabel}
             </span>
           )}
         </div>
-        <span className="text-[10px] text-[#98A2B3]">{t.leftVsRight}</span>
+        <span className="text-[10px] text-[var(--text-muted)]">{t.leftVsRight}</span>
       </div>
 
       <div dir="ltr" className="space-y-2">
         {sorted.map((tier) => (
           <div
             key={tier.level}
-            className="grid grid-cols-[1fr_36px_1fr] gap-1.5 items-stretch"
+            className="grid grid-cols-[1fr_34px_1fr] gap-1.5 items-stretch"
           >
             <TalentBranchCard option={tier.left} align="left" wrShort={t.wrShort} />
 
             <div className="flex items-center justify-center">
-              <div className="w-8 h-8 rounded-full bg-[#080A0F] border border-[#E5B552]/50 text-[#F6D588] text-xs font-extrabold tabular-nums flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-[var(--bg-inset)] border border-[var(--accent-border)] text-[var(--accent-text)] text-xs font-black tabular-nums flex items-center justify-center">
                 {tier.level}
               </div>
             </div>

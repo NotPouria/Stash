@@ -13,27 +13,27 @@ const TIER_STYLES: Record<
   { badge: string; label: string; timing: string }
 > = {
   1: {
-    badge: 'bg-[#94A3B8]/14 text-[#CBD5E1] border-[#94A3B8]/35',
+    badge: 'bg-[var(--bg-inset)] text-[var(--text-secondary)] border-[var(--border-strong)]',
     label: 'T1',
     timing: '0m',
   },
   2: {
-    badge: 'bg-[#34D399]/14 text-[#6EE7B7] border-[#34D399]/35',
+    badge: 'bg-[var(--tier-a-bg)] text-[var(--tier-a-text)] border-[var(--tier-a-border)]',
     label: 'T2',
     timing: '15m',
   },
   3: {
-    badge: 'bg-[#38BDF8]/14 text-[#7DD3FC] border-[#38BDF8]/35',
+    badge: 'bg-[var(--tier-b-bg)] text-[var(--tier-b-text)] border-[var(--tier-b-border)]',
     label: 'T3',
     timing: '30m',
   },
   4: {
-    badge: 'bg-[#C084FC]/16 text-[#D8B4FE] border-[#C084FC]/40',
+    badge: 'bg-[var(--tier-c-bg)] text-[var(--tier-c-text)] border-[var(--tier-c-border)]',
     label: 'T4',
     timing: '50m',
   },
   5: {
-    badge: 'bg-[#E5B552]/18 text-[#F6D588] border-[#E5B552]/50',
+    badge: 'bg-[var(--tier-s-bg)] text-[var(--tier-s-text)] border-[var(--tier-s-border)]',
     label: 'T5',
     timing: '60m',
   },
@@ -47,8 +47,8 @@ const NeutralItemPill = memo(function NeutralItemPill({
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="min-w-0 rounded-xl bg-[#0B0D11] border border-white/[0.06] px-1 py-1.5 flex flex-col items-center text-center gap-1">
-      <div className="w-11 h-8 rounded-md overflow-hidden bg-[#181B22] border border-white/10 shrink-0">
+    <div className="min-w-0 rounded-lg bg-[var(--bg-inset)] border border-[var(--border-subtle)] px-1 py-1.5 flex flex-col items-center text-center gap-1">
+      <div className="w-11 h-8 rounded-[4px] overflow-hidden bg-black/50 border border-white/10 shrink-0">
         {!failed ? (
           <img
             src={item.iconUrl}
@@ -59,13 +59,13 @@ const NeutralItemPill = memo(function NeutralItemPill({
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[#98A2B3]">
+          <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[var(--text-secondary)]">
             {item.shortName.slice(0, 4).toUpperCase()}
           </div>
         )}
       </div>
 
-      <span className="text-[10.5px] font-semibold text-[#E6E9F0] leading-tight line-clamp-1 w-full">
+      <span className="text-[10.5px] font-semibold text-[var(--text-primary)] leading-tight line-clamp-1 w-full">
         {item.name}
       </span>
 
@@ -73,16 +73,16 @@ const NeutralItemPill = memo(function NeutralItemPill({
         <span
           className={`font-bold ${
             item.winRate >= 51
-              ? 'text-[#3FD67F]'
+              ? 'text-[var(--win)]'
               : item.winRate < 48.5
-                ? 'text-[#F06454]'
-                : 'text-[#D0D5DD]'
+                ? 'text-[var(--loss)]'
+                : 'text-[var(--text-primary)]'
           }`}
         >
           {formatPct(item.winRate)} W
         </span>
-        <span className="text-white/20">·</span>
-        <span className="text-[#98A2B3]">{formatPct(item.pickRate)} P</span>
+        <span className="opacity-30">·</span>
+        <span className="text-[var(--text-secondary)]">{formatPct(item.pickRate)} P</span>
       </div>
     </div>
   );
@@ -95,15 +95,17 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
   if (!neutralItems || neutralItems.length === 0) return null;
 
   return (
-    <section className="rounded-2xl bg-[#111318] border border-white/[0.08] p-3 space-y-2.5">
+    <section className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-[#E5B552]" />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#D0D5DD]">
+          <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+          <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
             {t.neutralItemsTitle}
           </h2>
         </div>
-        <span className="text-[10px] text-[#98A2B3]">{t.neutralItemsSubtitle}</span>
+        <span className="text-[10px] text-[var(--text-muted)]">
+          {t.neutralItemsSubtitle}
+        </span>
       </div>
 
       <div className="space-y-2" dir="ltr">
@@ -112,7 +114,7 @@ export const NeutralItemsCard = memo(function NeutralItemsCard({
           return (
             <div key={group.tier} className="flex items-stretch gap-2">
               <div
-                className={`w-10 shrink-0 rounded-xl border flex flex-col items-center justify-center tabular-nums ${st.badge}`}
+                className={`w-10 shrink-0 rounded-lg border flex flex-col items-center justify-center tabular-nums ${st.badge}`}
               >
                 <span className="text-[11px] font-extrabold leading-none">
                   {st.label}

@@ -1,16 +1,19 @@
 import { memo } from 'react';
-import { Search, X } from 'lucide-react';
+import { LayoutGrid, LayoutList, Search, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import type { PrimaryAttribute } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
 
 export type AttributeFilterValue = PrimaryAttribute | 'all_filter';
+export type HeroViewMode = 'list' | 'grid';
 
 interface SearchAndFilterBarProps {
   query: string;
   onQueryChange: (value: string) => void;
   attrFilter: AttributeFilterValue;
   onAttrFilterChange: (value: AttributeFilterValue) => void;
+  viewMode: HeroViewMode;
+  onViewModeChange: (mode: HeroViewMode) => void;
   totalShown: number;
 }
 
@@ -30,67 +33,108 @@ export const SearchAndFilterBar = memo(function SearchAndFilterBar({
   onQueryChange,
   attrFilter,
   onAttrFilterChange,
+  viewMode,
+  onViewModeChange,
   totalShown,
 }: SearchAndFilterBarProps) {
   const { t } = useI18n();
 
   return (
-    <div className="bg-[#050608] border-b border-white/[0.06]">
-      <div className="max-w-4xl mx-auto px-3 py-2.5 space-y-2">
-        <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-[#6B7485] absolute start-3 pointer-events-none" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            aria-label={t.searchAria}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="w-full h-11 ps-9 pe-10 rounded-xl bg-[#111318] border border-white/[0.09] text-sm text-[#F4F6FA] placeholder-[#6B7485] focus:outline-none focus:border-[#E5B552]/70 focus:ring-1 focus:ring-[#E5B552]/40"
-          />
-          {query.length > 0 && (
+    <div
+      style={{ backgroundColor: 'var(--bg-nav)' }}
+      className="backdrop-blur-md border-b border-[var(--border-subtle)]"
+    >
+      <div className="max-w-5xl mx-auto px-3 py-2 space-y-2">
+        {/* Search Input + View Mode Toggle */}
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1 min-w-0 flex items-center">
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-3 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchAria}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full h-9.5 ps-9 pe-14 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+            />
+            {query.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => onQueryChange('')}
+                aria-label={t.clearSearch}
+                className="absolute end-1.5 w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <span className="absolute end-2.5 text-[10.5px] font-bold text-[var(--text-muted)] tabular-nums pointer-events-none">
+                {totalShown}
+              </span>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Layout view"
+            className="h-9.5 p-0.5 rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] flex items-center shrink-0"
+          >
             <button
               type="button"
-              onClick={() => onQueryChange('')}
-              aria-label={t.clearSearch}
-              className="absolute end-1.5 w-8 h-8 rounded-lg flex items-center justify-center text-[#98A2B3] hover:text-[#F4F6FA] hover:bg-white/[0.06]"
+              onClick={() => onViewModeChange('list')}
+              aria-label={t.viewListAria}
+              aria-pressed={viewMode === 'list'}
+              className={`w-8 h-full rounded-lg flex items-center justify-center transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-[var(--bg-card)] text-[var(--accent)] shadow-xs border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
             >
-              <X className="w-4 h-4" />
+              <LayoutList className="w-4 h-4" />
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => onViewModeChange('grid')}
+              aria-label={t.viewGridAria}
+              aria-pressed={viewMode === 'grid'}
+              className={`w-8 h-full rounded-lg flex items-center justify-center transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-[var(--bg-card)] text-[var(--accent)] shadow-xs border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="grid grid-cols-5 gap-1.5 flex-1">
-            {FILTER_OPTIONS.map((opt) => {
-              const active = attrFilter === opt.value;
-              const label = opt.attr
-                ? t.attributes[opt.attr].short
-                : t.filterAll;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onAttrFilterChange(opt.value)}
-                  aria-pressed={active}
-                  className={`h-8 px-1.5 rounded-lg text-[11px] font-bold tracking-wide flex items-center justify-center gap-1 border transition-transform active:scale-95 ${
-                    active
-                      ? 'bg-[#E5B552]/18 border-[#E5B552]/65 text-[#F6D588]'
-                      : 'bg-[#111318] border-white/[0.07] text-[#98A2B3] hover:text-[#F4F6FA]'
-                  }`}
-                >
-                  {opt.attr && <AttributeIcon attr={opt.attr} className="w-3 h-3 shrink-0" />}
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[11px] text-[#6B7485] tabular-nums shrink-0 min-w-[30px] text-end">
-            {totalShown}
-          </span>
+        {/* Sleek Pill Attribute Filter Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = attrFilter === opt.value;
+            const label = opt.attr ? t.attributes[opt.attr].short : t.filterAll;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onAttrFilterChange(opt.value)}
+                aria-pressed={active}
+                className={`h-7 px-2.5 rounded-full text-[11px] font-bold tracking-wide flex items-center gap-1.5 border transition-all active:scale-95 shrink-0 ${
+                  active
+                    ? 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-on)] shadow-xs'
+                    : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {opt.attr && (
+                  <AttributeIcon attr={opt.attr} className="w-3 h-3 shrink-0" />
+                )}
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
