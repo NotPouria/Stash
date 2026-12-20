@@ -22,6 +22,7 @@ interface HeaderProps {
   onRefresh: () => void;
   precache: AssetPrecacheState;
   onOpenSettings: () => void;
+  hasUpdateBadge?: boolean;
 }
 
 export function Header({
@@ -33,6 +34,7 @@ export function Header({
   onRefresh,
   precache,
   onOpenSettings,
+  hasUpdateBadge = false,
 }: HeaderProps) {
   const { isFa, t, toggleLang } = useI18n();
 
@@ -138,9 +140,15 @@ export function Header({
             type="button"
             onClick={onOpenSettings}
             aria-label={t.settingsAria}
-            className="w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center justify-center active:scale-95 transition-transform"
+            className="relative w-8 h-8 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center justify-center active:scale-95 transition-transform"
           >
             <Settings className="w-4 h-4" />
+            {hasUpdateBadge && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 end-1 w-2 h-2 rounded-full bg-[var(--win)] ring-2 ring-[var(--bg-card)]"
+              />
+            )}
           </button>
         </div>
       </div>

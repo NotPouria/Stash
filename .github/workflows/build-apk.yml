@@ -129,18 +129,6 @@ jobs:
           VITE_CAPACITOR: 'true'
           REPO_OWNER: ${{ github.repository_owner }}
           REPO_NAME: ${{ github.event.repository.name }}
-        run: |
-          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
-          if [[ "$REPO_NAME" == *.github.io ]]; then
-            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/data"
-          else
-            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data"
-          fi
-          echo "Building Capacitor bundle with VITE_REMOTE_DATA_BASE=$VITE_REMOTE_DATA_BASE"
-          npm run build
-
-      - name: Generate and configure Capacitor Android project
-        env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
@@ -150,6 +138,21 @@ jobs:
             VERSION_NAME="1.0.${ANDROID_VERSION_CODE}"
           fi
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$ANDROID_VERSION_CODE" >> "$GITHUB_ENV"
+
+          OWNER_LOWER=$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/data"
+          else
+            export VITE_REMOTE_DATA_BASE="https://${OWNER_LOWER}.github.io/${REPO_NAME}/data"
+          fi
+          export VITE_APP_VERSION="$VERSION_NAME"
+          export VITE_APP_VERSION_CODE="$ANDROID_VERSION_CODE"
+          echo "Building Capacitor bundle v${VERSION_NAME} (code ${ANDROID_VERSION_CODE}) with VITE_REMOTE_DATA_BASE=$VITE_REMOTE_DATA_BASE"
+          npm run build
+
+      - name: Generate and configure Capacitor Android project
+        run: |
           export ANDROID_VERSION_NAME="$VERSION_NAME"
 
           rm -rf android

@@ -139,6 +139,7 @@ jobs:
       - name: Build Vite PWA for GitHub Pages
         env:
           REPO_NAME: ${{ github.event.repository.name }}
+          VITE_APP_VERSION: 'Web #${{ github.run_number }}'
         run: |
           if [[ "$REPO_NAME" == *.github.io ]]; then
             export VITE_BASE_PATH="/"

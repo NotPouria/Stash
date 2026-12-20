@@ -18,6 +18,7 @@ import {
   type TierFilterValue,
   type TierViewMode,
 } from './components/TierListView';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { useAssetPrecache } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
@@ -145,6 +146,7 @@ export default function App() {
   const { t, refreshTipsFa } = useI18n();
   const { data, loading, refreshing, error, refresh } = useBuilds();
   const online = useOnlineStatus();
+  const appUpdate = useAppUpdate(online);
   const precache = useAssetPrecache(data, online);
   const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
     useHeroNotes();
@@ -449,6 +451,7 @@ export default function App() {
           onRefresh={() => void handleRefresh()}
           precache={precache}
           onOpenSettings={() => setSettingsOpen(true)}
+          hasUpdateBadge={appUpdate.hasUpdateBadge}
         />
 
         {!selectedHero && data && homeTab === 'heroes' && (
@@ -624,6 +627,7 @@ export default function App() {
         refreshing={refreshing}
         onRefreshBuilds={() => void handleRefresh()}
         precache={precache}
+        appUpdate={appUpdate}
       />
     </div>
   );

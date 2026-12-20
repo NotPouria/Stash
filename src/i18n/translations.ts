@@ -308,6 +308,18 @@ export interface Translations {
   refreshingBuildsBtn: string;
   refreshBuildsNowBtn: string;
   installTip: string;
+  appUpdatesTitle: string;
+  appCurrentVersion: string;
+  checkForUpdatesBtn: string;
+  checkingUpdatesBtn: string;
+  appUpToDateMsg: (versionLabel: string) => string;
+  appUpdateAvailableMsg: (version: string, sizeLabel: string) => string;
+  downloadUpdateApkBtn: (version: string) => string;
+  apkInPlaceNote: string;
+  webUpdateReadyMsg: string;
+  reloadToUpdateBtn: string;
+  updateOfflineMsg: string;
+  updateErrorMsg: string;
 }
 
 const EN: Translations = {
@@ -660,6 +672,20 @@ const EN: Translations = {
   refreshBuildsNowBtn: 'Refresh Builds Now',
   installTip:
     'Install Stash from your Android browser menu for instant offline access and full-screen AMOLED viewing beside your keyboard.',
+  appUpdatesTitle: 'App Updates',
+  appCurrentVersion: 'Installed Version',
+  checkForUpdatesBtn: 'Check for Updates',
+  checkingUpdatesBtn: 'Checking for updates...',
+  appUpToDateMsg: (ver) => `You're up to date (${ver}).`,
+  appUpdateAvailableMsg: (ver, size) =>
+    `New version v${ver} is available${size ? ` (${size})` : ''}!`,
+  downloadUpdateApkBtn: (ver) => `Download Update (v${ver})`,
+  apkInPlaceNote:
+    'Installs directly over your current app — your notes, theme, and account stay safe.',
+  webUpdateReadyMsg: 'A newer version of Stash is ready.',
+  reloadToUpdateBtn: 'Reload & Update Now',
+  updateOfflineMsg: 'Connect to the internet to check for updates.',
+  updateErrorMsg: 'Could not check for updates right now. Please try again.',
 };
 
 const FA: Translations = {
@@ -1011,6 +1037,20 @@ const FA: Translations = {
   refreshBuildsNowBtn: 'بروزرسانی بیلدها',
   installTip:
     'از منوی مرورگر گوشی گزینه Install یا Add to Home screen را بزنید تا Stash تمام‌صفحه و آفلاین کنار کیبورد آماده باشد.',
+  appUpdatesTitle: 'بروزرسانی برنامه',
+  appCurrentVersion: 'نسخه فعلی',
+  checkForUpdatesBtn: 'بررسی بروزرسانی',
+  checkingUpdatesBtn: 'در حال بررسی...',
+  appUpToDateMsg: (ver) => `برنامه شما به‌روز است (${ver}).`,
+  appUpdateAvailableMsg: (ver, size) =>
+    `نسخه جدید v${ver} منتشر شده است${size ? ` (${size})` : ''}!`,
+  downloadUpdateApkBtn: (ver) => `دانلود نسخه جدید (v${ver})`,
+  apkInPlaceNote:
+    'مستقیم روی نسخه فعلی نصب می‌شود و یادداشت‌ها، تم و اکانت شما حفظ می‌مانند.',
+  webUpdateReadyMsg: 'نسخه جدید Stash آماده است.',
+  reloadToUpdateBtn: 'بارگذاری نسخه جدید',
+  updateOfflineMsg: 'برای بررسی بروزرسانی به اینترنت وصل شوید.',
+  updateErrorMsg: 'در حال حاضر بررسی بروزرسانی ممکن نشد. دوباره امتحان کنید.',
 };
 
 export const TRANSLATIONS: Record<Language, Translations> = {

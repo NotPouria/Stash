@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  ArrowDownToLine,
   Check,
   CheckCircle2,
   Database,
@@ -9,13 +11,16 @@ import {
   Palette,
   RefreshCw,
   Smartphone,
+  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
+import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
 import type { ExportBackupResult } from '../hooks/useHeroNotes';
 import { useI18n } from '../i18n/I18nContext';
 import { formatExactTimestampLocalized } from '../i18n/translations';
+import { formatFileSizeMb } from '../services/appUpdater';
 import { isNativeApp } from '../services/native';
 import { DEFAULT_THEME, THEMES, useTheme } from '../theme/ThemeContext';
 import type { BuildsDataset } from '../types/builds';
@@ -31,6 +36,7 @@ interface SettingsModalProps {
   refreshing: boolean;
   onRefreshBuilds: () => void;
   precache: AssetPrecacheState;
+  appUpdate: AppUpdateState;
 }
 
 export function SettingsModal({
@@ -44,6 +50,7 @@ export function SettingsModal({
   refreshing,
   onRefreshBuilds,
   precache,
+  appUpdate,
 }: SettingsModalProps) {
   const { lang, isFa, setLang, t } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -411,6 +418,116 @@ export function SettingsModal({
                 <span>{feedback.message}</span>
               </div>
             )}
+          </div>
+
+          {/* App Version & Check for Updates */}
+          <div className="rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <ArrowDownToLine className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
+                  {t.appUpdatesTitle}
+                </h3>
+              </div>
+              <span
+                dir="ltr"
+                className="px-2 py-0.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-primary)] tabular-nums"
+              >
+                {appUpdate.currentInfo.isNative
+                  ? `v${appUpdate.currentInfo.version}`
+                  : appUpdate.currentInfo.version}
+              </span>
+            </div>
+
+            {appUpdate.status === 'update-available' && appUpdate.latestRelease && (
+              <div className="rounded-xl bg-[var(--win-soft)] border border-[var(--win-border)] p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--win)]">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t.appUpdateAvailableMsg(
+                      appUpdate.latestRelease.version,
+                      formatFileSizeMb(appUpdate.latestRelease.sizeBytes),
+                    )}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {t.apkInPlaceNote}
+                </p>
+                <a
+                  href={appUpdate.latestRelease.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-9.5 rounded-xl bg-[var(--accent)] text-xs font-extrabold text-[var(--accent-on)] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {t.downloadUpdateApkBtn(appUpdate.latestRelease.version)}
+                  </span>
+                </a>
+              </div>
+            )}
+
+            {appUpdate.status === 'web-update-ready' && (
+              <div className="rounded-xl bg-[var(--win-soft)] border border-[var(--win-border)] p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--win)]">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.webUpdateReadyMsg}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={appUpdate.applyWebUpdate}
+                  className="w-full h-9 rounded-xl bg-[var(--accent)] text-xs font-extrabold text-[var(--accent-on)] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{t.reloadToUpdateBtn}</span>
+                </button>
+              </div>
+            )}
+
+            {appUpdate.status === 'up-to-date' && (
+              <div className="rounded-lg px-2.5 py-2 text-xs flex items-center gap-1.5 border bg-[var(--win-soft)] text-[var(--win)] border-[var(--win-border)]">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {t.appUpToDateMsg(
+                    appUpdate.currentInfo.isNative
+                      ? `v${appUpdate.currentInfo.version}`
+                      : appUpdate.currentInfo.version,
+                  )}
+                </span>
+              </div>
+            )}
+
+            {appUpdate.status === 'offline' && (
+              <div className="rounded-lg px-2.5 py-2 text-xs flex items-center gap-1.5 border bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn-border)]">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.updateOfflineMsg}</span>
+              </div>
+            )}
+
+            {appUpdate.status === 'error' && (
+              <div className="rounded-lg px-2.5 py-2 text-xs flex items-center gap-1.5 border bg-[var(--loss-soft)] text-[var(--loss)] border-[var(--loss-border)]">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.updateErrorMsg}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void appUpdate.checkForUpdates()}
+              disabled={appUpdate.status === 'checking'}
+              className="w-full h-9 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--accent-text)] flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 transition-transform"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${
+                  appUpdate.status === 'checking' ? 'animate-spin' : ''
+                }`}
+              />
+              <span>
+                {appUpdate.status === 'checking'
+                  ? t.checkingUpdatesBtn
+                  : t.checkForUpdatesBtn}
+              </span>
+            </button>
           </div>
 
           {/* Offline & Build Dataset Info */}
