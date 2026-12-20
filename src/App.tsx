@@ -1,22 +1,27 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
+import { History, Home, LayoutGrid, Trophy } from 'lucide-react';
 import { Header, type HomeTab } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
+import { HomeView } from './components/HomeView';
 import { MatchesView } from './components/MatchesView';
 import {
   SearchAndFilterBar,
   type AttributeFilterValue,
+  type HeroViewMode,
 } from './components/SearchAndFilterBar';
 import { SettingsModal } from './components/SettingsModal';
 import {
   TierControlsBar,
   TierListView,
   type TierFilterValue,
+  type TierViewMode,
 } from './components/TierListView';
 import { useAssetPrecache } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
 import { useHeroNotes } from './hooks/useHeroNotes';
+import { useMyDotaProfile } from './hooks/useMyDotaProfile';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useI18n } from './i18n/I18nContext';
 import { isNativeApp } from './services/native';
@@ -29,6 +34,28 @@ import {
 } from './utils/tierList';
 
 const TIER_BRACKET_STORAGE_KEY = 'stash_tier_bracket_v1';
+const HERO_VIEW_STORAGE_KEY = 'stash_hero_view_v1';
+const TIER_VIEW_STORAGE_KEY = 'stash_tier_view_v1';
+
+function readStoredHeroView(): HeroViewMode {
+  try {
+    const raw = window.localStorage.getItem(HERO_VIEW_STORAGE_KEY);
+    if (raw === 'list' || raw === 'grid') return raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'list';
+}
+
+function readStoredTierView(): TierViewMode {
+  try {
+    const raw = window.localStorage.getItem(TIER_VIEW_STORAGE_KEY);
+    if (raw === 'tiers' || raw === 'list') return raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'tiers';
+}
 
 function readStoredBracket(): RankBracketKey {
   try {
@@ -60,7 +87,7 @@ function parseHashRoute(): HashRoute {
     return {
       heroSlug: heroMatch[1].toLowerCase(),
       heroPos: parsePosition(heroMatch[2]),
-      tab: 'heroes',
+      tab: 'home',
       tierRole: null,
       matchId: null,
     };
@@ -94,10 +121,19 @@ function parseHashRoute(): HashRoute {
       matchId: null,
     };
   }
+  if (/^#heroes$/i.test(hash)) {
+    return {
+      heroSlug: null,
+      heroPos: null,
+      tab: 'heroes',
+      tierRole: null,
+      matchId: null,
+    };
+  }
   return {
     heroSlug: null,
     heroPos: null,
-    tab: 'heroes',
+    tab: 'home',
     tierRole: null,
     matchId: null,
   };
@@ -107,11 +143,12 @@ const SORT_CYCLE: TierSortMode[] = ['meta', 'winRate', 'pickRate'];
 
 export default function App() {
   const { t, refreshTipsFa } = useI18n();
-  const { data, loading, refreshing, error, fromCache, refresh } = useBuilds();
+  const { data, loading, refreshing, error, refresh } = useBuilds();
   const online = useOnlineStatus();
   const precache = useAssetPrecache(data, online);
   const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
     useHeroNotes();
+  const myProfile = useMyDotaProfile();
 
   const initialRoute = useMemo(() => parseHashRoute(), []);
 
@@ -124,10 +161,14 @@ export default function App() {
   );
   const [tierFilter, setTierFilter] = useState<TierFilterValue>('ALL');
   const [tierSort, setTierSort] = useState<TierSortMode>('meta');
+  const [tierViewMode, setTierViewMode] = useState<TierViewMode>(
+    readStoredTierView,
+  );
 
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [attrFilter, setAttrFilter] = useState<AttributeFilterValue>('all_filter');
+  const [heroViewMode, setHeroViewMode] = useState<HeroViewMode>(readStoredHeroView);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(
     initialRoute.heroSlug,
   );
@@ -219,56 +260,36 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
+  const writeTabHash = useCallback(
+    (tab: HomeTab, pos?: PositionId) => {
+      const base = `${window.location.pathname}${window.location.search}`;
+      if (tab === 'tiers') {
+        window.history.replaceState(null, '', `${base}#tiers/${pos ?? tierRole}`);
+      } else if (tab === 'matches') {
+        window.history.replaceState(null, '', `${base}#matches`);
+      } else if (tab === 'heroes') {
+        window.history.replaceState(null, '', `${base}#heroes`);
+      } else {
+        window.history.replaceState(null, '', base);
+      }
+    },
+    [tierRole],
+  );
+
   const handleBack = useCallback(() => {
     setSelectedSlug(null);
     setSelectedPosOverride(null);
-    if (homeTab === 'tiers') {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
-      );
-    } else if (homeTab === 'matches') {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}#matches`,
-      );
-    } else if (window.location.hash) {
-      window.history.replaceState(
-        null,
-        '',
-        window.location.pathname + window.location.search,
-      );
-    }
-  }, [homeTab, tierRole]);
+    writeTabHash(homeTab);
+  }, [homeTab, writeTabHash]);
 
   const handleChangeHomeTab = useCallback(
     (tab: HomeTab) => {
       setHomeTab(tab);
       setSelectedMatchId(null);
-      if (tab === 'tiers') {
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}${window.location.search}#tiers/${tierRole}`,
-        );
-      } else if (tab === 'matches') {
-        window.history.replaceState(
-          null,
-          '',
-          `${window.location.pathname}${window.location.search}#matches`,
-        );
-      } else {
-        window.history.replaceState(
-          null,
-          '',
-          window.location.pathname + window.location.search,
-        );
-      }
+      writeTabHash(tab);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
-    [tierRole],
+    [writeTabHash],
   );
 
   const handleActiveMatchChange = useCallback((matchId: number | null) => {
@@ -310,6 +331,15 @@ export default function App() {
     });
   }, []);
 
+  const handleChangeTierViewMode = useCallback((mode: TierViewMode) => {
+    setTierViewMode(mode);
+    try {
+      window.localStorage.setItem(TIER_VIEW_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
+
   const handleRefresh = useCallback(async () => {
     await Promise.all([refresh(), refreshTipsFa(true)]);
     setToast(online ? t.toastSynced : t.toastOfflineCache);
@@ -318,6 +348,15 @@ export default function App() {
   const handleResetFilters = useCallback(() => {
     setQuery('');
     setAttrFilter('all_filter');
+  }, []);
+
+  const handleChangeHeroViewMode = useCallback((mode: HeroViewMode) => {
+    setHeroViewMode(mode);
+    try {
+      window.localStorage.setItem(HERO_VIEW_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage write errors
+    }
   }, []);
 
   const backNavStateRef = useRef({
@@ -373,12 +412,12 @@ export default function App() {
         state.handleActiveMatchChange(null);
         return;
       }
-      if (state.homeTab === 'tiers' || state.homeTab === 'matches') {
-        state.handleChangeHomeTab('heroes');
+      if (state.homeTab === 'heroes' && state.query.trim().length > 0) {
+        setQuery('');
         return;
       }
-      if (state.query.trim().length > 0) {
-        setQuery('');
+      if (state.homeTab !== 'home') {
+        state.handleChangeHomeTab('home');
         return;
       }
       void CapacitorApp.exitApp();
@@ -399,15 +438,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-[#050608] text-[#F4F6FA] flex flex-col">
-      <header className="sticky top-0 z-30 bg-[#050608] pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]">
+    <div className="min-h-dvh stash-ambient-bg text-[var(--text-primary)] flex flex-col">
+      <header className="sticky top-0 z-30 pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))]">
         <Header
           selectedHero={selectedHero}
           onBack={handleBack}
-          homeTab={homeTab}
-          onChangeHomeTab={handleChangeHomeTab}
           dataset={data}
-          fromCache={fromCache}
           online={online}
           refreshing={refreshing}
           onRefresh={() => void handleRefresh()}
@@ -421,6 +457,8 @@ export default function App() {
             onQueryChange={setQuery}
             attrFilter={attrFilter}
             onAttrFilterChange={setAttrFilter}
+            viewMode={heroViewMode}
+            onViewModeChange={handleChangeHeroViewMode}
             totalShown={filteredHeroes.length}
           />
         )}
@@ -436,6 +474,8 @@ export default function App() {
             onTierFilterChange={setTierFilter}
             sortMode={tierSort}
             onCycleSort={handleCycleTierSort}
+            viewMode={tierViewMode}
+            onViewModeChange={handleChangeTierViewMode}
             tierCounts={tierCounts}
           />
         )}
@@ -443,32 +483,29 @@ export default function App() {
 
       <main className="flex-1">
         {loading && !data ? (
-          <div className="max-w-4xl mx-auto px-3 py-6">
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {Array.from({ length: 12 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl bg-[#111318] border border-white/[0.06] overflow-hidden animate-pulse"
-                >
-                  <div className="aspect-[16/10] bg-[#181B22]" />
-                  <div className="p-2 space-y-1.5">
-                    <div className="h-3 bg-[#181B22] rounded w-3/4" />
-                    <div className="h-2.5 bg-[#181B22] rounded w-1/2" />
-                  </div>
-                </div>
-              ))}
+          <div className="max-w-5xl mx-auto px-3 py-6">
+            <div className="space-y-3 animate-pulse">
+              <div className="h-24 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-20 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)]"
+                  />
+                ))}
+              </div>
             </div>
           </div>
         ) : error && !data ? (
           <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
-            <p className="text-sm font-semibold text-[#F06454]">
+            <p className="text-sm font-semibold text-[var(--loss)]">
               {t.couldNotLoadBuilds}
             </p>
-            <p className="text-xs text-[#98A2B3]">{error}</p>
+            <p className="text-xs text-[var(--text-secondary)]">{error}</p>
             <button
               type="button"
               onClick={() => void handleRefresh()}
-              className="px-4 py-2 rounded-xl bg-[#E5B552]/20 border border-[#E5B552]/50 text-xs font-bold text-[#F6D588]"
+              className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-text)]"
             >
               {t.retry}
             </button>
@@ -485,6 +522,7 @@ export default function App() {
           />
         ) : homeTab === 'matches' ? (
           <MatchesView
+            myProfile={myProfile}
             datasetHeroes={data?.heroes}
             initialMatchId={selectedMatchId}
             online={online}
@@ -497,26 +535,80 @@ export default function App() {
             multiRankAvailable={multiRankAvailable}
             tierFilter={tierFilter}
             sortMode={tierSort}
+            viewMode={tierViewMode}
             patch={data.patch}
             onSelectHero={handleSelectHero}
           />
-        ) : (
+        ) : homeTab === 'heroes' ? (
           <HeroGrid
             heroes={filteredHeroes}
             notes={notes}
             query={deferredQuery}
+            viewMode={heroViewMode}
             onResetFilters={handleResetFilters}
             onSelectHero={handleSelectHero}
+          />
+        ) : (
+          <HomeView
+            heroes={data?.heroes ?? []}
+            myProfile={myProfile}
+            roleTierLists={roleTierLists}
+            online={online}
+            onSelectHero={handleSelectHero}
+            onOpenMatches={() => handleChangeHomeTab('matches')}
+            onToast={setToast}
           />
         )}
       </main>
 
-      {toast && (
-        <div
-          className={`fixed ${
-            selectedHero ? 'bottom-20' : 'bottom-4'
-          } left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[#181B22] border border-[#E5B552]/40 text-xs font-semibold text-[#F4F6FA] shadow-lg pointer-events-none whitespace-nowrap`}
+      {/* Unified 4-Tab Primary Bottom Navigation Dock (Home | Heroes | Tier List | Matches) */}
+      {!selectedHero && (
+        <nav
+          aria-label="Primary navigation"
+          style={{ backgroundColor: 'var(--bg-nav)' }}
+          className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-md border-t border-[var(--border-strong)] pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]"
         >
+          <div
+            role="tablist"
+            aria-label="Main view"
+            className="max-w-4xl mx-auto px-2 py-1.5 grid grid-cols-4 gap-1"
+          >
+            {(
+              [
+                { id: 'home' as const, label: t.tabHome, icon: Home },
+                { id: 'heroes' as const, label: t.tabHeroes, icon: LayoutGrid },
+                { id: 'tiers' as const, label: t.tabTierList, icon: Trophy },
+                { id: 'matches' as const, label: t.tabMatches, icon: History },
+              ]
+            ).map((item) => {
+              const Icon = item.icon;
+              const isActive = homeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => handleChangeHomeTab(item.id)}
+                  className={`min-h-[44px] px-1 py-1 rounded-lg border flex flex-col items-center justify-center gap-1 transition-transform active:scale-95 ${
+                    isActive
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)] shadow-xs'
+                      : 'bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="text-[10px] font-bold leading-none whitespace-nowrap">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-full bg-[var(--bg-card)] border border-[var(--accent-border)] text-xs font-semibold text-[var(--text-primary)] shadow-lg pointer-events-none whitespace-nowrap">
           {toast}
         </div>
       )}
