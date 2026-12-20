@@ -26,12 +26,10 @@ import {
   Share2,
   ShieldAlert,
   Smartphone,
-  Sparkles,
   User,
   UserCheck,
   X,
 } from 'lucide-react';
-import { DEMO_MATCH } from '../data/demoMatch';
 import type { MyDotaProfileState } from '../hooks/useMyDotaProfile';
 import { useI18n } from '../i18n/I18nContext';
 import { formatRelativeTimeLocalized } from '../i18n/translations';
@@ -68,6 +66,7 @@ interface MatchesViewProps {
   myProfile: MyDotaProfileState;
   datasetHeroes?: HeroBuild[] | null;
   initialMatchId?: number | null;
+  initialPlayerId?: number | null;
   online: boolean;
   onActiveMatchChange?: (matchId: number | null) => void;
   onToast: (message: string) => void;
@@ -132,6 +131,7 @@ export function MatchesView({
   myProfile,
   datasetHeroes,
   initialMatchId,
+  initialPlayerId,
   online,
   onActiveMatchChange,
   onToast,
@@ -196,11 +196,11 @@ export function MatchesView({
     };
   }, []);
 
-  // AUTO-REFRESH saved account every time the user opens the Matches tab!
+  // AUTO-REFRESH saved account every time the user opens Match History (unless looking up another player/match)
   const refreshMyProfileRef = useRef(myProfile.refreshMyProfile);
   refreshMyProfileRef.current = myProfile.refreshMyProfile;
   useEffect(() => {
-    if (myProfile.myAccount && online) {
+    if (myProfile.myAccount && online && !initialPlayerId && !initialMatchId) {
       void refreshMyProfileRef.current();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,17 +248,6 @@ export function MatchesView({
     async (matchId: number, hintAverageRank?: number | null) => {
       const preferredId =
         otherProfile?.account_id ?? myProfile.myAccount?.accountId ?? null;
-
-      if (matchId === DEMO_MATCH.match_id) {
-        setActiveMatch(DEMO_MATCH);
-        setActiveMatchFromCache(false);
-        setStoryPlayerSlot(pickDefaultStorySlot(DEMO_MATCH, preferredId));
-        setZoomed(false);
-        setErrorMsg(null);
-        onActiveMatchChange?.(DEMO_MATCH.match_id);
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        return;
-      }
 
       setLoadingState('match');
       setErrorMsg(null);
@@ -321,7 +310,7 @@ export function MatchesView({
     [myProfile, onActiveMatchChange, online, t],
   );
 
-  // Sync deep link (#match/{id})
+  // Sync deep link (#match/{id}) or direct Match ID opened from Home Search
   useEffect(() => {
     if (initialMatchId) {
       if (activeMatch?.match_id !== initialMatchId) {
@@ -332,6 +321,14 @@ export function MatchesView({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMatchId]);
+
+  // Sync direct Player ID opened from Home Universal Search
+  useEffect(() => {
+    if (initialPlayerId && !initialMatchId) {
+      void loadOtherPlayerById(initialPlayerId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPlayerId]);
 
   const handleSetupSubmit = async () => {
     const parsed = parseUnifiedSearch(setupInput);
@@ -426,22 +423,6 @@ export function MatchesView({
     } finally {
       setLoadingState(null);
     }
-  };
-
-  const handleLoadDemoMatch = () => {
-    setErrorMsg(null);
-    setActiveMatch(DEMO_MATCH);
-    setActiveMatchFromCache(false);
-    setStoryPlayerSlot(pickDefaultStorySlot(DEMO_MATCH, myProfile.myAccount?.accountId));
-    setZoomed(false);
-    onActiveMatchChange?.(DEMO_MATCH.match_id);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const handleCloseMatch = () => {
-    setActiveMatch(null);
-    setZoomed(false);
-    onActiveMatchChange?.(null);
   };
 
   const displayedProfile = otherProfile ?? myProfile.profile;
@@ -587,37 +568,18 @@ export function MatchesView({
       <div className="max-w-5xl mx-auto px-3 pt-2.5 pb-22 space-y-2.5">
         {/* Top Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={handleCloseMatch}
-              className="h-9 px-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center gap-1.5 active:scale-95 transition-transform shrink-0"
+          <div className="min-w-0 flex items-center gap-1.5">
+            <span
+              dir="ltr"
+              className="text-xs font-extrabold text-[var(--text-primary)] tabular-nums truncate"
             >
-              {isFa ? (
-                <ArrowRight className="w-4 h-4" />
-              ) : (
-                <ArrowLeft className="w-4 h-4" />
-              )}
-              <span>{t.backToMatches}</span>
-            </button>
-            <div className="min-w-0 flex items-center gap-1.5">
-              <span
-                dir="ltr"
-                className="text-xs font-extrabold text-[var(--text-primary)] tabular-nums truncate"
-              >
-                #{activeMatch.match_id}
+              #{activeMatch.match_id}
+            </span>
+            {activeMatchFromCache && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[9.5px] font-semibold text-[var(--text-secondary)]">
+                {t.offline}
               </span>
-              {activeMatch.isDemo && (
-                <span className="px-1.5 py-0.5 rounded bg-[var(--info-soft)] border border-[var(--info-border)] text-[9.5px] font-bold text-[var(--info-text)]">
-                  DEMO
-                </span>
-              )}
-              {activeMatchFromCache && (
-                <span className="px-1.5 py-0.5 rounded bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[9.5px] font-semibold text-[var(--text-secondary)]">
-                  {t.offline}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -921,17 +883,8 @@ export function MatchesView({
             </div>
           )}
 
-          {/* Quick Actions: Demo Poster + Search Match ID */}
+          {/* Quick Action: Search Match ID or Another Player */}
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--border-subtle)]">
-            <button
-              type="button"
-              onClick={handleLoadDemoMatch}
-              className="h-8 px-3 rounded-xl bg-[var(--info-soft)] border border-[var(--info-border)] text-xs font-bold text-[var(--info-text)] flex items-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{t.loadDemoMatchBtn}</span>
-            </button>
-
             <button
               type="button"
               onClick={() => setLookupOpen((v) => !v)}
@@ -1090,7 +1043,7 @@ export function MatchesView({
         </section>
       )}
 
-      {/* 3. Separate Lookup Search Panel (Match ID or Another Player + Demo Match) */}
+      {/* 3. Separate Lookup Search Panel (Match ID or Another Player) */}
       {lookupOpen && (
         <section className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] stash-card-shadow p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -1172,17 +1125,6 @@ export function MatchesView({
               </button>
             </div>
           )}
-
-          <div className="flex items-center gap-2 pt-0.5">
-            <button
-              type="button"
-              onClick={handleLoadDemoMatch}
-              className="h-7.5 px-2.5 rounded-lg bg-[var(--info-soft)] border border-[var(--info-border)] text-[11px] font-bold text-[var(--info-text)] flex items-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <Sparkles className="w-3 h-3" />
-              <span>{t.loadDemoMatchBtn}</span>
-            </button>
-          </div>
         </section>
       )}
 

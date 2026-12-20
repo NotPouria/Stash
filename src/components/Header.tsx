@@ -11,11 +11,14 @@ import { useI18n } from '../i18n/I18nContext';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
 
-export type HomeTab = 'home' | 'heroes' | 'tiers' | 'matches';
+export type HomeTab = 'home' | 'heroes' | 'tiers';
 
 interface HeaderProps {
   selectedHero: HeroBuild | null;
   onBack: () => void;
+  subViewTitle?: string | null;
+  subViewSubtitle?: string | null;
+  onSubViewBack?: () => void;
   dataset: BuildsDataset | null;
   online: boolean;
   refreshing: boolean;
@@ -28,6 +31,9 @@ interface HeaderProps {
 export function Header({
   selectedHero,
   onBack,
+  subViewTitle,
+  subViewSubtitle,
+  onSubViewBack,
   dataset,
   online,
   refreshing,
@@ -72,6 +78,31 @@ export function Header({
                 {t.attributes[selectedHero.primaryAttr].label}
                 {dataset ? ` · ${t.patchPrefix} ${dataset.patch}` : ''}
               </span>
+            </div>
+          </div>
+        ) : subViewTitle ? (
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onSubViewBack ?? onBack}
+              aria-label={t.backToHome}
+              className="w-8 h-8 -ms-0.5 flex items-center justify-center rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-primary)] active:scale-95 transition-transform shrink-0"
+            >
+              {isFa ? (
+                <ArrowRight className="w-4 h-4" />
+              ) : (
+                <ArrowLeft className="w-4 h-4" />
+              )}
+            </button>
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-[15px] font-extrabold tracking-tight text-[var(--text-primary)] truncate">
+                {subViewTitle}
+              </h1>
+              {subViewSubtitle && (
+                <span className="text-[10.5px] text-[var(--text-secondary)] leading-tight truncate">
+                  {subViewSubtitle}
+                </span>
+              )}
             </div>
           </div>
         ) : (

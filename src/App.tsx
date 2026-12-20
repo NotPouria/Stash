@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { History, Home, LayoutGrid, Trophy } from 'lucide-react';
+import { Home, LayoutGrid, Trophy } from 'lucide-react';
 import { Header, type HomeTab } from './components/Header';
 import { HeroDetail } from './components/HeroDetail';
 import { HeroGrid } from './components/HeroGrid';
@@ -73,6 +73,7 @@ interface HashRoute {
   heroPos: PositionId | null;
   tab: HomeTab;
   tierRole: PositionId | null;
+  matchesOpen: boolean;
   matchId: number | null;
 }
 
@@ -90,6 +91,7 @@ function parseHashRoute(): HashRoute {
       heroPos: parsePosition(heroMatch[2]),
       tab: 'home',
       tierRole: null,
+      matchesOpen: false,
       matchId: null,
     };
   }
@@ -98,8 +100,9 @@ function parseHashRoute(): HashRoute {
     return {
       heroSlug: null,
       heroPos: null,
-      tab: 'matches',
+      tab: 'home',
       tierRole: null,
+      matchesOpen: true,
       matchId: Number(matchDetail[1]),
     };
   }
@@ -107,8 +110,9 @@ function parseHashRoute(): HashRoute {
     return {
       heroSlug: null,
       heroPos: null,
-      tab: 'matches',
+      tab: 'home',
       tierRole: null,
+      matchesOpen: true,
       matchId: null,
     };
   }
@@ -119,6 +123,7 @@ function parseHashRoute(): HashRoute {
       heroPos: null,
       tab: 'tiers',
       tierRole: parsePosition(tierMatch[1]),
+      matchesOpen: false,
       matchId: null,
     };
   }
@@ -128,6 +133,7 @@ function parseHashRoute(): HashRoute {
       heroPos: null,
       tab: 'heroes',
       tierRole: null,
+      matchesOpen: false,
       matchId: null,
     };
   }
@@ -136,6 +142,7 @@ function parseHashRoute(): HashRoute {
     heroPos: null,
     tab: 'home',
     tierRole: null,
+    matchesOpen: false,
     matchId: null,
   };
 }
@@ -176,8 +183,15 @@ export default function App() {
   );
   const [selectedPosOverride, setSelectedPosOverride] =
     useState<PositionId | null>(initialRoute.heroPos);
+  const [matchesOpen, setMatchesOpen] = useState<boolean>(
+    initialRoute.matchesOpen,
+  );
   const [selectedMatchId, setSelectedMatchId] = useState<number | null>(
     initialRoute.matchId,
+  );
+  const [inspectPlayerId, setInspectPlayerId] = useState<number | null>(null);
+  const [directMatchEntry, setDirectMatchEntry] = useState<boolean>(
+    Boolean(initialRoute.matchId),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -187,8 +201,13 @@ export default function App() {
       const next = parseHashRoute();
       setSelectedSlug(next.heroSlug);
       setSelectedPosOverride(next.heroPos);
+      setMatchesOpen(next.matchesOpen);
       setSelectedMatchId(next.matchId);
-      if (!next.heroSlug) {
+      if (!next.matchesOpen) {
+        setInspectPlayerId(null);
+        setDirectMatchEntry(false);
+      }
+      if (!next.heroSlug && !next.matchesOpen) {
         setHomeTab(next.tab);
         if (next.tierRole) {
           setTierRole(next.tierRole);
@@ -267,8 +286,6 @@ export default function App() {
       const base = `${window.location.pathname}${window.location.search}`;
       if (tab === 'tiers') {
         window.history.replaceState(null, '', `${base}#tiers/${pos ?? tierRole}`);
-      } else if (tab === 'matches') {
-        window.history.replaceState(null, '', `${base}#matches`);
       } else if (tab === 'heroes') {
         window.history.replaceState(null, '', `${base}#heroes`);
       } else {
@@ -287,15 +304,79 @@ export default function App() {
   const handleChangeHomeTab = useCallback(
     (tab: HomeTab) => {
       setHomeTab(tab);
+      setMatchesOpen(false);
       setSelectedMatchId(null);
+      setInspectPlayerId(null);
+      setDirectMatchEntry(false);
       writeTabHash(tab);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
     [writeTabHash],
   );
 
+  const handleOpenMyMatches = useCallback(() => {
+    setMatchesOpen(true);
+    setSelectedMatchId(null);
+    setInspectPlayerId(null);
+    setDirectMatchEntry(false);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#matches`,
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleOpenDirectMatch = useCallback((matchId: number) => {
+    setMatchesOpen(true);
+    setInspectPlayerId(null);
+    setSelectedMatchId(matchId);
+    setDirectMatchEntry(true);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#match/${matchId}`,
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleOpenDirectPlayer = useCallback((accountId: number) => {
+    setMatchesOpen(true);
+    setSelectedMatchId(null);
+    setInspectPlayerId(accountId);
+    setDirectMatchEntry(false);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#matches`,
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleCloseMatchesBack = useCallback(() => {
+    if (selectedMatchId && !directMatchEntry) {
+      setSelectedMatchId(null);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#matches`,
+      );
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
+    setMatchesOpen(false);
+    setSelectedMatchId(null);
+    setInspectPlayerId(null);
+    setDirectMatchEntry(false);
+    writeTabHash('home');
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [selectedMatchId, directMatchEntry, writeTabHash]);
+
   const handleActiveMatchChange = useCallback((matchId: number | null) => {
     setSelectedMatchId(matchId);
+    if (matchId === null) {
+      setDirectMatchEntry(false);
+    }
     const targetHash = matchId ? `#match/${matchId}` : '#matches';
     window.history.replaceState(
       null,
@@ -364,34 +445,34 @@ export default function App() {
   const backNavStateRef = useRef({
     settingsOpen,
     selectedSlug,
-    selectedMatchId,
+    matchesOpen,
     homeTab,
     query,
     handleBack,
     handleChangeHomeTab,
-    handleActiveMatchChange,
+    handleCloseMatchesBack,
   });
 
   useEffect(() => {
     backNavStateRef.current = {
       settingsOpen,
       selectedSlug,
-      selectedMatchId,
+      matchesOpen,
       homeTab,
       query,
       handleBack,
       handleChangeHomeTab,
-      handleActiveMatchChange,
+      handleCloseMatchesBack,
     };
   }, [
     settingsOpen,
     selectedSlug,
-    selectedMatchId,
+    matchesOpen,
     homeTab,
     query,
     handleBack,
     handleChangeHomeTab,
-    handleActiveMatchChange,
+    handleCloseMatchesBack,
   ]);
 
   // Native Android hardware/gesture Back button navigation
@@ -410,8 +491,8 @@ export default function App() {
         state.handleBack();
         return;
       }
-      if (state.selectedMatchId) {
-        state.handleActiveMatchChange(null);
+      if (state.matchesOpen) {
+        state.handleCloseMatchesBack();
         return;
       }
       if (state.homeTab === 'heroes' && state.query.trim().length > 0) {
@@ -445,6 +526,23 @@ export default function App() {
         <Header
           selectedHero={selectedHero}
           onBack={handleBack}
+          subViewTitle={
+            !selectedHero && matchesOpen
+              ? selectedMatchId
+                ? `#${selectedMatchId}`
+                : t.matchHistoryTitle
+              : null
+          }
+          subViewSubtitle={
+            !selectedHero && matchesOpen
+              ? selectedMatchId
+                ? t.matchHistoryTitle
+                : inspectPlayerId
+                  ? `#${inspectPlayerId}`
+                  : myProfile.profile?.personaname ?? null
+              : null
+          }
+          onSubViewBack={handleCloseMatchesBack}
           dataset={data}
           online={online}
           refreshing={refreshing}
@@ -454,7 +552,7 @@ export default function App() {
           hasUpdateBadge={appUpdate.hasUpdateBadge}
         />
 
-        {!selectedHero && data && homeTab === 'heroes' && (
+        {!selectedHero && !matchesOpen && data && homeTab === 'heroes' && (
           <SearchAndFilterBar
             query={query}
             onQueryChange={setQuery}
@@ -466,7 +564,7 @@ export default function App() {
           />
         )}
 
-        {!selectedHero && data && homeTab === 'tiers' && (
+        {!selectedHero && !matchesOpen && data && homeTab === 'tiers' && (
           <TierControlsBar
             selectedBracket={tierBracket}
             onSelectBracket={handleSelectTierBracket}
@@ -523,11 +621,12 @@ export default function App() {
             onChangeNote={(text) => updateNote(selectedHero.id, text)}
             onSelectHeroSlug={handleSelectHeroSlug}
           />
-        ) : homeTab === 'matches' ? (
+        ) : matchesOpen ? (
           <MatchesView
             myProfile={myProfile}
             datasetHeroes={data?.heroes}
             initialMatchId={selectedMatchId}
+            initialPlayerId={inspectPlayerId}
             online={online}
             onActiveMatchChange={handleActiveMatchChange}
             onToast={setToast}
@@ -554,18 +653,21 @@ export default function App() {
         ) : (
           <HomeView
             heroes={data?.heroes ?? []}
+            heroIndex={heroIndex}
             myProfile={myProfile}
             roleTierLists={roleTierLists}
             online={online}
             onSelectHero={handleSelectHero}
-            onOpenMatches={() => handleChangeHomeTab('matches')}
+            onOpenMatches={handleOpenMyMatches}
+            onOpenMatchId={handleOpenDirectMatch}
+            onOpenPlayerId={handleOpenDirectPlayer}
             onToast={setToast}
           />
         )}
       </main>
 
-      {/* Unified 4-Tab Primary Bottom Navigation Dock (Home | Heroes | Tier List | Matches) */}
-      {!selectedHero && (
+      {/* Clean 3-Tab Primary Bottom Navigation Dock (Home | Heroes | Tier List) */}
+      {!selectedHero && !matchesOpen && (
         <nav
           aria-label="Primary navigation"
           style={{ backgroundColor: 'var(--bg-nav)' }}
@@ -574,14 +676,13 @@ export default function App() {
           <div
             role="tablist"
             aria-label="Main view"
-            className="max-w-4xl mx-auto px-2 py-1.5 grid grid-cols-4 gap-1"
+            className="max-w-4xl mx-auto px-2 py-1.5 grid grid-cols-3 gap-1.5"
           >
             {(
               [
                 { id: 'home' as const, label: t.tabHome, icon: Home },
                 { id: 'heroes' as const, label: t.tabHeroes, icon: LayoutGrid },
                 { id: 'tiers' as const, label: t.tabTierList, icon: Trophy },
-                { id: 'matches' as const, label: t.tabMatches, icon: History },
               ]
             ).map((item) => {
               const Icon = item.icon;

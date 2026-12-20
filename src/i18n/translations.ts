@@ -100,6 +100,15 @@ export interface Translations {
   homeSearchHeroPlaceholder: string;
   homeLatestMatchLabel: string;
   homeViewAllMatches: string;
+  homeSearchPlaceholder: string;
+  homeSearchAria: string;
+  homeSearchHeroesSection: string;
+  homeSearchOpenMatch: (id: number) => string;
+  homeSearchOpenPlayer: (id: number) => string;
+  homeSearchFindPlayer: (query: string) => string;
+  homeMatchHistoryBtn: string;
+  matchHistoryTitle: string;
+  backToHome: string;
 
   // Matches Account-First & Poster Styles
   matchesSetupTitle: string;
@@ -230,7 +239,6 @@ export interface Translations {
   detectedFriendId: (id: number) => string;
   tryAsMatchId: string;
   tryAsFriendId: string;
-  loadDemoMatchBtn: string;
   pinMyIdBtn: string;
   unpinMyIdBtn: string;
   pinnedIdToast: string;
@@ -435,6 +443,15 @@ const EN: Translations = {
   homeSearchHeroPlaceholder: 'Search hero or AM, PA, QoP, Bara...',
   homeLatestMatchLabel: 'Latest Match',
   homeViewAllMatches: 'All Matches',
+  homeSearchPlaceholder: 'Search hero, player, Friend ID, or Match ID...',
+  homeSearchAria: 'Search heroes, Dota 2 players, Friend IDs, or Match IDs',
+  homeSearchHeroesSection: 'Heroes',
+  homeSearchOpenMatch: (id) => `Open Match #${id} Poster`,
+  homeSearchOpenPlayer: (id) => `View Player #${id} Matches`,
+  homeSearchFindPlayer: (query) => `Search Dota 2 player "${query}"`,
+  homeMatchHistoryBtn: 'Match History',
+  matchHistoryTitle: 'Match History',
+  backToHome: 'Back to Home',
 
   matchesSetupTitle: 'Link Your Dota 2 Account',
   matchesSetupDesc:
@@ -584,7 +601,6 @@ const EN: Translations = {
   detectedFriendId: (id) => `Detected Friend ID #${id}`,
   tryAsMatchId: 'Open as Match ID',
   tryAsFriendId: 'Search as Friend ID',
-  loadDemoMatchBtn: 'Load Demo Match',
   pinMyIdBtn: 'Pin My ID',
   unpinMyIdBtn: 'Unpin',
   pinnedIdToast: 'Friend ID pinned for 1-tap access',
@@ -802,6 +818,15 @@ const FA: Translations = {
   homeSearchHeroPlaceholder: 'جستجوی هیرو... مثلاً AM، ریکی، PA',
   homeLatestMatchLabel: 'آخرین مسابقه',
   homeViewAllMatches: 'همه مسابقه‌ها',
+  homeSearchPlaceholder: 'جستجوی هیرو، بازیکن، آیدی فرند یا شماره مچ...',
+  homeSearchAria: 'جستجوی هیرو، بازیکن دوتا ۲، آیدی فرند یا شماره مچ',
+  homeSearchHeroesSection: 'هیروها',
+  homeSearchOpenMatch: (id) => `باز کردن پوستر مچ #${id}`,
+  homeSearchOpenPlayer: (id) => `مشاهده بازی‌های بازیکن #${id}`,
+  homeSearchFindPlayer: (query) => `جستجوی بازیکن «${query}» در OpenDota`,
+  homeMatchHistoryBtn: 'تاریخچه بازی‌ها',
+  matchHistoryTitle: 'تاریخچه بازی‌ها',
+  backToHome: 'بازگشت به خانه',
 
   matchesSetupTitle: 'اتصال اکانت دوتا ۲',
   matchesSetupDesc:
@@ -951,7 +976,6 @@ const FA: Translations = {
   detectedFriendId: (id) => `تشخیص داده شد: آیدی فرند #${id}`,
   tryAsMatchId: 'باز کردن به‌عنوان شماره مچ',
   tryAsFriendId: 'جستجو به‌عنوان آیدی فرند',
-  loadDemoMatchBtn: 'نمایش مچ نمونه (Demo)',
   pinMyIdBtn: 'سنجاق آیدی من',
   unpinMyIdBtn: 'حذف سنجاق',
   pinnedIdToast: 'آیدی شما برای دسترسی سریع ذخیره شد',

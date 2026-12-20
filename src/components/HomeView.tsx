@@ -1,11 +1,13 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Flame,
+  History,
   Loader2,
   Pencil,
   RefreshCw,
+  Search,
   Unlink,
   User,
   UserPlus,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { MyDotaProfileState } from '../hooks/useMyDotaProfile';
 import { useI18n } from '../i18n/I18nContext';
+import { formatRelativeTimeLocalized } from '../i18n/translations';
 import {
   didPlayerWin,
   formatRankTier,
@@ -25,6 +28,7 @@ import type {
   OpenDotaPlayerSearchResult,
 } from '../types/matches';
 import { formatPct } from '../utils/format';
+import { filterIndexedHeroes, type IndexedHero } from '../utils/search';
 import {
   findHeroRoleTier,
   TIER_META,
@@ -40,11 +44,14 @@ const ATTR_BAR_COLOR: Record<PrimaryAttribute, string> = {
 
 interface HomeViewProps {
   heroes: HeroBuild[];
+  heroIndex: IndexedHero[];
   myProfile: MyDotaProfileState;
   roleTierLists: Record<PositionId, RoleTierList> | null;
   online: boolean;
   onSelectHero: (hero: HeroBuild, pos?: PositionId) => void;
   onOpenMatches: () => void;
+  onOpenMatchId: (matchId: number) => void;
+  onOpenPlayerId: (accountId: number) => void;
   onToast: (message: string) => void;
 }
 
@@ -180,17 +187,102 @@ const MostPlayedHeroCard = memo(function MostPlayedHeroCard({
   );
 });
 
+const QuickHeroSearchRow = memo(function QuickHeroSearchRow({
+  hero,
+  onSelect,
+}: {
+  hero: HeroBuild;
+  onSelect: (hero: HeroBuild) => void;
+}) {
+  const { isFa, t } = useI18n();
+  const [imgErr, setImgErr] = useState(false);
+  const posMeta = t.positions[hero.defaultPosition];
+  const defaultBuild = hero.positions[hero.defaultPosition];
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(hero)}
+      className="w-full px-2.5 py-2 flex items-center gap-2.5 text-start hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] transition-colors"
+    >
+      <span
+        aria-hidden="true"
+        className="w-[3px] h-7 rounded-full shrink-0"
+        style={{ backgroundColor: ATTR_BAR_COLOR[hero.primaryAttr] }}
+      />
+      <div className="w-12 h-[30px] rounded-md overflow-hidden bg-black/50 border border-[var(--border-subtle)] shrink-0">
+        {!imgErr ? (
+          <img
+            src={hero.iconUrl}
+            alt={hero.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgErr(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[var(--text-secondary)]">
+            {hero.shortName.slice(0, 3).toUpperCase()}
+          </div>
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div
+          dir="ltr"
+          className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight"
+        >
+          {hero.name}
+        </div>
+        <div className="text-[10.5px] text-[var(--text-secondary)] leading-tight mt-0.5">
+          <span dir="ltr" className="font-bold text-[var(--text-primary)] opacity-85">
+            {posMeta.tag}
+          </span>{' '}
+          {posMeta.label}
+        </div>
+      </div>
+      {defaultBuild && (
+        <span
+          dir="ltr"
+          className={`text-xs font-extrabold tabular-nums shrink-0 ${
+            defaultBuild.winRate >= 50 ? 'text-[var(--win)]' : 'text-[var(--loss)]'
+          }`}
+        >
+          {formatPct(defaultBuild.winRate)}
+        </span>
+      )}
+      {isFa ? (
+        <ChevronLeft className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+      ) : (
+        <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+      )}
+    </button>
+  );
+});
+
 export function HomeView({
   heroes,
+  heroIndex,
   myProfile,
   roleTierLists,
   online,
   onSelectHero,
   onOpenMatches,
+  onOpenMatchId,
+  onOpenPlayerId,
   onToast,
 }: HomeViewProps) {
-  const { isFa, t } = useI18n();
+  const { lang, isFa, t } = useI18n();
 
+  // Universal Search Bar state (Hero + Friend ID + Match ID + Player Name)
+  const [universalQuery, setUniversalQuery] = useState('');
+  const deferredUniversalQuery = useDeferredValue(universalQuery);
+  const [playerSearching, setPlayerSearching] = useState(false);
+  const [playerSearchError, setPlayerSearchError] = useState<string | null>(null);
+  const [playerSearchResults, setPlayerSearchResults] = useState<
+    OpenDotaPlayerSearchResult[] | null
+  >(null);
+
+  // Account connect / edit state
   const [showConnectForm, setShowConnectForm] = useState(false);
   const [connectInput, setConnectInput] = useState('');
   const [connectLoading, setConnectLoading] = useState(false);
@@ -198,6 +290,70 @@ export function HomeView({
   const [connectCandidates, setConnectCandidates] = useState<
     OpenDotaPlayerSearchResult[] | null
   >(null);
+
+  const parsedUniversal = useMemo(
+    () => parseUnifiedSearch(universalQuery),
+    [universalQuery],
+  );
+
+  const matchedHeroes = useMemo(() => {
+    if (parsedUniversal.kind !== 'name') return [];
+    const q = deferredUniversalQuery.trim();
+    if (!q) return [];
+    return filterIndexedHeroes(heroIndex, q, 'all_filter').slice(0, 6);
+  }, [heroIndex, deferredUniversalQuery, parsedUniversal.kind]);
+
+  const handleClearUniversal = () => {
+    setUniversalQuery('');
+    setPlayerSearchResults(null);
+    setPlayerSearchError(null);
+  };
+
+  const handleRunPlayerNameSearch = async (queryText: string) => {
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
+    setPlayerSearching(true);
+    setPlayerSearchError(null);
+    setPlayerSearchResults(null);
+    try {
+      const results = await searchPlayersByName(trimmed);
+      if (results.length === 0) {
+        setPlayerSearchError(t.noPlayersFound(trimmed));
+      } else {
+        setPlayerSearchResults(results);
+      }
+    } catch {
+      setPlayerSearchError(
+        online ? t.openDotaRequestFailed : t.matchOfflineUnavailable,
+      );
+    } finally {
+      setPlayerSearching(false);
+    }
+  };
+
+  const handleUniversalSubmit = () => {
+    if (parsedUniversal.kind === 'empty') return;
+    if (parsedUniversal.kind === 'match') {
+      const id = parsedUniversal.id;
+      handleClearUniversal();
+      onOpenMatchId(id);
+      return;
+    }
+    if (parsedUniversal.kind === 'player') {
+      const id = parsedUniversal.id;
+      handleClearUniversal();
+      onOpenPlayerId(id);
+      return;
+    }
+    // Text query: if a hero matches directly, jump straight into the #1 hero; otherwise search players
+    if (matchedHeroes.length > 0) {
+      const hero = matchedHeroes[0];
+      handleClearUniversal();
+      onSelectHero(hero);
+      return;
+    }
+    void handleRunPlayerNameSearch(parsedUniversal.query);
+  };
 
   const heroById = useMemo(() => {
     const map = new Map<number, HeroBuild>();
@@ -231,7 +387,7 @@ export function HomeView({
     }
     const losses = sample.length - wins;
     const winRate = (wins / sample.length) * 100;
-    return { wins, losses, winRate, outcomes: outcomes.slice(0, 12) };
+    return { wins, losses, winRate, outcomes: outcomes.slice(0, 10) };
   }, [myProfile.recentMatches]);
 
   const handleConnectSubmit = async () => {
@@ -292,9 +448,236 @@ export function HomeView({
 
   const profile = myProfile.profile;
   const rankInfo = profile?.rank_tier ? formatRankTier(profile.rank_tier) : null;
+  const isSearching = universalQuery.trim().length > 0;
 
   return (
-    <div className="max-w-5xl mx-auto px-3 pt-3 pb-22 space-y-4">
+    <div className="max-w-5xl mx-auto px-3 pt-3 pb-22 space-y-3.5">
+      {/* ==================== 0. SMART UNIVERSAL SEARCH BAR ==================== */}
+      <section className="space-y-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleUniversalSubmit();
+          }}
+          className="relative flex items-center"
+        >
+          <Search className="w-4 h-4 text-[var(--accent)] absolute start-3.5 pointer-events-none" />
+          <input
+            type="search"
+            value={universalQuery}
+            onChange={(e) => {
+              setUniversalQuery(e.target.value);
+              setPlayerSearchResults(null);
+              setPlayerSearchError(null);
+            }}
+            placeholder={t.homeSearchPlaceholder}
+            aria-label={t.homeSearchAria}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="w-full h-11 ps-10 pe-10 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] stash-card-shadow text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+          />
+          {universalQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearUniversal}
+              aria-label={t.clearSearch}
+              className="absolute end-2 w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </form>
+
+        {/* Instant Universal Results Panel */}
+        {isSearching && (
+          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--accent-border)] stash-card-shadow overflow-hidden">
+            {/* Case A: Detected Match ID */}
+            {parsedUniversal.kind === 'match' && (
+              <div className="p-2.5 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = parsedUniversal.id;
+                    handleClearUniversal();
+                    onOpenMatchId(id);
+                  }}
+                  className="w-full rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] px-3 py-2.5 flex items-center justify-between gap-2 text-start active:scale-[0.99] transition-transform"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <History className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span className="text-xs font-extrabold text-[var(--text-primary)] truncate">
+                      {t.homeSearchOpenMatch(parsedUniversal.id)}
+                    </span>
+                  </div>
+                  {isFa ? (
+                    <ChevronLeft className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                  )}
+                </button>
+                <div className="flex items-center justify-between px-1 text-[11px] text-[var(--text-secondary)]">
+                  <span>{t.detectedMatchId(parsedUniversal.id)}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = parsedUniversal.id;
+                      handleClearUniversal();
+                      onOpenPlayerId(id);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--text-primary)]"
+                  >
+                    {t.tryAsFriendId}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Case B: Detected Friend ID / Steam64 */}
+            {parsedUniversal.kind === 'player' && (
+              <div className="p-2.5 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = parsedUniversal.id;
+                    handleClearUniversal();
+                    onOpenPlayerId(id);
+                  }}
+                  className="w-full rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] px-3 py-2.5 flex items-center justify-between gap-2 text-start active:scale-[0.99] transition-transform"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <User className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span className="text-xs font-extrabold text-[var(--text-primary)] truncate">
+                      {t.homeSearchOpenPlayer(parsedUniversal.id)}
+                    </span>
+                  </div>
+                  {isFa ? (
+                    <ChevronLeft className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                  )}
+                </button>
+                <div className="flex items-center justify-between px-1 text-[11px] text-[var(--text-secondary)]">
+                  <span>{t.detectedFriendId(parsedUniversal.id)}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = parsedUniversal.id;
+                      handleClearUniversal();
+                      onOpenMatchId(id);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-[var(--bg-inset)] border border-[var(--border-subtle)] text-[10.5px] font-semibold text-[var(--text-primary)]"
+                  >
+                    {t.tryAsMatchId}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Case C: Text -> Instant Heroes + 1-Tap OpenDota Player Search */}
+            {parsedUniversal.kind === 'name' && (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {matchedHeroes.length > 0 && (
+                  <div>
+                    <div className="px-3 py-1.5 bg-[var(--bg-inset)] text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                      {t.homeSearchHeroesSection}
+                    </div>
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {matchedHeroes.map((hero) => (
+                        <QuickHeroSearchRow
+                          key={hero.id}
+                          hero={hero}
+                          onSelect={(selected) => {
+                            handleClearUniversal();
+                            onSelectHero(selected);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 1-Tap Player Name Lookup on OpenDota */}
+                <div className="p-2.5 space-y-2 bg-[var(--bg-inset)]/50">
+                  <button
+                    type="button"
+                    disabled={playerSearching}
+                    onClick={() => void handleRunPlayerNameSearch(parsedUniversal.query)}
+                    className="w-full rounded-xl bg-[var(--bg-inset)] border border-[var(--border-strong)] hover:border-[var(--accent-border)] px-3 py-2 flex items-center justify-between gap-2 text-start text-xs font-bold text-[var(--text-primary)] active:scale-[0.99] transition-transform disabled:opacity-60"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      {playerSearching ? (
+                        <Loader2 className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0" />
+                      ) : (
+                        <User className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {t.homeSearchFindPlayer(parsedUniversal.query)}
+                      </span>
+                    </span>
+                    {isFa ? (
+                      <ChevronLeft className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                    )}
+                  </button>
+
+                  {playerSearchError && (
+                    <p className="text-xs font-medium text-[var(--loss)] px-1">
+                      {playerSearchError}
+                    </p>
+                  )}
+
+                  {playerSearchResults && playerSearchResults.length > 0 && (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pt-0.5">
+                      {playerSearchResults.slice(0, 8).map((p) => (
+                        <button
+                          key={p.account_id}
+                          type="button"
+                          onClick={() => {
+                            handleClearUniversal();
+                            onOpenPlayerId(p.account_id);
+                          }}
+                          className="w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-transform"
+                        >
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-[var(--bg-elevated)] shrink-0 flex items-center justify-center">
+                            {p.avatarfull ? (
+                              <img
+                                src={p.avatarfull}
+                                alt={p.personaname}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <User className="w-4 h-4 text-[var(--text-muted)]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                              {p.personaname}
+                            </div>
+                            <div className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                              <span dir="ltr">ID #{p.account_id}</span>
+                              {p.last_match_time && (
+                                <>
+                                  {' · '}
+                                  {formatRelativeTimeLocalized(p.last_match_time, lang)}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* ==================== 1. COMPACT PERSONAL PROFILE CARD ==================== */}
       {profile && !showConnectForm ? (
         <section className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5">
@@ -388,8 +771,9 @@ export function HomeView({
             </div>
           </div>
 
-          {recentSummary && (
-            <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          {/* Bottom Strip: Recent W/L Dots + Prominent 1-Tap Match History Button */}
+          <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+            {recentSummary ? (
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-[10px] font-bold text-[var(--text-muted)] shrink-0">
                   {t.homeLast20Wr}
@@ -405,21 +789,26 @@ export function HomeView({
                   ))}
                 </div>
               </div>
+            ) : (
+              <span className="text-[10.5px] text-[var(--text-muted)]">
+                {t.tapMatchForPoster}
+              </span>
+            )}
 
-              <button
-                type="button"
-                onClick={onOpenMatches}
-                className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--accent-text)] hover:underline shrink-0"
-              >
-                <span>{t.homeViewAllMatches}</span>
-                {isFa ? (
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={onOpenMatches}
+              className="h-7.5 px-2.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] font-extrabold text-[var(--accent-text)] inline-flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+            >
+              <History className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>{t.homeMatchHistoryBtn}</span>
+              {isFa ? (
+                <ChevronLeft className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </section>
       ) : (
         <section className="rounded-2xl bg-[var(--bg-card)] border border-[var(--accent-border)] stash-card-shadow p-4 space-y-3">
