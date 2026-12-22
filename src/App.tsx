@@ -189,10 +189,16 @@ export default function App() {
   const [selectedMatchId, setSelectedMatchId] = useState<number | null>(
     initialRoute.matchId,
   );
+  const [matchPosterOpen, setMatchPosterOpen] = useState<boolean>(false);
   const [inspectPlayerId, setInspectPlayerId] = useState<number | null>(null);
   const [directMatchEntry, setDirectMatchEntry] = useState<boolean>(
     Boolean(initialRoute.matchId),
   );
+  const returnMatchRef = useRef<{
+    matchId: number | null;
+    inspectPlayerId: number | null;
+    directMatchEntry: boolean;
+  } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -203,6 +209,7 @@ export default function App() {
       setSelectedPosOverride(next.heroPos);
       setMatchesOpen(next.matchesOpen);
       setSelectedMatchId(next.matchId);
+      setMatchPosterOpen(false);
       if (!next.matchesOpen) {
         setInspectPlayerId(null);
         setDirectMatchEntry(false);
@@ -265,6 +272,7 @@ export default function App() {
   );
 
   const handleSelectHero = useCallback((hero: HeroBuild, pos?: PositionId) => {
+    returnMatchRef.current = null;
     setSelectedSlug(hero.shortName);
     setSelectedPosOverride(pos ?? null);
     window.location.hash = pos
@@ -280,6 +288,18 @@ export default function App() {
     window.location.hash = `hero/${slug}`;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+
+  const handleSelectHeroFromMatch = useCallback(
+    (shortName: string) => {
+      returnMatchRef.current = {
+        matchId: selectedMatchId,
+        inspectPlayerId,
+        directMatchEntry,
+      };
+      handleSelectHeroSlug(shortName);
+    },
+    [selectedMatchId, inspectPlayerId, directMatchEntry, handleSelectHeroSlug],
+  );
 
   const writeTabHash = useCallback(
     (tab: HomeTab, pos?: PositionId) => {
@@ -298,6 +318,22 @@ export default function App() {
   const handleBack = useCallback(() => {
     setSelectedSlug(null);
     setSelectedPosOverride(null);
+    const savedReturn = returnMatchRef.current;
+    if (savedReturn) {
+      returnMatchRef.current = null;
+      setMatchesOpen(true);
+      setSelectedMatchId(savedReturn.matchId);
+      setInspectPlayerId(savedReturn.inspectPlayerId);
+      setDirectMatchEntry(savedReturn.directMatchEntry);
+      setMatchPosterOpen(false);
+      const base = `${window.location.pathname}${window.location.search}`;
+      const target = savedReturn.matchId
+        ? `#match/${savedReturn.matchId}`
+        : '#matches';
+      window.history.replaceState(null, '', `${base}${target}`);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
     writeTabHash(homeTab);
   }, [homeTab, writeTabHash]);
 
@@ -306,6 +342,7 @@ export default function App() {
       setHomeTab(tab);
       setMatchesOpen(false);
       setSelectedMatchId(null);
+      setMatchPosterOpen(false);
       setInspectPlayerId(null);
       setDirectMatchEntry(false);
       writeTabHash(tab);
@@ -317,6 +354,7 @@ export default function App() {
   const handleOpenMyMatches = useCallback(() => {
     setMatchesOpen(true);
     setSelectedMatchId(null);
+    setMatchPosterOpen(false);
     setInspectPlayerId(null);
     setDirectMatchEntry(false);
     window.history.replaceState(
@@ -331,6 +369,7 @@ export default function App() {
     setMatchesOpen(true);
     setInspectPlayerId(null);
     setSelectedMatchId(matchId);
+    setMatchPosterOpen(false);
     setDirectMatchEntry(true);
     window.history.replaceState(
       null,
@@ -343,6 +382,7 @@ export default function App() {
   const handleOpenDirectPlayer = useCallback((accountId: number) => {
     setMatchesOpen(true);
     setSelectedMatchId(null);
+    setMatchPosterOpen(false);
     setInspectPlayerId(accountId);
     setDirectMatchEntry(false);
     window.history.replaceState(
@@ -354,8 +394,14 @@ export default function App() {
   }, []);
 
   const handleCloseMatchesBack = useCallback(() => {
+    if (selectedMatchId && matchPosterOpen) {
+      setMatchPosterOpen(false);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
     if (selectedMatchId && !directMatchEntry) {
       setSelectedMatchId(null);
+      setMatchPosterOpen(false);
       window.history.replaceState(
         null,
         '',
@@ -366,15 +412,17 @@ export default function App() {
     }
     setMatchesOpen(false);
     setSelectedMatchId(null);
+    setMatchPosterOpen(false);
     setInspectPlayerId(null);
     setDirectMatchEntry(false);
     writeTabHash('home');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [selectedMatchId, directMatchEntry, writeTabHash]);
+  }, [selectedMatchId, matchPosterOpen, directMatchEntry, writeTabHash]);
 
   const handleActiveMatchChange = useCallback((matchId: number | null) => {
     setSelectedMatchId(matchId);
     if (matchId === null) {
+      setMatchPosterOpen(false);
       setDirectMatchEntry(false);
     }
     const targetHash = matchId ? `#match/${matchId}` : '#matches';
@@ -529,14 +577,18 @@ export default function App() {
           subViewTitle={
             !selectedHero && matchesOpen
               ? selectedMatchId
-                ? `#${selectedMatchId}`
+                ? matchPosterOpen
+                  ? t.postMatchPosterStudioTitle
+                  : `#${selectedMatchId}`
                 : t.matchHistoryTitle
               : null
           }
           subViewSubtitle={
             !selectedHero && matchesOpen
               ? selectedMatchId
-                ? t.matchHistoryTitle
+                ? matchPosterOpen
+                  ? `#${selectedMatchId}`
+                  : t.matchHistoryTitle
                 : inspectPlayerId
                   ? `#${inspectPlayerId}`
                   : myProfile.profile?.personaname ?? null
@@ -627,8 +679,11 @@ export default function App() {
             datasetHeroes={data?.heroes}
             initialMatchId={selectedMatchId}
             initialPlayerId={inspectPlayerId}
+            posterMode={matchPosterOpen}
             online={online}
             onActiveMatchChange={handleActiveMatchChange}
+            onPosterModeChange={setMatchPosterOpen}
+            onSelectHeroSlug={handleSelectHeroFromMatch}
             onToast={setToast}
           />
         ) : homeTab === 'tiers' && activeTierList && data ? (

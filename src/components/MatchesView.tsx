@@ -59,6 +59,7 @@ import type {
   OpenDotaPlayerSearchResult,
   OpenDotaRecentMatch,
 } from '../types/matches';
+import { MatchDetailView } from './MatchDetailView';
 import { MatchPoster } from './MatchPoster';
 import { MatchStoryPoster, pickDefaultStorySlot } from './MatchStoryPoster';
 
@@ -67,8 +68,11 @@ interface MatchesViewProps {
   datasetHeroes?: HeroBuild[] | null;
   initialMatchId?: number | null;
   initialPlayerId?: number | null;
+  posterMode?: boolean;
   online: boolean;
   onActiveMatchChange?: (matchId: number | null) => void;
+  onPosterModeChange?: (open: boolean) => void;
+  onSelectHeroSlug?: (shortName: string) => void;
   onToast: (message: string) => void;
 }
 
@@ -132,8 +136,11 @@ export function MatchesView({
   datasetHeroes,
   initialMatchId,
   initialPlayerId,
+  posterMode = false,
   online,
   onActiveMatchChange,
+  onPosterModeChange,
+  onSelectHeroSlug,
   onToast,
 }: MatchesViewProps) {
   const { lang, isFa, t } = useI18n();
@@ -237,7 +244,7 @@ export function MatchesView({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', update);
     };
-  }, [activeMatch, zoomed, posterStyle]);
+  }, [activeMatch, posterMode, zoomed, posterStyle]);
 
   const parsedLookup = useMemo(
     () => parseUnifiedSearch(lookupInput),
@@ -245,7 +252,11 @@ export function MatchesView({
   );
 
   const openMatchById = useCallback(
-    async (matchId: number, hintAverageRank?: number | null) => {
+    async (
+      matchId: number,
+      hintAverageRank?: number | null,
+      preservePosterMode = false,
+    ) => {
       const preferredId =
         otherProfile?.account_id ?? myProfile.myAccount?.accountId ?? null;
 
@@ -258,6 +269,9 @@ export function MatchesView({
         setStoryPlayerSlot(pickDefaultStorySlot(result.match, preferredId));
         setCachedMatches(listCachedMatches());
         setZoomed(false);
+        if (!preservePosterMode) {
+          onPosterModeChange?.(false);
+        }
         onActiveMatchChange?.(result.match.match_id);
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       } catch (err) {
@@ -272,7 +286,14 @@ export function MatchesView({
         setLoadingState(null);
       }
     },
-    [myProfile.myAccount?.accountId, onActiveMatchChange, online, otherProfile?.account_id, t],
+    [
+      myProfile.myAccount?.accountId,
+      onActiveMatchChange,
+      onPosterModeChange,
+      online,
+      otherProfile?.account_id,
+      t,
+    ],
   );
 
   const loadOtherPlayerById = useCallback(
@@ -544,8 +565,49 @@ export function MatchesView({
     }
   };
 
-  // ==================== MATCH POSTER VIEW (BROADCAST 16:9 + STORY 9:16) ====================
-  if (activeMatch) {
+  // ==================== INTERACTIVE POST-MATCH VIEW (DEFAULT ON MATCH TAP) ====================
+  if (activeMatch && !posterMode) {
+    return (
+      <MatchDetailView
+        match={activeMatch}
+        fromCache={activeMatchFromCache}
+        datasetHeroes={datasetHeroes}
+        constants={constants}
+        highlightAccountId={
+          displayedProfile?.account_id ??
+          myProfile.myAccount?.accountId ??
+          null
+        }
+        online={online}
+        refreshing={loadingState === 'match'}
+        onRefreshMatch={() =>
+          void openMatchById(
+            activeMatch.match_id,
+            activeMatch.average_rank,
+            false,
+          )
+        }
+        onOpenPoster={(style, storySlot) => {
+          setPosterStyle(style);
+          if (typeof storySlot === 'number') {
+            setStoryPlayerSlot(storySlot);
+          }
+          setZoomed(false);
+          onPosterModeChange?.(true);
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        }}
+        onSelectHeroSlug={onSelectHeroSlug}
+        onInspectPlayer={(accountId) => {
+          onPosterModeChange?.(false);
+          void loadOtherPlayerById(accountId);
+        }}
+        onToast={onToast}
+      />
+    );
+  }
+
+  // ==================== MATCH POSTER STUDIO (BROADCAST 16:9 + STORY 9:16 PNG) ====================
+  if (activeMatch && posterMode) {
     const isStory = posterStyle === 'story';
     const canvasW = isStory ? STORY_WIDTH : BROADCAST_WIDTH;
     const canvasH = isStory ? STORY_HEIGHT : BROADCAST_HEIGHT;
