@@ -13,15 +13,28 @@ Stash is designed to sit beside your keyboard during a live match. Open it on yo
 
 On Android Chrome, open the web app and choose **Add to Home screen / Install** to use it full-screen like a native app.
 
+> **Installing the Android APK:** Because Stash is distributed directly on GitHub (outside Google Play), Android's Play Protect may scan the file for a few extra seconds during installation — this is completely normal for sideloaded open-source APKs. Future releases update directly over your existing installation without losing your notes or settings.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="https://notpouria.github.io/Stash/screenshots/hero-build.png" width="210" alt="Hero Build HUD" /><br /><sub><b>Hero Build HUD</b></sub></td>
+    <td align="center"><img src="https://notpouria.github.io/Stash/screenshots/tier-list.png" width="210" alt="Role Tier List" /><br /><sub><b>Role Tier List</b></sub></td>
+    <td align="center"><img src="https://notpouria.github.io/Stash/screenshots/post-match.png" width="210" alt="Interactive Post-Match" /><br /><sub><b>Interactive Post-Match</b></sub></td>
+    <td align="center"><img src="https://notpouria.github.io/Stash/screenshots/heroes.png" width="210" alt="Hero Search &amp; Roster" /><br /><sub><b>Hero Search &amp; Roster</b></sub></td>
+  </tr>
+</table>
+
 ## What it does
 
-- **Hero builds** by position, with item progression, neutral items, skill build and talent tree
-- **Hero counters** and a tier list view
-- **Universal search** across heroes, with filters
-- **Personal hero notes**, stored on your device, with backup export
-- **Match history and post-match views**, including match detail, minimap, and shareable summary and story posters
+- **Hero builds** by position (Pos 1–5), with item progression, neutral items, skill build and talent tree
+- **Hero counters** and a role/rank **tier list** view
+- **Universal search** on Home for heroes (with nicknames like AM, PA, QoP, Bara), Friend IDs, player names, and Match IDs
+- **Personal hero notes**, stored on your device, with JSON backup export/import
+- **Match history and interactive post-match views**, including scoreboard, gold/XP graphs, live minimap, draft order, and shareable 16:9 broadcast &amp; 9:16 story PNG posters
 - **English / Persian** interface and guide tips, switchable instantly and fully usable offline
-- **Themes** and a mobile-first layout built for one-handed use during a game
+- **5 Themes** and a mobile-first layout built for one-handed use during a game
 
 ## How the data stays fresh
 
@@ -58,3 +71,7 @@ Build data comes from [STRATZ](https://stratz.com), match data from [OpenDota](h
 ## Feedback
 
 Found a bug or have an idea? Open an issue in this repository. For bugs, include your phone model, whether you used the web app or the APK, the app version if you can find it, and what you tapped before it broke.
+
+## License
+
+Released under the [MIT License](LICENSE).

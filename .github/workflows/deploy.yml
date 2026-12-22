@@ -149,6 +149,28 @@ jobs:
           echo "Building with VITE_BASE_PATH=$VITE_BASE_PATH"
           npm run build
 
+      - name: Generate Open Graph card & README screenshots
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            export VITE_BASE_PATH="/"
+            LIVE_SITE="https://$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]').github.io"
+          else
+            export VITE_BASE_PATH="/$REPO_NAME/"
+            LIVE_SITE="https://$(echo "$REPO_OWNER" | tr '[:upper:]' '[:lower:]').github.io/$REPO_NAME"
+          fi
+          node scripts/capture-media.mjs || true
+
+          # Preserve previously deployed media if any single screenshot failed transiently
+          mkdir -p dist/screenshots
+          for rel in og-preview.png screenshots/hero-build.png screenshots/tier-list.png screenshots/heroes.png screenshots/post-match.png; do
+            if [ ! -s "dist/$rel" ]; then
+              curl -fsSL --max-time 15 "${LIVE_SITE}/${rel}" -o "dist/$rel" 2>/dev/null || true
+            fi
+          done
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

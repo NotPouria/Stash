@@ -162,76 +162,41 @@ jobs:
 
       - name: Prepare Android release signing keystore
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          KS_FILE="/tmp/stash-release.p12"
-          PERSIST_BRANCH="android-signing"
-          PERSIST_FILE="stash-release.p12.b64"
-          PERSIST_PASS="stash-persistent-release-v1"
-          PERSIST_ALIAS="stash"
+          KS_FILE="/tmp/stash-release.keystore"
 
           if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KS_FILE"
+            keytool -list -keystore "$KS_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null
             echo "ANDROID_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
-            echo "SIGNING_MODE=secret" >> "$GITHUB_ENV"
-            echo "Using repository secret signing keystore."
+            echo "ANDROID_KEY_ALIAS=${ANDROID_KEY_ALIAS:-stash}" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=private-secret" >> "$GITHUB_ENV"
+            echo "Loaded private release signing keystore from GitHub Secrets (in-place updates enabled)."
           else
-            git fetch origin "+refs/heads/${PERSIST_BRANCH}:refs/remotes/origin/${PERSIST_BRANCH}" --depth=1 2>/dev/null || true
-            if git rev-parse --verify "refs/remotes/origin/${PERSIST_BRANCH}" >/dev/null 2>&1 && \
-               git cat-file -e "origin/${PERSIST_BRANCH}:${PERSIST_FILE}" 2>/dev/null; then
-              git show "origin/${PERSIST_BRANCH}:${PERSIST_FILE}" | tr -d '\n\r ' | base64 --decode > "$KS_FILE"
-              keytool -list -keystore "$KS_FILE" -storetype PKCS12 -storepass "$PERSIST_PASS" >/dev/null
-              echo "SIGNING_MODE=persistent-branch" >> "$GITHUB_ENV"
-              echo "Loaded persistent signing keystore from branch '${PERSIST_BRANCH}' (in-place updates enabled)."
-            else
-              keytool -genkeypair -v \
-                -keystore "$KS_FILE" \
-                -storetype PKCS12 \
-                -alias "$PERSIST_ALIAS" \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -storepass "$PERSIST_PASS" \
-                -keypass "$PERSIST_PASS" \
-                -dname "CN=Stash, OU=Android, O=NotPouria, L=Web, S=Web, C=US"
-
-              TMP_REPO="/tmp/stash-signing-branch"
-              rm -rf "$TMP_REPO"
-              mkdir -p "$TMP_REPO"
-              cd "$TMP_REPO"
-              git init -q
-              git checkout --orphan "$PERSIST_BRANCH"
-              base64 -w 0 "$KS_FILE" > "$PERSIST_FILE"
-              printf '%s\n' \
-                '# Stash Android Persistent Signing Branch' \
-                '' \
-                'This orphan branch stores the consistent release keystore (stash-release.p12.b64) used by .github/workflows/build-apk.yml so every future Android APK update installs seamlessly in-place without uninstalling.' \
-                > README.md
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add "$PERSIST_FILE" README.md
-              git commit -q -m "chore(android): save persistent release signing keystore"
-              git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-              git push -q origin "$PERSIST_BRANCH"
-              cd - >/dev/null
-              rm -rf "$TMP_REPO"
-
-              echo "SIGNING_MODE=persistent-branch-created" >> "$GITHUB_ENV"
-              echo "Created & persisted new signing keystore on branch '${PERSIST_BRANCH}' for all future in-place APK updates."
-            fi
-
-            echo "::add-mask::$PERSIST_PASS"
+            EPHEMERAL_PASS="stash-ephemeral-$(date +%s)"
+            keytool -genkeypair -noprompt \
+              -keystore "$KS_FILE" \
+              -storetype PKCS12 \
+              -alias stash \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$EPHEMERAL_PASS" \
+              -keypass "$EPHEMERAL_PASS" \
+              -dname "CN=Stash, OU=Android, O=NotPouria, L=Web, S=Web, C=US"
+            echo "::add-mask::$EPHEMERAL_PASS"
             echo "ANDROID_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
-            echo "ANDROID_KEYSTORE_PASSWORD=$PERSIST_PASS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_ALIAS=$PERSIST_ALIAS" >> "$GITHUB_ENV"
-            echo "ANDROID_KEY_PASSWORD=$PERSIST_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=stash" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; signed with a temporary one-time key."
           fi
 
       - name: Compile signed release APK
@@ -270,7 +235,7 @@ jobs:
           - **Version:** \`v${VERSION_NAME}\` (code \`${{ github.run_number }}\`)
           - **Bundled Patch:** \`${BUNDLE_PATCH:-Live}\` (${BUNDLE_HEROES:-128} heroes + Persian tips offline on first launch)
           - **Live Daily Updates:** Automatically fetches fresh daily STRATZ & guide updates in the background whenever online
-          - **In-Place APK Updates:** Signed with a persistent certificate so future releases update directly over this version without losing notes or settings
+          - **In-Place APK Updates:** Signed with a private persistent certificate so future releases update directly over this version without losing notes or settings
           - **APK Size:** \`${APK_SIZE}\`
 
           ### Install on Android
