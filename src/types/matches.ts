@@ -45,6 +45,43 @@ export interface OpenDotaPermanentBuff {
   stack_count?: number;
 }
 
+export interface OpenDotaBenchmarkMetric {
+  raw: number;
+  pct: number;
+}
+
+export interface OpenDotaPlayerBenchmarks {
+  gold_per_min?: OpenDotaBenchmarkMetric;
+  xp_per_min?: OpenDotaBenchmarkMetric;
+  kills_per_min?: OpenDotaBenchmarkMetric;
+  last_hits_per_min?: OpenDotaBenchmarkMetric;
+  hero_damage_per_min?: OpenDotaBenchmarkMetric;
+  hero_healing_per_min?: OpenDotaBenchmarkMetric;
+  tower_damage?: OpenDotaBenchmarkMetric;
+}
+
+export interface OpenDotaPurchaseEntry {
+  time: number;
+  key: string;
+}
+
+export interface OpenDotaObjective {
+  time: number;
+  type: string;
+  key?: string | number | null;
+  unit?: string | null;
+  player_slot?: number | null;
+  slot?: number | null;
+  team?: number | null;
+}
+
+export interface OpenDotaTeamfightSummary {
+  start: number;
+  end: number;
+  deaths: number;
+  radiantGoldDelta: number;
+}
+
 export interface OpenDotaMatchPlayer {
   account_id?: number | null;
   player_slot: number;
@@ -77,15 +114,38 @@ export interface OpenDotaMatchPlayer {
   item_neutral2?: number | null;
   aghanims_scepter?: number | null;
   aghanims_shard?: number | null;
+  moonshard?: number | null;
   rank_tier?: number | null;
+  party_id?: number | null;
+  party_size?: number | null;
+  leaver_status?: number | null;
   permanent_buffs?: OpenDotaPermanentBuff[] | null;
+  ability_upgrades_arr?: number[] | null;
+  purchase_log?: OpenDotaPurchaseEntry[] | null;
+  networth_t?: number[] | null;
+  obs_placed?: number | null;
+  sen_placed?: number | null;
+  observer_kills?: number | null;
+  sentry_kills?: number | null;
+  camps_stacked?: number | null;
+  stuns?: number | null;
+  rune_pickups?: number | null;
+  buyback_count?: number | null;
+  actions_per_min?: number | null;
+  lane_role?: number | null;
+  lane_efficiency_pct?: number | null;
+  roshan_kills?: number | null;
+  tower_kills?: number | null;
+  benchmarks?: OpenDotaPlayerBenchmarks | null;
 }
 
 export interface OpenDotaMatchDetail {
   match_id: number;
+  version?: number | null;
   radiant_win: boolean;
   duration: number;
   start_time: number;
+  first_blood_time?: number | null;
   radiant_score: number;
   dire_score: number;
   patch?: number | null;
@@ -99,6 +159,9 @@ export interface OpenDotaMatchDetail {
   players: OpenDotaMatchPlayer[];
   average_rank?: number | null;
   radiant_gold_adv?: number[] | null;
+  radiant_xp_adv?: number[] | null;
+  objectives?: OpenDotaObjective[] | null;
+  teamfights?: OpenDotaTeamfightSummary[] | null;
   /** True only for the built-in local showcase demo match */
   isDemo?: boolean;
 }
@@ -143,5 +206,6 @@ export interface OpenDotaConstants {
   itemIds: Record<string, string>;
   patches: Record<string, string>;
   heroes: Record<string, OpenDotaHeroMeta>;
+  abilityIds?: Record<string, string>;
   fetchedAt: number;
 }

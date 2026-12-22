@@ -411,11 +411,11 @@ export function HeroDetail({
                         <BarChart3 className="w-3 h-3 shrink-0 opacity-90" />
                       )}
                       <span className="whitespace-nowrap">{path.name}</span>
-                      {typeof path.winRate === 'number' ? (
+                      {typeof path.winRate === 'number' && (
                         <span
                           className={`text-[9.5px] font-extrabold tabular-nums ${
                             isSelected
-                              ? 'opacity-90'
+                              ? 'opacity-95'
                               : path.winRate >= 50
                                 ? 'text-[var(--win)]'
                                 : 'text-[var(--loss)]'
@@ -423,11 +423,17 @@ export function HeroDetail({
                         >
                           {formatPct(path.winRate)}
                         </span>
-                      ) : matches !== null ? (
-                        <span className="text-[9px] tabular-nums opacity-75">
-                          {formatCompactCount(matches)}
+                      )}
+                      {matches !== null && (
+                        <span
+                          className={`text-[9px] font-semibold tabular-nums whitespace-nowrap ${
+                            isSelected ? 'opacity-80' : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {typeof path.winRate === 'number' ? '· ' : ''}
+                          {formatCompactCount(matches)} {t.gamesShort}
                         </span>
-                      ) : null}
+                      )}
                     </button>
                   );
                 })}

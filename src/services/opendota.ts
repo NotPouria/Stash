@@ -6,10 +6,14 @@ import type {
   OpenDotaHeroMeta,
   OpenDotaMatchDetail,
   OpenDotaMatchPlayer,
+  OpenDotaObjective,
+  OpenDotaPlayerBenchmarks,
   OpenDotaPlayerHeroStat,
   OpenDotaPlayerProfile,
   OpenDotaPlayerSearchResult,
+  OpenDotaPurchaseEntry,
   OpenDotaRecentMatch,
+  OpenDotaTeamfightSummary,
   PinnedPlayer,
 } from '../types/matches';
 import { isNativeApp } from './native';
@@ -19,6 +23,8 @@ const VALVE_HERO_CDN =
   'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes';
 const VALVE_ITEM_CDN =
   'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items';
+const VALVE_ABILITY_CDN =
+  'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities';
 
 export const DOTA_MINIMAP_RAW_URL =
   'https://www.opendota.com/assets/images/dota2/map/detailed_733.webp';
@@ -301,6 +307,84 @@ export function getHeroIconUrl(shortName: string): string {
   return `${VALVE_HERO_CDN}/${shortName}.png`;
 }
 
+export function getAbilityIconUrl(slug: string): string {
+  return `${VALVE_ABILITY_CDN}/${slug}.png`;
+}
+
+export function resolveAbilitySlug(
+  abilityId: number | null | undefined,
+  constants?: OpenDotaConstants | null,
+): string | null {
+  if (!abilityId || abilityId <= 0) return null;
+  return constants?.abilityIds?.[String(abilityId)] ?? null;
+}
+
+const ITEM_DISPLAY_OVERRIDES: Record<string, string> = {
+  bfury: 'Battle Fury',
+  blink: 'Blink Dagger',
+  sheepstick: 'Scythe of Vyse',
+  cyclone: "Eul's Scepter",
+  sphere: "Linken's Sphere",
+  greater_crit: 'Daedalus',
+  lesser_crit: 'Crystalys',
+  invis_sword: 'Shadow Blade',
+  ultimate_scepter: "Aghanim's Scepter",
+  ultimate_scepter_2: "Aghanim's Blessing",
+  aghanims_shard: "Aghanim's Shard",
+  pipe: 'Pipe of Insight',
+  skadi: 'Eye of Skadi',
+  assault: 'Assault Cuirass',
+  heart: 'Heart of Tarrasque',
+  manta: 'Manta Style',
+  orchid: 'Orchid Malevolence',
+  ancient_janggo: 'Drum of Endurance',
+  vladmir: "Vladmir's Offering",
+  flask: 'Healing Salve',
+  tpscroll: 'TP Scroll',
+  branches: 'Iron Branch',
+  boots: 'Boots of Speed',
+  travel_boots: 'Boots of Travel',
+  travel_boots_2: 'Boots of Travel 2',
+  gungir: 'Gleipnir',
+  devastator: 'Parasma',
+  angels_demise: 'Khanda',
+  rapier: 'Divine Rapier',
+  basher: 'Skull Basher',
+  armlet: 'Armlet of Mordiggian',
+  desolator: 'Desolator',
+  shivas_guard: "Shiva's Guard",
+  heavens_halberd: "Heaven's Halberd",
+  ward_observer: 'Observer Ward',
+  ward_sentry: 'Sentry Ward',
+  ward_dispenser: 'Observer & Sentry Wards',
+};
+
+export function formatItemName(slug: string): string {
+  if (!slug) return '';
+  if (ITEM_DISPLAY_OVERRIDES[slug]) return ITEM_DISPLAY_OVERRIDES[slug];
+  const clean = slug.replace(/^recipe_/, 'Recipe: ');
+  return clean
+    .split('_')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+export function formatAbilityName(slug: string, heroShortName?: string): string {
+  if (!slug) return '';
+  if (slug.startsWith('special_bonus_')) return 'Talent';
+  if (slug === 'attribute_bonus' || slug === 'generic_hidden') return '+Stats';
+  let trimmed = slug;
+  if (heroShortName && trimmed.startsWith(`${heroShortName}_`)) {
+    trimmed = trimmed.slice(heroShortName.length + 1);
+  }
+  return trimmed
+    .split('_')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 export function resolveItemSlug(
   itemId: number | null | undefined,
   constants?: OpenDotaConstants | null,
@@ -346,6 +430,7 @@ export function getDefaultConstants(): OpenDotaConstants {
     itemIds: { ...FALLBACK_ITEM_IDS },
     patches: { ...FALLBACK_PATCHES },
     heroes: { ...FALLBACK_DEMO_HEROES },
+    abilityIds: {},
     fetchedAt: 0,
   };
 }
@@ -360,6 +445,7 @@ function readStoredConstants(): OpenDotaConstants | null {
         itemIds: { ...FALLBACK_ITEM_IDS, ...parsed.itemIds },
         patches: { ...FALLBACK_PATCHES, ...parsed.patches },
         heroes: { ...FALLBACK_DEMO_HEROES, ...(parsed.heroes ?? {}) },
+        abilityIds: parsed.abilityIds ?? undefined,
         fetchedAt: parsed.fetchedAt ?? 0,
       };
     }
@@ -370,12 +456,22 @@ function readStoredConstants(): OpenDotaConstants | null {
 }
 
 export async function getOpenDotaConstants(): Promise<OpenDotaConstants> {
-  if (memoryConstants && Date.now() - memoryConstants.fetchedAt < CONSTANTS_TTL_MS) {
+  if (
+    memoryConstants &&
+    memoryConstants.abilityIds &&
+    Object.keys(memoryConstants.abilityIds).length > 0 &&
+    Date.now() - memoryConstants.fetchedAt < CONSTANTS_TTL_MS
+  ) {
     return memoryConstants;
   }
 
   const stored = readStoredConstants();
-  if (stored && Date.now() - stored.fetchedAt < CONSTANTS_TTL_MS) {
+  if (
+    stored &&
+    stored.abilityIds &&
+    Object.keys(stored.abilityIds).length > 0 &&
+    Date.now() - stored.fetchedAt < CONSTANTS_TTL_MS
+  ) {
     memoryConstants = stored;
     return stored;
   }
@@ -384,10 +480,11 @@ export async function getOpenDotaConstants(): Promise<OpenDotaConstants> {
 
   pendingConstantsPromise = (async () => {
     try {
-      const [itemRes, patchRes, heroesRes] = await Promise.all([
+      const [itemRes, patchRes, heroesRes, abilRes] = await Promise.all([
         fetch(`${OPENDOTA_API}/constants/item_ids`),
         fetch(`${OPENDOTA_API}/constants/patch`),
         fetch(`${OPENDOTA_API}/constants/heroes`),
+        fetch(`${OPENDOTA_API}/constants/ability_ids`),
       ]);
 
       const itemIds: Record<string, string> = { ...FALLBACK_ITEM_IDS };
@@ -427,10 +524,19 @@ export async function getOpenDotaConstants(): Promise<OpenDotaConstants> {
         }
       }
 
+      const abilityIds: Record<string, string> = {};
+      if (abilRes.ok) {
+        const rawAbils = (await abilRes.json()) as Record<string, string>;
+        if (rawAbils && typeof rawAbils === 'object') {
+          Object.assign(abilityIds, rawAbils);
+        }
+      }
+
       const merged: OpenDotaConstants = {
         itemIds,
         patches,
         heroes,
+        abilityIds,
         fetchedAt: Date.now(),
       };
       memoryConstants = merged;
@@ -779,6 +885,174 @@ export function listCachedMatches(): CachedMatchEntry[] {
   return entries;
 }
 
+const SKIP_TIMELINE_ITEMS = new Set([
+  'tango',
+  'clarity',
+  'flask',
+  'enchanted_mango',
+  'faerie_fire',
+  'branches',
+  'tpscroll',
+  'ward_observer',
+  'ward_sentry',
+  'smoke_of_deceit',
+  'dust',
+  'blood_grenade',
+  'famango',
+  'great_famango',
+  'greater_famango',
+  'circlet',
+  'slippers',
+  'mantle',
+  'gauntlets',
+  'ring_of_protection',
+  'quelling_blade',
+  'wind_lace',
+  'infused_raindrop',
+  'sobi_mask',
+  'ring_of_regen',
+  'gloves',
+  'blades_of_attack',
+  'chainmail',
+  'robe',
+  'belt_of_strength',
+  'boots_of_elves',
+  'ogre_axe',
+  'blade_of_alacrity',
+  'staff_of_wizardry',
+  'crown',
+  'diadem',
+  'fluffy_hat',
+  'blight_stone',
+  'orb_of_venom',
+  'orb_of_frost',
+]);
+
+const KEY_OBJECTIVE_TYPES = new Set([
+  'CHAT_MESSAGE_FIRSTBLOOD',
+  'CHAT_MESSAGE_ROSHAN_KILL',
+  'CHAT_MESSAGE_AEGIS',
+  'CHAT_MESSAGE_MINIBOSS_KILL',
+  'building_kill',
+]);
+
+function trimBenchmarks(raw: unknown): OpenDotaPlayerBenchmarks | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, { raw?: number; pct?: number }>;
+  const keys = [
+    'gold_per_min',
+    'xp_per_min',
+    'kills_per_min',
+    'last_hits_per_min',
+    'hero_damage_per_min',
+    'hero_healing_per_min',
+    'tower_damage',
+  ] as const;
+  const out: OpenDotaPlayerBenchmarks = {};
+  let hasAny = false;
+  for (const k of keys) {
+    const m = obj[k];
+    if (m && typeof m.pct === 'number' && Number.isFinite(m.pct)) {
+      out[k] = {
+        raw: typeof m.raw === 'number' && Number.isFinite(m.raw) ? m.raw : 0,
+        pct: Math.max(0, Math.min(1, m.pct)),
+      };
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
+}
+
+function trimPurchaseLog(raw: unknown): OpenDotaPurchaseEntry[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const result: OpenDotaPurchaseEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const key = String((entry as { key?: string }).key ?? '');
+    const time = Number((entry as { time?: number }).time);
+    if (!key || !Number.isFinite(time)) continue;
+    if (key.startsWith('recipe_') || SKIP_TIMELINE_ITEMS.has(key)) continue;
+    if (seen.has(key) && key !== 'rapier') continue;
+    seen.add(key);
+    result.push({ time: Math.round(time), key });
+  }
+  return result.length > 0 ? result.slice(0, 24) : null;
+}
+
+function trimObjectives(raw: unknown): OpenDotaObjective[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out: OpenDotaObjective[] = [];
+  for (const o of raw) {
+    if (!o || typeof o !== 'object') continue;
+    const rec = o as Record<string, unknown>;
+    const type = String(rec.type ?? '');
+    if (!KEY_OBJECTIVE_TYPES.has(type)) continue;
+    const time = Number(rec.time);
+    if (!Number.isFinite(time)) continue;
+    out.push({
+      time: Math.round(time),
+      type,
+      key:
+        typeof rec.key === 'string' || typeof rec.key === 'number'
+          ? rec.key
+          : null,
+      unit: typeof rec.unit === 'string' ? rec.unit : null,
+      player_slot:
+        typeof rec.player_slot === 'number' ? rec.player_slot : null,
+      slot: typeof rec.slot === 'number' ? rec.slot : null,
+      team: typeof rec.team === 'number' ? rec.team : null,
+    });
+  }
+  return out.length > 0 ? out.slice(0, 48) : null;
+}
+
+function trimTeamfights(raw: unknown): OpenDotaTeamfightSummary[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out: OpenDotaTeamfightSummary[] = [];
+  for (const tf of raw) {
+    if (!tf || typeof tf !== 'object') continue;
+    const rec = tf as {
+      start?: number;
+      end?: number;
+      deaths?: number;
+      players?: Array<{ gold_delta?: number }>;
+    };
+    if (typeof rec.start !== 'number' || typeof rec.end !== 'number') continue;
+    let radiantGoldDelta = 0;
+    if (Array.isArray(rec.players)) {
+      rec.players.forEach((p, idx) => {
+        const delta = Number(p?.gold_delta ?? 0);
+        if (Number.isFinite(delta)) {
+          radiantGoldDelta += idx < 5 ? delta : -delta;
+        }
+      });
+    }
+    out.push({
+      start: Math.round(rec.start),
+      end: Math.round(rec.end),
+      deaths: Number(rec.deaths ?? 0),
+      radiantGoldDelta: Math.round(radiantGoldDelta),
+    });
+  }
+  return out.length > 0 ? out.slice(0, 20) : null;
+}
+
+export async function requestMatchParse(
+  matchId: number,
+): Promise<{ ok: boolean; jobId: number | null }> {
+  try {
+    const res = await fetch(`${OPENDOTA_API}/request/${matchId}`, {
+      method: 'POST',
+    });
+    if (!res.ok) return { ok: false, jobId: null };
+    const data = (await res.json()) as { job?: { jobId?: number } };
+    return { ok: true, jobId: data?.job?.jobId ?? null };
+  } catch {
+    return { ok: false, jobId: null };
+  }
+}
+
 export async function fetchMatchDetail(
   matchId: number,
   hintAverageRank?: number | null,
@@ -793,69 +1067,133 @@ export async function fetchMatchDetail(
       }
       throw new Error(`OpenDota match lookup failed (${res.status})`);
     }
-    const raw = (await res.json()) as OpenDotaMatchDetail;
-    if (!raw || !raw.match_id || !Array.isArray(raw.players) || raw.players.length === 0) {
+    const raw = (await res.json()) as Record<string, unknown>;
+    const rawPlayers = Array.isArray(raw?.players)
+      ? (raw.players as Array<Record<string, unknown>>)
+      : [];
+    if (!raw || !raw.match_id || rawPlayers.length === 0) {
       throw new Error('MATCH_NOT_FOUND');
     }
 
-    // Store a compact trimmed copy with all poster-required fields (keeps localStorage lean)
-    const trimmed: OpenDotaMatchDetail = {
-      match_id: raw.match_id,
-      radiant_win: Boolean(raw.radiant_win),
-      duration: Number(raw.duration ?? 0),
-      start_time: Number(raw.start_time ?? 0),
-      radiant_score: Number(raw.radiant_score ?? 0),
-      dire_score: Number(raw.dire_score ?? 0),
-      patch: raw.patch ?? null,
-      game_mode: Number(raw.game_mode ?? 22),
-      lobby_type: Number(raw.lobby_type ?? 0),
-      tower_status_radiant: Number(raw.tower_status_radiant ?? 0),
-      tower_status_dire: Number(raw.tower_status_dire ?? 0),
-      barracks_status_radiant: Number(raw.barracks_status_radiant ?? 0),
-      barracks_status_dire: Number(raw.barracks_status_dire ?? 0),
-      picks_bans: Array.isArray(raw.picks_bans) ? raw.picks_bans : null,
-      average_rank:
-        raw.average_rank ??
-        hintAverageRank ??
-        computeAverageRankTier(raw.players) ??
-        null,
-      players: raw.players.map((p) => ({
-        account_id: p.account_id ?? null,
-        player_slot: p.player_slot,
-        hero_id: p.hero_id,
-        personaname: p.personaname ?? null,
-        name: p.name ?? null,
+    const mappedPlayers: OpenDotaMatchPlayer[] = rawPlayers.map((p) => {
+      const nwSeries =
+        Array.isArray(p.networth_t) && p.networth_t.length > 0
+          ? (p.networth_t as number[])
+          : Array.isArray(p.gold_t) && p.gold_t.length > 0
+            ? (p.gold_t as number[])
+            : null;
+
+      return {
+        account_id: typeof p.account_id === 'number' ? p.account_id : null,
+        player_slot: Number(p.player_slot ?? 0),
+        hero_id: Number(p.hero_id ?? 0),
+        personaname: typeof p.personaname === 'string' ? p.personaname : null,
+        name: typeof p.name === 'string' ? p.name : null,
         level: Number(p.level ?? 1),
         kills: Number(p.kills ?? 0),
         deaths: Number(p.deaths ?? 0),
         assists: Number(p.assists ?? 0),
         last_hits: Number(p.last_hits ?? 0),
         denies: Number(p.denies ?? 0),
-        net_worth: p.net_worth ?? null,
-        total_gold: p.total_gold ?? null,
-        gold_per_min: p.gold_per_min ?? null,
-        xp_per_min: p.xp_per_min ?? null,
-        hero_damage: p.hero_damage ?? null,
-        tower_damage: p.tower_damage ?? null,
-        hero_healing: p.hero_healing ?? null,
-        item_0: p.item_0 ?? 0,
-        item_1: p.item_1 ?? 0,
-        item_2: p.item_2 ?? 0,
-        item_3: p.item_3 ?? 0,
-        item_4: p.item_4 ?? 0,
-        item_5: p.item_5 ?? 0,
-        backpack_0: p.backpack_0 ?? 0,
-        backpack_1: p.backpack_1 ?? 0,
-        backpack_2: p.backpack_2 ?? 0,
-        item_neutral: p.item_neutral ?? 0,
-        item_neutral2: p.item_neutral2 ?? 0,
-        aghanims_scepter: p.aghanims_scepter ?? 0,
-        aghanims_shard: p.aghanims_shard ?? 0,
-        rank_tier: p.rank_tier ?? null,
+        net_worth: typeof p.net_worth === 'number' ? p.net_worth : null,
+        total_gold: typeof p.total_gold === 'number' ? p.total_gold : null,
+        gold_per_min: typeof p.gold_per_min === 'number' ? p.gold_per_min : null,
+        xp_per_min: typeof p.xp_per_min === 'number' ? p.xp_per_min : null,
+        hero_damage: typeof p.hero_damage === 'number' ? p.hero_damage : null,
+        tower_damage: typeof p.tower_damage === 'number' ? p.tower_damage : null,
+        hero_healing: typeof p.hero_healing === 'number' ? p.hero_healing : null,
+        item_0: Number(p.item_0 ?? 0),
+        item_1: Number(p.item_1 ?? 0),
+        item_2: Number(p.item_2 ?? 0),
+        item_3: Number(p.item_3 ?? 0),
+        item_4: Number(p.item_4 ?? 0),
+        item_5: Number(p.item_5 ?? 0),
+        backpack_0: Number(p.backpack_0 ?? 0),
+        backpack_1: Number(p.backpack_1 ?? 0),
+        backpack_2: Number(p.backpack_2 ?? 0),
+        item_neutral: Number(p.item_neutral ?? 0),
+        item_neutral2: Number(p.item_neutral2 ?? 0),
+        aghanims_scepter: Number(p.aghanims_scepter ?? 0),
+        aghanims_shard: Number(p.aghanims_shard ?? 0),
+        moonshard: Number(p.moonshard ?? 0),
+        rank_tier: typeof p.rank_tier === 'number' ? p.rank_tier : null,
+        party_id: typeof p.party_id === 'number' ? p.party_id : null,
+        party_size: typeof p.party_size === 'number' ? p.party_size : null,
+        leaver_status: typeof p.leaver_status === 'number' ? p.leaver_status : null,
         permanent_buffs: Array.isArray(p.permanent_buffs)
-          ? p.permanent_buffs
+          ? (p.permanent_buffs as OpenDotaMatchPlayer['permanent_buffs'])
           : null,
-      })),
+        ability_upgrades_arr: Array.isArray(p.ability_upgrades_arr)
+          ? (p.ability_upgrades_arr as number[]).slice(0, 25)
+          : null,
+        purchase_log: trimPurchaseLog(p.purchase_log),
+        networth_t: nwSeries
+          ? nwSeries.map((v) => Math.round(Number(v) || 0))
+          : null,
+        obs_placed: typeof p.obs_placed === 'number' ? p.obs_placed : null,
+        sen_placed: typeof p.sen_placed === 'number' ? p.sen_placed : null,
+        observer_kills:
+          typeof p.observer_kills === 'number' ? p.observer_kills : null,
+        sentry_kills:
+          typeof p.sentry_kills === 'number' ? p.sentry_kills : null,
+        camps_stacked:
+          typeof p.camps_stacked === 'number' ? p.camps_stacked : null,
+        stuns: typeof p.stuns === 'number' ? Math.round(p.stuns * 10) / 10 : null,
+        rune_pickups:
+          typeof p.rune_pickups === 'number' ? p.rune_pickups : null,
+        buyback_count:
+          typeof p.buyback_count === 'number' ? p.buyback_count : null,
+        actions_per_min:
+          typeof p.actions_per_min === 'number' ? p.actions_per_min : null,
+        lane_role: typeof p.lane_role === 'number' ? p.lane_role : null,
+        lane_efficiency_pct:
+          typeof p.lane_efficiency_pct === 'number'
+            ? p.lane_efficiency_pct
+            : null,
+        roshan_kills:
+          typeof p.roshan_kills === 'number' ? p.roshan_kills : null,
+        tower_kills: typeof p.tower_kills === 'number' ? p.tower_kills : null,
+        benchmarks: trimBenchmarks(p.benchmarks),
+      };
+    });
+
+    // Store a compact trimmed copy with all Post-Match + Poster telemetry
+    const trimmed: OpenDotaMatchDetail = {
+      match_id: Number(raw.match_id),
+      version: typeof raw.version === 'number' ? raw.version : null,
+      radiant_win: Boolean(raw.radiant_win),
+      duration: Number(raw.duration ?? 0),
+      start_time: Number(raw.start_time ?? 0),
+      first_blood_time:
+        typeof raw.first_blood_time === 'number' ? raw.first_blood_time : null,
+      radiant_score: Number(raw.radiant_score ?? 0),
+      dire_score: Number(raw.dire_score ?? 0),
+      patch: typeof raw.patch === 'number' ? raw.patch : null,
+      game_mode: Number(raw.game_mode ?? 22),
+      lobby_type: Number(raw.lobby_type ?? 0),
+      tower_status_radiant: Number(raw.tower_status_radiant ?? 0),
+      tower_status_dire: Number(raw.tower_status_dire ?? 0),
+      barracks_status_radiant: Number(raw.barracks_status_radiant ?? 0),
+      barracks_status_dire: Number(raw.barracks_status_dire ?? 0),
+      picks_bans: Array.isArray(raw.picks_bans)
+        ? (raw.picks_bans as OpenDotaMatchDetail['picks_bans'])
+        : null,
+      average_rank:
+        (typeof raw.average_rank === 'number' ? raw.average_rank : null) ??
+        hintAverageRank ??
+        computeAverageRankTier(mappedPlayers) ??
+        null,
+      radiant_gold_adv:
+        Array.isArray(raw.radiant_gold_adv) && raw.radiant_gold_adv.length > 1
+          ? (raw.radiant_gold_adv as number[]).map((v) => Math.round(Number(v) || 0))
+          : null,
+      radiant_xp_adv:
+        Array.isArray(raw.radiant_xp_adv) && raw.radiant_xp_adv.length > 1
+          ? (raw.radiant_xp_adv as number[]).map((v) => Math.round(Number(v) || 0))
+          : null,
+      objectives: trimObjectives(raw.objectives),
+      teamfights: trimTeamfights(raw.teamfights),
+      players: mappedPlayers,
     };
 
     saveMatchToCache(trimmed);
@@ -960,6 +1298,14 @@ export function hasAghanimsScepter(p: OpenDotaMatchPlayer): boolean {
 export function hasAghanimsShard(p: OpenDotaMatchPlayer): boolean {
   if (p.aghanims_shard === 1) return true;
   if (p.permanent_buffs?.some((b) => b.permanent_buff === 12)) return true;
+  return false;
+}
+
+export function hasMoonShard(p: OpenDotaMatchPlayer): boolean {
+  if (p.moonshard === 1) return true;
+  const inv = [p.item_0, p.item_1, p.item_2, p.item_3, p.item_4, p.item_5];
+  if (inv.includes(247)) return true;
+  if (p.permanent_buffs?.some((b) => b.permanent_buff === 1)) return true;
   return false;
 }
 
