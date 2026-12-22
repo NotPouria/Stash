@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement for Stash
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Stash to do?
+      description: Describe the idea and when you would use it during a match.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle this today?

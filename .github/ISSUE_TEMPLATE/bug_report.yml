@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Stash broke or looks wrong
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you tap, and what did you expect to happen instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: Which version?
+      options:
+        - Web app (PWA)
+        - Android APK
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version
+      placeholder: e.g. Redmi Note 11, Android 13
+  - type: input
+    id: app-version
+    attributes:
+      label: Stash version (Settings, if you can find it)
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Attach screenshots if they help explain the problem.

@@ -48,3 +48,13 @@ That runs Stash with sample data and no API key. For live data sync, deployment,
 ## Status
 
 Stash is a personal project under active development. Features and data sources may change as Dota 2 patches land. Stash is not affiliated with Valve.
+
+## Privacy and credits
+
+Stash has no account system. Your hero notes, settings and cached icons stay on your device, and backup export is a file you control. Match lookups you request are sent to OpenDota, and build data is downloaded from the app's published dataset.
+
+Build data comes from [STRATZ](https://stratz.com), match data from [OpenDota](https://www.opendota.com), and guide tips are based on the Torte de Lini and ImmortalFaith guides. Dota 2, hero names and game artwork belong to Valve. Stash is a fan-made companion and is not affiliated with or endorsed by Valve, STRATZ or OpenDota.
+
+## Feedback
+
+Found a bug or have an idea? Open an issue in this repository. For bugs, include your phone model, whether you used the web app or the APK, the app version if you can find it, and what you tapped before it broke.
