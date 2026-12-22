@@ -277,6 +277,84 @@ export interface Translations {
   posterFitHint: string;
   posterZoomHint: string;
 
+  // Interactive Post-Match Screen
+  postMatchTabOverview: string;
+  postMatchTabGraphs: string;
+  postMatchTabMapDraft: string;
+  postMatchTabBuilds: string;
+  postMatchPosterBtn: string;
+  postMatchRadiantVictory: string;
+  postMatchDireVictory: string;
+  postMatchFirstBlood: string;
+  postMatchScoreboardItems: string;
+  postMatchScoreboardCombat: string;
+  postMatchScoreboardFarm: string;
+  postMatchScoreboardSupport: string;
+  postMatchTapPlayerHint: string;
+  postMatchMvpBadge: string;
+  postMatchMostHeroDmg: string;
+  postMatchMostTowerDmg: string;
+  postMatchHighestNw: string;
+  postMatchYouBadge: string;
+  postMatchAbandonedBadge: string;
+  postMatchViewHeroBuild: string;
+  postMatchViewPlayerHistory: string;
+  postMatchStoryCardBtn: string;
+  postMatchBenchmarksTitle: string;
+  postMatchBenchTopPct: (topPct: number) => string;
+  postMatchItemTimingsTitle: string;
+  postMatchSkillOrderTitle: string;
+  postMatchNoSkillOrder: string;
+  postMatchTapItemHint: string;
+  postMatchBoughtAt: (min: number) => string;
+  postMatchGraphGoldAdv: string;
+  postMatchGraphXpAdv: string;
+  postMatchGraphNetWorth: string;
+  postMatchGraphScrubHint: string;
+  postMatchPeakRadiant: string;
+  postMatchPeakDire: string;
+  postMatchUnparsedTitle: string;
+  postMatchUnparsedDesc: string;
+  postMatchRequestParseBtn: string;
+  postMatchRequestingParseBtn: string;
+  postMatchParseRequestedMsg: string;
+  postMatchParseFailedMsg: string;
+  postMatchTeamComparisonTitle: string;
+  postMatchPlayerRankingTitle: string;
+  postMatchStructuresTitle: string;
+  postMatchLaneTop: string;
+  postMatchLaneMid: string;
+  postMatchLaneBot: string;
+  postMatchDraftPicksTitle: string;
+  postMatchDraftBansTitle: string;
+  postMatchDraftEmpty: string;
+  postMatchTimelineTitle: string;
+  postMatchTimelineAll: string;
+  postMatchTimelineObjectives: string;
+  postMatchTimelineTeamfights: string;
+  postMatchTeamfightDeaths: (count: number) => string;
+  postMatchBuildsCompareHint: string;
+  postMatchSupportUnparsedHint: string;
+  postMatchAllPlayers: string;
+  postMatchRadiant: string;
+  postMatchDire: string;
+  postMatchNetWorth: string;
+  postMatchHeroDmg: string;
+  postMatchTowerDmg: string;
+  postMatchHealing: string;
+  postMatchLastHits: string;
+  postMatchKills: string;
+  postMatchWards: string;
+  postMatchDewards: string;
+  postMatchStacks: string;
+  postMatchStuns: string;
+  postMatchBuybacks: string;
+  postMatchApm: string;
+  postMatchKp: string;
+  postMatchLaneEff: string;
+  postMatchPosterStudioTitle: string;
+  postMatchBackToMatch: string;
+
   // Settings Modal
   settingsTitle: string;
   closeSettings: string;
@@ -446,7 +524,7 @@ const EN: Translations = {
   homeSearchPlaceholder: 'Search hero, player, Friend ID, or Match ID...',
   homeSearchAria: 'Search heroes, Dota 2 players, Friend IDs, or Match IDs',
   homeSearchHeroesSection: 'Heroes',
-  homeSearchOpenMatch: (id) => `Open Match #${id} Poster`,
+  homeSearchOpenMatch: (id) => `Open Match #${id}`,
   homeSearchOpenPlayer: (id) => `View Player #${id} Matches`,
   homeSearchFindPlayer: (query) => `Search Dota 2 player "${query}"`,
   homeMatchHistoryBtn: 'Match History',
@@ -612,7 +690,7 @@ const EN: Translations = {
   playerResultsTitle: (count) => `Matching Players (${count})`,
   noPlayersFound: (query) => `No Dota 2 players found for "${query}".`,
   recentMatchesTitle: (count) => `Recent Matches (${count})`,
-  tapMatchForPoster: 'Tap match for poster',
+  tapMatchForPoster: 'Tap match for details',
   matchWinLabel: 'WIN',
   matchLossLabel: 'LOSS',
   noPublicMatchesTitle: 'No Public Matches Found',
@@ -640,6 +718,85 @@ const EN: Translations = {
   posterSharedToast: 'Match poster shared',
   posterFitHint: 'Tap Zoom to inspect items & minimap up close, or Download for 2× HD PNG.',
   posterZoomHint: 'Swipe horizontally to inspect the full 16:9 broadcast poster.',
+
+  postMatchTabOverview: 'Overview',
+  postMatchTabGraphs: 'Graphs',
+  postMatchTabMapDraft: 'Map & Draft',
+  postMatchTabBuilds: 'Builds',
+  postMatchPosterBtn: 'Summary PNG',
+  postMatchRadiantVictory: 'Radiant Victory',
+  postMatchDireVictory: 'Dire Victory',
+  postMatchFirstBlood: 'First Blood',
+  postMatchScoreboardItems: 'Items',
+  postMatchScoreboardCombat: 'Combat',
+  postMatchScoreboardFarm: 'Farm',
+  postMatchScoreboardSupport: 'Support',
+  postMatchTapPlayerHint: 'Tap any player for full stats, benchmarks & skill build',
+  postMatchMvpBadge: 'MVP',
+  postMatchMostHeroDmg: 'Top Hero Dmg',
+  postMatchMostTowerDmg: 'Top Tower Dmg',
+  postMatchHighestNw: 'Richest',
+  postMatchYouBadge: 'YOU',
+  postMatchAbandonedBadge: 'Abandoned',
+  postMatchViewHeroBuild: 'Hero Build',
+  postMatchViewPlayerHistory: 'Matches',
+  postMatchStoryCardBtn: 'Story 9:16',
+  postMatchBenchmarksTitle: 'Hero Benchmarks',
+  postMatchBenchTopPct: (topPct) => `Top ${topPct}%`,
+  postMatchItemTimingsTitle: 'Item Purchase Timeline',
+  postMatchSkillOrderTitle: 'Skill Build Taken (Lv 1–18)',
+  postMatchNoSkillOrder: 'Skill upgrade order was not recorded for this player.',
+  postMatchTapItemHint: 'Tap any item icon to see its name & timing',
+  postMatchBoughtAt: (min) => `Bought @ ${min}m`,
+  postMatchGraphGoldAdv: 'Gold Adv',
+  postMatchGraphXpAdv: 'XP Adv',
+  postMatchGraphNetWorth: 'Net Worth',
+  postMatchGraphScrubHint: 'Tap or drag across the graph to inspect any minute',
+  postMatchPeakRadiant: 'Peak Radiant',
+  postMatchPeakDire: 'Peak Dire',
+  postMatchUnparsedTitle: 'Minute-by-Minute Replay Not Parsed Yet',
+  postMatchUnparsedDesc:
+    'OpenDota has not parsed this replay yet, so Gold/XP graphs, wards, and item timings are unavailable. Request a free parse and refresh in ~1 minute.',
+  postMatchRequestParseBtn: 'Request Replay Analysis',
+  postMatchRequestingParseBtn: 'Requesting...',
+  postMatchParseRequestedMsg:
+    'Analysis requested! OpenDota usually finishes in 1–2 minutes — tap Refresh above.',
+  postMatchParseFailedMsg: 'Could not request analysis right now. Try again shortly.',
+  postMatchTeamComparisonTitle: 'Team Comparison',
+  postMatchPlayerRankingTitle: 'Player Breakdown',
+  postMatchStructuresTitle: 'Buildings & Map State',
+  postMatchLaneTop: 'Top',
+  postMatchLaneMid: 'Mid',
+  postMatchLaneBot: 'Bot',
+  postMatchDraftPicksTitle: 'Draft Pick Order',
+  postMatchDraftBansTitle: 'Banned Heroes',
+  postMatchDraftEmpty: 'Draft pick/ban order was not recorded for this match mode.',
+  postMatchTimelineTitle: 'Match Events & Teamfights',
+  postMatchTimelineAll: 'All',
+  postMatchTimelineObjectives: 'Objectives',
+  postMatchTimelineTeamfights: 'Teamfights',
+  postMatchTeamfightDeaths: (count) => `${count} deaths`,
+  postMatchBuildsCompareHint: 'Tap any hero to open their recommended Stash build',
+  postMatchSupportUnparsedHint: 'Wards, stacks & stuns require a parsed replay',
+  postMatchAllPlayers: 'All 10',
+  postMatchRadiant: 'Radiant',
+  postMatchDire: 'Dire',
+  postMatchNetWorth: 'Net Worth',
+  postMatchHeroDmg: 'Hero Dmg',
+  postMatchTowerDmg: 'Tower Dmg',
+  postMatchHealing: 'Healing',
+  postMatchLastHits: 'Last Hits',
+  postMatchKills: 'Kills',
+  postMatchWards: 'Obs / Sen',
+  postMatchDewards: 'Dewards',
+  postMatchStacks: 'Stacks',
+  postMatchStuns: 'Stuns',
+  postMatchBuybacks: 'Buybacks',
+  postMatchApm: 'APM',
+  postMatchKp: 'KP',
+  postMatchLaneEff: 'Lane Eff',
+  postMatchPosterStudioTitle: 'Match Poster PNG',
+  postMatchBackToMatch: 'Back to Match',
 
   settingsTitle: 'Stash Settings & Backup',
   closeSettings: 'Close settings',
@@ -821,7 +978,7 @@ const FA: Translations = {
   homeSearchPlaceholder: 'جستجوی هیرو، بازیکن، آیدی فرند یا شماره مچ...',
   homeSearchAria: 'جستجوی هیرو، بازیکن دوتا ۲، آیدی فرند یا شماره مچ',
   homeSearchHeroesSection: 'هیروها',
-  homeSearchOpenMatch: (id) => `باز کردن پوستر مچ #${id}`,
+  homeSearchOpenMatch: (id) => `باز کردن جزئیات مچ #${id}`,
   homeSearchOpenPlayer: (id) => `مشاهده بازی‌های بازیکن #${id}`,
   homeSearchFindPlayer: (query) => `جستجوی بازیکن «${query}» در OpenDota`,
   homeMatchHistoryBtn: 'تاریخچه بازی‌ها',
@@ -987,7 +1144,7 @@ const FA: Translations = {
   playerResultsTitle: (count) => `بازیکنان پیداشده (${count})`,
   noPlayersFound: (query) => `بازیکنی با نام «${query}» پیدا نشد.`,
   recentMatchesTitle: (count) => `مسابقه‌های اخیر (${count})`,
-  tapMatchForPoster: 'برای پوستر لمس کنید',
+  tapMatchForPoster: 'برای جزئیات مچ لمس کنید',
   matchWinLabel: 'برد',
   matchLossLabel: 'باخت',
   noPublicMatchesTitle: 'مسابقه عمومی پیدا نشد',
@@ -1015,6 +1172,85 @@ const FA: Translations = {
   posterSharedToast: 'پوستر مسابقه به اشتراک گذاشته شد',
   posterFitHint: 'برای دیدن جزئیات آیتم‌ها و مپ، «بزرگنمایی» را بزنید یا نسخه HD دانلود کنید.',
   posterZoomHint: 'برای مشاهده کل پوستر ۱۶:۹ صفحه را به چپ و راست بکشید.',
+
+  postMatchTabOverview: 'اسکوربورد',
+  postMatchTabGraphs: 'نمودارها',
+  postMatchTabMapDraft: 'نقشه و درفت',
+  postMatchTabBuilds: 'بیلدها',
+  postMatchPosterBtn: 'پوستر PNG',
+  postMatchRadiantVictory: 'برد Radiant',
+  postMatchDireVictory: 'برد Dire',
+  postMatchFirstBlood: 'اولین کیل',
+  postMatchScoreboardItems: 'آیتم‌ها',
+  postMatchScoreboardCombat: 'نبرد و دمیج',
+  postMatchScoreboardFarm: 'فارم و طلا',
+  postMatchScoreboardSupport: 'ساپورت و وارد',
+  postMatchTapPlayerHint: 'روی هر بازیکن بزنید تا جزئیات کامل، آمار و لول‌آپش باز شود',
+  postMatchMvpBadge: 'MVP',
+  postMatchMostHeroDmg: 'بیشترین دمیج',
+  postMatchMostTowerDmg: 'بیشترین تاور دمیج',
+  postMatchHighestNw: 'بیشترین طلا',
+  postMatchYouBadge: 'شما',
+  postMatchAbandonedBadge: 'خروج از بازی',
+  postMatchViewHeroBuild: 'بیلد هیرو',
+  postMatchViewPlayerHistory: 'بازی‌ها',
+  postMatchStoryCardBtn: 'استوری ۹:۱۶',
+  postMatchBenchmarksTitle: 'مقایسه عملکرد با میانگین این هیرو',
+  postMatchBenchTopPct: (topPct) => `جزو ${topPct}% برتر`,
+  postMatchItemTimingsTitle: 'زمان‌بندی خرید آیتم‌ها',
+  postMatchSkillOrderTitle: 'ترتیب لول‌آپ در این بازی (۱ تا ۱۸)',
+  postMatchNoSkillOrder: 'ترتیب لول‌آپ برای این بازیکن ثبت نشده است.',
+  postMatchTapItemHint: 'برای دیدن نام و زمان خرید هر آیتم روی آن لمس کنید',
+  postMatchBoughtAt: (min) => `خرید در دقیقه ${min}`,
+  postMatchGraphGoldAdv: 'اختلاف طلا',
+  postMatchGraphXpAdv: 'اختلاف XP',
+  postMatchGraphNetWorth: 'طلای بازیکنان',
+  postMatchGraphScrubHint: 'انگشت خود را روی نمودار بکشید یا لمس کنید تا هر دقیقه را ببینید',
+  postMatchPeakRadiant: 'اوج Radiant',
+  postMatchPeakDire: 'اوج Dire',
+  postMatchUnparsedTitle: 'آنالیز دقیق دقیقه به دقیقه هنوز انجام نشده',
+  postMatchUnparsedDesc:
+    'سایت OpenDota هنوز ریپلی این مسابقه را پردازش نکرده، به همین دلیل نمودار طلا/XP، تعداد واردها و زمان خرید آیتم‌ها فعلاً ثبت نشده است. می‌توانید درخواست آنالیز رایگان بفرستید و ۱ دقیقه بعد بروزرسانی بزنید.',
+  postMatchRequestParseBtn: 'درخواست آنالیز دقیق بازی',
+  postMatchRequestingParseBtn: 'در حال ارسال درخواست...',
+  postMatchParseRequestedMsg:
+    'درخواست آنالیز ثبت شد! معمولاً ۱ تا ۲ دقیقه طول می‌کشد؛ سپس دکمه بروزرسانی بالا را بزنید.',
+  postMatchParseFailedMsg: 'ارسال درخواست الان ممکن نشد. کمی بعد دوباره امتحان کنید.',
+  postMatchTeamComparisonTitle: 'مقایسه تیمی',
+  postMatchPlayerRankingTitle: 'مقایسه ۱۰ بازیکن',
+  postMatchStructuresTitle: 'وضعیت تاورها و مپ',
+  postMatchLaneTop: 'بالا (Top)',
+  postMatchLaneMid: 'وسط (Mid)',
+  postMatchLaneBot: 'پایین (Bot)',
+  postMatchDraftPicksTitle: 'ترتیب پیک هیروها',
+  postMatchDraftBansTitle: 'هیروهای بن‌شده',
+  postMatchDraftEmpty: 'ترتیب پیک و بن برای این مود بازی ثبت نشده است.',
+  postMatchTimelineTitle: 'اتفاقات مهم و تیم‌فایت‌ها',
+  postMatchTimelineAll: 'همه',
+  postMatchTimelineObjectives: 'رویدادها',
+  postMatchTimelineTeamfights: 'تیم‌فایت‌ها',
+  postMatchTeamfightDeaths: (count) => `${count} کشته`,
+  postMatchBuildsCompareHint: 'با لمس هر هیرو مستقیم وارد بیلد پیشنهادی Stash آن می‌شوید',
+  postMatchSupportUnparsedHint: 'آمار وارد، استک و استان فقط در بازی‌های آنالیزشده موجود است',
+  postMatchAllPlayers: 'همه ۱۰ نفر',
+  postMatchRadiant: 'Radiant',
+  postMatchDire: 'Dire',
+  postMatchNetWorth: 'ثروت (Net Worth)',
+  postMatchHeroDmg: 'دمیج هیرو',
+  postMatchTowerDmg: 'دمیج تاور',
+  postMatchHealing: 'هیلینگ',
+  postMatchLastHits: 'لست هیت',
+  postMatchKills: 'کیل',
+  postMatchWards: 'وارد (Obs/Sen)',
+  postMatchDewards: 'دیوارد',
+  postMatchStacks: 'استک کمپ',
+  postMatchStuns: 'استان (ثانیه)',
+  postMatchBuybacks: 'بای‌بک',
+  postMatchApm: 'APM',
+  postMatchKp: 'مشارکت کیل',
+  postMatchLaneEff: 'بازده لین',
+  postMatchPosterStudioTitle: 'پوستر خلاصه PNG',
+  postMatchBackToMatch: 'بازگشت به مسابقه',
 
   settingsTitle: 'تنظیمات و پشتیبان‌گیری',
   closeSettings: 'بستن تنظیمات',
