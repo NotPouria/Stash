@@ -225,7 +225,7 @@ const PlayerCard = memo(function PlayerCard({
       <div className="mt-2 grid grid-cols-3 gap-1">
         {player.mainItems.map((slug, idx) => (
           <div
-            key={idx}
+            key={`main-${idx}-${slug ?? 'empty'}`}
             className="h-[36px] rounded-[5px] overflow-hidden bg-[#0B0E14] border border-white/[0.08]"
           >
             {slug ? (
@@ -248,7 +248,7 @@ const PlayerCard = memo(function PlayerCard({
           <div className="flex items-center gap-1">
             {player.backpackItems.map((slug, idx) => (
               <div
-                key={idx}
+                key={`bp-${idx}-${slug ?? 'empty'}`}
                 className="w-[26px] h-[19px] rounded-[4px] overflow-hidden bg-[#0B0E14] border border-white/[0.06] opacity-60"
               >
                 {slug ? (
