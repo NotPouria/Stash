@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -26,7 +26,6 @@ import {
   type RoleTierList,
 } from '../utils/tierList';
 import { HeroCountersCard } from './HeroCountersCard';
-import { HeroNotesCard } from './HeroNotesCard';
 import { ItemProgression } from './ItemProgression';
 import { NeutralItemsCard } from './NeutralItemsCard';
 import { SkillBuildStrip } from './SkillBuildStrip';
@@ -98,46 +97,27 @@ interface HeroDetailProps {
   initialPosition?: PositionId | null;
   roleTierLists?: Record<PositionId, RoleTierList> | null;
   tierBracket?: RankBracketKey;
-  note: string;
-  onChangeNote: (text: string) => void;
   onSelectHeroSlug?: (shortName: string) => void;
 }
 
-export function HeroDetail({
+export const HeroDetail = memo(function HeroDetail({
   hero,
   initialPosition,
   roleTierLists,
   tierBracket = 'mid',
-  note,
-  onChangeNote,
   onSelectHeroSlug,
 }: HeroDetailProps) {
   const { isFa, t, translateSummary } = useI18n();
 
-  const resolveStartPosition = (): PositionId =>
+  const [selectedPosition, setSelectedPosition] = useState<PositionId>(() =>
     initialPosition && hero.positions[initialPosition]
       ? initialPosition
-      : hero.defaultPosition;
-
-  const [selectedPosition, setSelectedPosition] = useState<PositionId>(
-    resolveStartPosition,
+      : hero.defaultPosition,
   );
   const [selectedPathId, setSelectedPathId] = useState<string>('');
   const [activeSection, setActiveSection] = useState<HeroSectionTab>('items');
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-
-  useEffect(() => {
-    setSelectedPosition(
-      initialPosition && hero.positions[initialPosition]
-        ? initialPosition
-        : hero.defaultPosition,
-    );
-    setSelectedPathId('');
-    setActiveSection('items');
-    setPortraitFailed(false);
-    setSummaryExpanded(false);
-  }, [hero.id, hero.defaultPosition, initialPosition, hero.positions]);
 
   const activeBuild = hero.positions[selectedPosition];
   const posMeta = t.positions[selectedPosition];
@@ -166,15 +146,6 @@ export function HeroDetail({
     ];
   }, [activeBuild]);
 
-  useEffect(() => {
-    if (
-      availablePaths.length > 0 &&
-      !availablePaths.some((p) => p.id === selectedPathId)
-    ) {
-      setSelectedPathId(availablePaths[0].id);
-    }
-  }, [availablePaths, selectedPathId]);
-
   const activePath =
     availablePaths.find((p) => p.id === selectedPathId) ?? availablePaths[0] ?? null;
 
@@ -186,7 +157,6 @@ export function HeroDetail({
     [displayedSkills, hero.abilities],
   );
 
-  const hasNote = note.trim().length > 0;
   const authorLabel =
     activePath?.source === 'torte'
       ? 'Torte de Lini'
@@ -242,12 +212,11 @@ export function HeroDetail({
     id: HeroSectionTab;
     label: string;
     icon: typeof ShoppingBag;
-    badge?: boolean;
   }[] = [
     { id: 'items', label: t.heroTabItems, icon: ShoppingBag },
     { id: 'skills', label: t.heroTabSkills, icon: Zap },
     { id: 'neutrals', label: t.heroTabNeutrals, icon: Sparkles },
-    { id: 'matchups', label: t.heroTabMatchups, icon: Swords, badge: hasNote },
+    { id: 'matchups', label: t.heroTabMatchups, icon: Swords },
   ];
 
   const showBuildPaths =
@@ -567,30 +536,21 @@ export function HeroDetail({
             insufficientDataCard
           ))}
 
-        {/* MATCHUPS & NOTES TAB */}
-        {activeSection === 'matchups' && (
-          <div className="space-y-2.5">
-            {hero.counters ? (
-              <HeroCountersCard
-                heroName={hero.name}
-                counters={hero.counters}
-                onSelectHeroSlug={onSelectHeroSlug}
-              />
-            ) : (
-              <div className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-6 text-center">
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {t.noCountersForHero}
-                </p>
-              </div>
-            )}
-
-            <HeroNotesCard
+        {/* MATCHUPS TAB */}
+        {activeSection === 'matchups' &&
+          (hero.counters ? (
+            <HeroCountersCard
               heroName={hero.name}
-              note={note}
-              onChangeNote={onChangeNote}
+              counters={hero.counters}
+              onSelectHeroSlug={onSelectHeroSlug}
             />
-          </div>
-        )}
+          ) : (
+            <div className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-6 text-center">
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t.noCountersForHero}
+              </p>
+            </div>
+          ))}
       </div>
 
       {/* Fixed One-Handed Bottom Tactical Tab Bar */}
@@ -620,15 +580,7 @@ export function HeroDetail({
                     : 'bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className="relative inline-flex items-center justify-center">
-                  <Icon className="w-4 h-4" />
-                  {tab.badge && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-0.5 -end-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent)]"
-                    />
-                  )}
-                </span>
+                <Icon className="w-4 h-4" />
                 <span className="text-[10.5px] font-bold leading-none whitespace-nowrap">
                   {tab.label}
                 </span>
@@ -639,4 +591,4 @@ export function HeroDetail({
       </nav>
     </>
   );
-}
+});

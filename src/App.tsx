@@ -1,27 +1,28 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Home, LayoutGrid, Trophy } from 'lucide-react';
 import { Header, type HomeTab } from './components/Header';
-import { HeroDetail } from './components/HeroDetail';
-import { HeroGrid } from './components/HeroGrid';
 import { HomeView } from './components/HomeView';
-import { MatchesView } from './components/MatchesView';
-import {
-  SearchAndFilterBar,
-  type AttributeFilterValue,
-  type HeroViewMode,
+import type {
+  AttributeFilterValue,
+  HeroViewMode,
 } from './components/SearchAndFilterBar';
-import { SettingsModal } from './components/SettingsModal';
-import {
-  TierControlsBar,
-  TierListView,
-  type TierFilterValue,
-  type TierViewMode,
+import type {
+  TierFilterValue,
+  TierViewMode,
 } from './components/TierListView';
 import { useAppUpdate } from './hooks/useAppUpdate';
-import { useAssetPrecache } from './hooks/useAssetPrecache';
+import { useAssetPrecacheRunner } from './hooks/useAssetPrecache';
 import { useBuilds } from './hooks/useBuilds';
-import { useHeroNotes } from './hooks/useHeroNotes';
 import { useMyDotaProfile } from './hooks/useMyDotaProfile';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useI18n } from './i18n/I18nContext';
@@ -33,6 +34,36 @@ import {
   hasMultiRankData,
   type TierSortMode,
 } from './utils/tierList';
+
+const HeroDetail = lazy(() =>
+  import('./components/HeroDetail').then((m) => ({ default: m.HeroDetail })),
+);
+const HeroGrid = lazy(() =>
+  import('./components/HeroGrid').then((m) => ({ default: m.HeroGrid })),
+);
+const SearchAndFilterBar = lazy(() =>
+  import('./components/SearchAndFilterBar').then((m) => ({
+    default: m.SearchAndFilterBar,
+  })),
+);
+const MatchesView = lazy(() =>
+  import('./components/MatchesView').then((m) => ({ default: m.MatchesView })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  })),
+);
+const TierControlsBar = lazy(() =>
+  import('./components/TierListView').then((m) => ({
+    default: m.TierControlsBar,
+  })),
+);
+const TierListView = lazy(() =>
+  import('./components/TierListView').then((m) => ({
+    default: m.TierListView,
+  })),
+);
 
 const TIER_BRACKET_STORAGE_KEY = 'stash_tier_bracket_v1';
 const HERO_VIEW_STORAGE_KEY = 'stash_hero_view_v1';
@@ -154,9 +185,7 @@ export default function App() {
   const { data, loading, refreshing, error, refresh } = useBuilds();
   const online = useOnlineStatus();
   const appUpdate = useAppUpdate(online);
-  const precache = useAssetPrecache(data, online);
-  const { notes, noteCount, getNote, updateNote, exportBackup, importBackup } =
-    useHeroNotes();
+  useAssetPrecacheRunner(data, online);
   const myProfile = useMyDotaProfile();
 
   const initialRoute = useMemo(() => parseHashRoute(), []);
@@ -476,6 +505,18 @@ export default function App() {
     setToast(online ? t.toastSynced : t.toastOfflineCache);
   }, [online, refresh, refreshTipsFa, t.toastOfflineCache, t.toastSynced]);
 
+  const handleTriggerRefresh = useCallback(() => {
+    void handleRefresh();
+  }, [handleRefresh]);
+
+  const handleOpenSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setSettingsOpen(false);
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setQuery('');
     setAttrFilter('all_filter');
@@ -598,39 +639,42 @@ export default function App() {
           dataset={data}
           online={online}
           refreshing={refreshing}
-          onRefresh={() => void handleRefresh()}
-          precache={precache}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onRefresh={handleTriggerRefresh}
+          onOpenSettings={handleOpenSettings}
           hasUpdateBadge={appUpdate.hasUpdateBadge}
         />
 
         {!selectedHero && !matchesOpen && data && homeTab === 'heroes' && (
-          <SearchAndFilterBar
-            query={query}
-            onQueryChange={setQuery}
-            attrFilter={attrFilter}
-            onAttrFilterChange={setAttrFilter}
-            viewMode={heroViewMode}
-            onViewModeChange={handleChangeHeroViewMode}
-            totalShown={filteredHeroes.length}
-          />
+          <Suspense fallback={null}>
+            <SearchAndFilterBar
+              query={query}
+              onQueryChange={setQuery}
+              attrFilter={attrFilter}
+              onAttrFilterChange={setAttrFilter}
+              viewMode={heroViewMode}
+              onViewModeChange={handleChangeHeroViewMode}
+              totalShown={filteredHeroes.length}
+            />
+          </Suspense>
         )}
 
         {!selectedHero && !matchesOpen && data && homeTab === 'tiers' && (
-          <TierControlsBar
-            selectedBracket={tierBracket}
-            onSelectBracket={handleSelectTierBracket}
-            multiRankAvailable={multiRankAvailable}
-            selectedRole={tierRole}
-            onSelectRole={handleSelectTierRole}
-            tierFilter={tierFilter}
-            onTierFilterChange={setTierFilter}
-            sortMode={tierSort}
-            onCycleSort={handleCycleTierSort}
-            viewMode={tierViewMode}
-            onViewModeChange={handleChangeTierViewMode}
-            tierCounts={tierCounts}
-          />
+          <Suspense fallback={null}>
+            <TierControlsBar
+              selectedBracket={tierBracket}
+              onSelectBracket={handleSelectTierBracket}
+              multiRankAvailable={multiRankAvailable}
+              selectedRole={tierRole}
+              onSelectRole={handleSelectTierRole}
+              tierFilter={tierFilter}
+              onTierFilterChange={setTierFilter}
+              sortMode={tierSort}
+              onCycleSort={handleCycleTierSort}
+              viewMode={tierViewMode}
+              onViewModeChange={handleChangeTierViewMode}
+              tierCounts={tierCounts}
+            />
+          </Suspense>
         )}
       </header>
 
@@ -657,54 +701,87 @@ export default function App() {
             <p className="text-xs text-[var(--text-secondary)]">{error}</p>
             <button
               type="button"
-              onClick={() => void handleRefresh()}
+              onClick={handleTriggerRefresh}
               className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-text)]"
             >
               {t.retry}
             </button>
           </div>
         ) : selectedHero ? (
-          <HeroDetail
-            hero={selectedHero}
-            initialPosition={selectedPosOverride}
-            roleTierLists={roleTierLists}
-            tierBracket={tierBracket}
-            note={getNote(selectedHero.id)}
-            onChangeNote={(text) => updateNote(selectedHero.id, text)}
-            onSelectHeroSlug={handleSelectHeroSlug}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-4xl mx-auto px-3 py-4 space-y-2.5 animate-pulse">
+                <div className="h-24 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+                <div className="h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              </div>
+            }
+          >
+            <HeroDetail
+              key={selectedHero.id}
+              hero={selectedHero}
+              initialPosition={selectedPosOverride}
+              roleTierLists={roleTierLists}
+              tierBracket={tierBracket}
+              onSelectHeroSlug={handleSelectHeroSlug}
+            />
+          </Suspense>
         ) : matchesOpen ? (
-          <MatchesView
-            myProfile={myProfile}
-            datasetHeroes={data?.heroes}
-            initialMatchId={selectedMatchId}
-            initialPlayerId={inspectPlayerId}
-            posterMode={matchPosterOpen}
-            online={online}
-            onActiveMatchChange={handleActiveMatchChange}
-            onPosterModeChange={setMatchPosterOpen}
-            onSelectHeroSlug={handleSelectHeroFromMatch}
-            onToast={setToast}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto px-3 py-4 space-y-2.5 animate-pulse">
+                <div className="h-20 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+                <div className="h-44 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              </div>
+            }
+          >
+            <MatchesView
+              myProfile={myProfile}
+              datasetHeroes={data?.heroes}
+              initialMatchId={selectedMatchId}
+              initialPlayerId={inspectPlayerId}
+              posterMode={matchPosterOpen}
+              online={online}
+              onActiveMatchChange={handleActiveMatchChange}
+              onPosterModeChange={setMatchPosterOpen}
+              onSelectHeroSlug={handleSelectHeroFromMatch}
+              onToast={setToast}
+            />
+          </Suspense>
         ) : homeTab === 'tiers' && activeTierList && data ? (
-          <TierListView
-            roleTierList={activeTierList}
-            multiRankAvailable={multiRankAvailable}
-            tierFilter={tierFilter}
-            sortMode={tierSort}
-            viewMode={tierViewMode}
-            patch={data.patch}
-            onSelectHero={handleSelectHero}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto px-3 py-4 space-y-2.5 animate-pulse">
+                <div className="h-40 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+                <div className="h-40 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              </div>
+            }
+          >
+            <TierListView
+              roleTierList={activeTierList}
+              multiRankAvailable={multiRankAvailable}
+              tierFilter={tierFilter}
+              sortMode={tierSort}
+              viewMode={tierViewMode}
+              patch={data.patch}
+              onSelectHero={handleSelectHero}
+            />
+          </Suspense>
         ) : homeTab === 'heroes' ? (
-          <HeroGrid
-            heroes={filteredHeroes}
-            notes={notes}
-            query={deferredQuery}
-            viewMode={heroViewMode}
-            onResetFilters={handleResetFilters}
-            onSelectHero={handleSelectHero}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto px-3 py-4 space-y-2 animate-pulse">
+                <div className="h-64 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              </div>
+            }
+          >
+            <HeroGrid
+              heroes={filteredHeroes}
+              query={deferredQuery}
+              viewMode={heroViewMode}
+              onResetFilters={handleResetFilters}
+              onSelectHero={handleSelectHero}
+            />
+          </Suspense>
         ) : (
           <HomeView
             heroes={data?.heroes ?? []}
@@ -772,19 +849,19 @@ export default function App() {
         </div>
       )}
 
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        noteCount={noteCount}
-        onExportNotes={exportBackup}
-        onImportNotes={importBackup}
-        dataset={data}
-        online={online}
-        refreshing={refreshing}
-        onRefreshBuilds={() => void handleRefresh()}
-        precache={precache}
-        appUpdate={appUpdate}
-      />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            open={settingsOpen}
+            onClose={handleCloseSettings}
+            dataset={data}
+            online={online}
+            refreshing={refreshing}
+            onRefreshBuilds={handleTriggerRefresh}
+            appUpdate={appUpdate}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
