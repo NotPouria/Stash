@@ -1,4 +1,7 @@
 import {
+  Suspense,
+  lazy,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -6,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { toPng } from 'html-to-image';
 import {
   AlertCircle,
   ArrowLeft,
@@ -46,6 +48,7 @@ import {
   isRadiantSlot,
   listCachedMatches,
   parseUnifiedSearch,
+  pickDefaultStorySlot,
   resolveHeroMeta,
   searchPlayersByName,
 } from '../services/opendota';
@@ -59,9 +62,16 @@ import type {
   OpenDotaPlayerSearchResult,
   OpenDotaRecentMatch,
 } from '../types/matches';
-import { MatchDetailView } from './MatchDetailView';
-import { MatchPoster } from './MatchPoster';
-import { MatchStoryPoster, pickDefaultStorySlot } from './MatchStoryPoster';
+
+const MatchDetailView = lazy(() =>
+  import('./MatchDetailView').then((m) => ({ default: m.MatchDetailView })),
+);
+const MatchPoster = lazy(() =>
+  import('./MatchPoster').then((m) => ({ default: m.MatchPoster })),
+);
+const MatchStoryPoster = lazy(() =>
+  import('./MatchStoryPoster').then((m) => ({ default: m.MatchStoryPoster })),
+);
 
 interface MatchesViewProps {
   myProfile: MyDotaProfileState;
@@ -131,7 +141,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-export function MatchesView({
+export const MatchesView = memo(function MatchesView({
   myProfile,
   datasetHeroes,
   initialMatchId,
@@ -191,6 +201,8 @@ export function MatchesView({
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const posterRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(366);
+  const matchReqSeqRef = useRef(0);
+  const playerReqSeqRef = useRef(0);
 
   // Load OpenDota constants once
   useEffect(() => {
@@ -257,6 +269,8 @@ export function MatchesView({
       hintAverageRank?: number | null,
       preservePosterMode = false,
     ) => {
+      const reqId = ++matchReqSeqRef.current;
+      playerReqSeqRef.current += 1;
       const preferredId =
         otherProfile?.account_id ?? myProfile.myAccount?.accountId ?? null;
 
@@ -264,6 +278,7 @@ export function MatchesView({
       setErrorMsg(null);
       try {
         const result = await fetchMatchDetail(matchId, hintAverageRank);
+        if (reqId !== matchReqSeqRef.current) return;
         setActiveMatch(result.match);
         setActiveMatchFromCache(result.fromCache);
         setStoryPlayerSlot(pickDefaultStorySlot(result.match, preferredId));
@@ -275,6 +290,7 @@ export function MatchesView({
         onActiveMatchChange?.(result.match.match_id);
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       } catch (err) {
+        if (reqId !== matchReqSeqRef.current) return;
         const msg =
           err instanceof Error && err.message === 'MATCH_NOT_FOUND'
             ? t.matchNotFound(matchId)
@@ -283,7 +299,9 @@ export function MatchesView({
               : t.matchOfflineUnavailable;
         setErrorMsg(msg);
       } finally {
-        setLoadingState(null);
+        if (reqId === matchReqSeqRef.current) {
+          setLoadingState(null);
+        }
       }
     },
     [
@@ -298,12 +316,16 @@ export function MatchesView({
 
   const loadOtherPlayerById = useCallback(
     async (accountId: number) => {
+      const reqId = ++playerReqSeqRef.current;
+      matchReqSeqRef.current += 1;
+
       // If looking up our own account, simply return to My Matches & refresh!
       if (myProfile.myAccount?.accountId === accountId) {
         setOtherProfile(null);
         setOtherMatches([]);
         setLookupResults(null);
         setLookupOpen(false);
+        setLoadingState(null);
         void myProfile.refreshMyProfile();
         return;
       }
@@ -316,16 +338,20 @@ export function MatchesView({
 
       try {
         const bundle = await fetchPlayerProfileAndMatches(accountId);
+        if (reqId !== playerReqSeqRef.current) return;
         setOtherProfile(bundle.profile);
         setOtherMatches(bundle.recentMatches);
         setOtherFromCache(Boolean(bundle.fromCache));
         setLookupOpen(false);
       } catch {
+        if (reqId !== playerReqSeqRef.current) return;
         setErrorMsg(
           online ? t.openDotaRequestFailed : t.matchOfflineUnavailable,
         );
       } finally {
-        setLoadingState(null);
+        if (reqId === playerReqSeqRef.current) {
+          setLoadingState(null);
+        }
       }
     },
     [myProfile, onActiveMatchChange, online, t],
@@ -337,11 +363,23 @@ export function MatchesView({
       if (activeMatch?.match_id !== initialMatchId) {
         void openMatchById(initialMatchId);
       }
-    } else if (activeMatch && !initialMatchId) {
-      setActiveMatch(null);
+    } else {
+      matchReqSeqRef.current += 1;
+      setLoadingState((prev) => (prev === 'match' ? null : prev));
+      if (activeMatch) {
+        setActiveMatch(null);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMatchId]);
+
+  // Cancel any in-flight match/player requests on unmount
+  useEffect(() => {
+    return () => {
+      matchReqSeqRef.current += 1;
+      playerReqSeqRef.current += 1;
+    };
+  }, []);
 
   // Sync direct Player ID opened from Home Universal Search
   useEffect(() => {
@@ -472,7 +510,10 @@ export function MatchesView({
   const renderPosterDataUrl = async (): Promise<string> => {
     const node = posterRef.current;
     if (!node) throw new Error('Poster not mounted');
-    await waitForPosterImages(node);
+    const [{ toPng }] = await Promise.all([
+      import('html-to-image'),
+      waitForPosterImages(node),
+    ]);
     const isStory = posterStyle === 'story';
     const w = isStory ? STORY_WIDTH : BROADCAST_WIDTH;
     const h = isStory ? STORY_HEIGHT : BROADCAST_HEIGHT;
@@ -568,41 +609,51 @@ export function MatchesView({
   // ==================== INTERACTIVE POST-MATCH VIEW (DEFAULT ON MATCH TAP) ====================
   if (activeMatch && !posterMode) {
     return (
-      <MatchDetailView
-        match={activeMatch}
-        fromCache={activeMatchFromCache}
-        datasetHeroes={datasetHeroes}
-        constants={constants}
-        highlightAccountId={
-          displayedProfile?.account_id ??
-          myProfile.myAccount?.accountId ??
-          null
+      <Suspense
+        fallback={
+          <div className="max-w-5xl mx-auto px-3 py-4 space-y-3 animate-pulse">
+            <div className="h-28 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+            <div className="h-64 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+          </div>
         }
-        online={online}
-        refreshing={loadingState === 'match'}
-        onRefreshMatch={() =>
-          void openMatchById(
-            activeMatch.match_id,
-            activeMatch.average_rank,
-            false,
-          )
-        }
-        onOpenPoster={(style, storySlot) => {
-          setPosterStyle(style);
-          if (typeof storySlot === 'number') {
-            setStoryPlayerSlot(storySlot);
+      >
+        <MatchDetailView
+          key={activeMatch.match_id}
+          match={activeMatch}
+          fromCache={activeMatchFromCache}
+          datasetHeroes={datasetHeroes}
+          constants={constants}
+          highlightAccountId={
+            displayedProfile?.account_id ??
+            myProfile.myAccount?.accountId ??
+            null
           }
-          setZoomed(false);
-          onPosterModeChange?.(true);
-          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        }}
-        onSelectHeroSlug={onSelectHeroSlug}
-        onInspectPlayer={(accountId) => {
-          onPosterModeChange?.(false);
-          void loadOtherPlayerById(accountId);
-        }}
-        onToast={onToast}
-      />
+          online={online}
+          refreshing={loadingState === 'match'}
+          onRefreshMatch={() =>
+            void openMatchById(
+              activeMatch.match_id,
+              activeMatch.average_rank,
+              false,
+            )
+          }
+          onOpenPoster={(style, storySlot) => {
+            setPosterStyle(style);
+            if (typeof storySlot === 'number') {
+              setStoryPlayerSlot(storySlot);
+            }
+            setZoomed(false);
+            onPosterModeChange?.(true);
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          }}
+          onSelectHeroSlug={onSelectHeroSlug}
+          onInspectPlayer={(accountId) => {
+            onPosterModeChange?.(false);
+            void loadOtherPlayerById(accountId);
+          }}
+          onToast={onToast}
+        />
+      </Suspense>
     );
   }
 
@@ -808,27 +859,40 @@ export function MatchesView({
                   left: 0,
                 }}
               >
-                {isStory ? (
-                  <MatchStoryPoster
-                    ref={posterRef}
-                    match={activeMatch}
-                    spotlightPlayerSlot={storyPlayerSlot}
-                    datasetHeroes={datasetHeroes}
-                    constants={constants}
-                  />
-                ) : (
-                  <MatchPoster
-                    ref={posterRef}
-                    match={activeMatch}
-                    datasetHeroes={datasetHeroes}
-                    constants={constants}
-                    highlightAccountId={
-                      displayedProfile?.account_id ??
-                      myProfile.myAccount?.accountId ??
-                      null
-                    }
-                  />
-                )}
+                <Suspense
+                  fallback={
+                    <div
+                      style={{ width: canvasW, height: canvasH }}
+                      className="bg-[#0B0E14] flex items-center justify-center"
+                    >
+                      <Loader2 className="w-12 h-12 text-[var(--accent)] animate-spin" />
+                    </div>
+                  }
+                >
+                  {isStory ? (
+                    <MatchStoryPoster
+                      key={`${activeMatch.match_id}-story`}
+                      ref={posterRef}
+                      match={activeMatch}
+                      spotlightPlayerSlot={storyPlayerSlot}
+                      datasetHeroes={datasetHeroes}
+                      constants={constants}
+                    />
+                  ) : (
+                    <MatchPoster
+                      key={`${activeMatch.match_id}-broadcast`}
+                      ref={posterRef}
+                      match={activeMatch}
+                      datasetHeroes={datasetHeroes}
+                      constants={constants}
+                      highlightAccountId={
+                        displayedProfile?.account_id ??
+                        myProfile.myAccount?.accountId ??
+                        null
+                      }
+                    />
+                  )}
+                </Suspense>
               </div>
             </div>
           </div>
@@ -967,6 +1031,7 @@ export function MatchesView({
               <button
                 type="button"
                 onClick={() => {
+                  playerReqSeqRef.current += 1;
                   setOtherProfile(null);
                   setOtherMatches([]);
                 }}
@@ -1105,7 +1170,7 @@ export function MatchesView({
         </section>
       )}
 
-      {/* 3. Separate Lookup Search Panel (Match ID or Another Player) */}
+      {/* 3. Separate Lookup Search Panel (Match ID or Another Player + Demo Match) */}
       {lookupOpen && (
         <section className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] stash-card-shadow p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -1187,6 +1252,7 @@ export function MatchesView({
               </button>
             </div>
           )}
+
         </section>
       )}
 
@@ -1311,7 +1377,7 @@ export function MatchesView({
                     key={m.match_id}
                     type="button"
                     onClick={() => void openMatchById(m.match_id, m.average_rank)}
-                    className="w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] stash-card-shadow px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-transform"
+                    className="match-row-perf w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] stash-card-shadow px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-transform"
                   >
                     <div className="relative w-[54px] aspect-[16/10] rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
                       {hero.iconUrl ? (
@@ -1450,4 +1516,4 @@ export function MatchesView({
       )}
     </div>
   );
-}
+});
