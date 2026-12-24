@@ -19,10 +19,13 @@ import {
   hasAghanimsScepter,
   hasAghanimsShard,
   isRadiantSlot,
+  pickDefaultStorySlot,
   resolveHeroMeta,
   resolveItemSlug,
   toCorsSafeImageUrl,
 } from '../services/opendota';
+
+export { pickDefaultStorySlot };
 
 interface MatchStoryPosterProps {
   match: OpenDotaMatchDetail;
@@ -71,35 +74,6 @@ const StoryImg = memo(function StoryImg({
     />
   );
 });
-
-export function pickDefaultStorySlot(
-  match: OpenDotaMatchDetail,
-  preferredAccountId?: number | null,
-): number {
-  if (preferredAccountId) {
-    const mine = match.players.find((p) => p.account_id === preferredAccountId);
-    if (mine) return mine.player_slot;
-  }
-  // Pick highest-impact player on the winning team (MVP)
-  const winners = match.players.filter((p) =>
-    didPlayerWin(p.player_slot, match.radiant_win),
-  );
-  const pool = winners.length > 0 ? winners : match.players;
-  let best = pool[0];
-  let bestScore = -1;
-  for (const p of pool) {
-    const kda = (p.kills + p.assists) / Math.max(1, p.deaths);
-    const score =
-      kda * 10 +
-      (p.hero_damage ?? 0) / 5000 +
-      getPlayerNetWorth(p, match.duration) / 4000;
-    if (score > bestScore) {
-      bestScore = score;
-      best = p;
-    }
-  }
-  return best?.player_slot ?? 0;
-}
 
 export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps>(
   function MatchStoryPoster(
@@ -486,7 +460,7 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
           <div className="grid grid-cols-6 gap-3.5">
             {computed.mainItems.map((url, idx) => (
               <div
-                key={idx}
+                key={`main-${idx}-${url ?? 'empty'}`}
                 className="aspect-[88/64] rounded-2xl overflow-hidden bg-[#090C12] border border-white/[0.12] shadow-inner"
               >
                 {url ? (
@@ -511,7 +485,7 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
               <div className="flex items-center gap-2.5">
                 {computed.backpackItems.map((url, idx) => (
                   <div
-                    key={idx}
+                    key={`bp-${idx}-${url ?? 'empty'}`}
                     className="w-[78px] h-[56px] rounded-xl overflow-hidden bg-[#090C12] border border-white/[0.08] opacity-80"
                   >
                     {url ? (

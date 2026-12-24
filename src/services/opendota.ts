@@ -973,6 +973,7 @@ function trimPurchaseLog(raw: unknown): OpenDotaPurchaseEntry[] | null {
     const time = Number((entry as { time?: number }).time);
     if (!key || !Number.isFinite(time)) continue;
     if (key.startsWith('recipe_') || SKIP_TIMELINE_ITEMS.has(key)) continue;
+    // Keep first purchase of each completed item (or allow repeats for rapiers/aegis)
     if (seen.has(key) && key !== 'rapier') continue;
     seen.add(key);
     result.push({ time: Math.round(time), key });
@@ -1076,12 +1077,11 @@ export async function fetchMatchDetail(
     }
 
     const mappedPlayers: OpenDotaMatchPlayer[] = rawPlayers.map((p) => {
-      const nwSeries =
-        Array.isArray(p.networth_t) && p.networth_t.length > 0
-          ? (p.networth_t as number[])
-          : Array.isArray(p.gold_t) && p.gold_t.length > 0
-            ? (p.gold_t as number[])
-            : null;
+      const nwSeries = Array.isArray(p.networth_t) && p.networth_t.length > 0
+        ? (p.networth_t as number[])
+        : Array.isArray(p.gold_t) && p.gold_t.length > 0
+          ? (p.gold_t as number[])
+          : null;
 
       return {
         account_id: typeof p.account_id === 'number' ? p.account_id : null,
@@ -1244,6 +1244,34 @@ export function isRadiantSlot(playerSlot: number): boolean {
 
 export function didPlayerWin(playerSlot: number, radiantWin: boolean): boolean {
   return isRadiantSlot(playerSlot) ? radiantWin : !radiantWin;
+}
+
+export function pickDefaultStorySlot(
+  match: OpenDotaMatchDetail,
+  preferredAccountId?: number | null,
+): number {
+  if (preferredAccountId) {
+    const mine = match.players.find((p) => p.account_id === preferredAccountId);
+    if (mine) return mine.player_slot;
+  }
+  const winners = match.players.filter((p) =>
+    didPlayerWin(p.player_slot, match.radiant_win),
+  );
+  const pool = winners.length > 0 ? winners : match.players;
+  let best = pool[0];
+  let bestScore = -1;
+  for (const p of pool) {
+    const kda = (p.kills + p.assists) / Math.max(1, p.deaths);
+    const score =
+      kda * 10 +
+      (p.hero_damage ?? 0) / 5000 +
+      getPlayerNetWorth(p, match.duration) / 4000;
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return best?.player_slot ?? 0;
 }
 
 export function formatMatchDuration(durationSec: number): string {
