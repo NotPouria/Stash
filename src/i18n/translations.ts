@@ -43,7 +43,6 @@ export interface Translations {
   noHeroesFound: (query: string) => string;
   noHeroesHint: string;
   resetSearchFilter: string;
-  hasPersonalNotes: string;
   noStats: string;
 
   // Tier List
@@ -221,16 +220,6 @@ export interface Translations {
   strongAgainstDesc: (heroName: string) => string;
   matchupDirectionAria: string;
 
-  // Personal Notes
-  myNotesTitle: string;
-  notesSavedBadge: string;
-  notesCollapsedPlaceholder: (heroName: string) => string;
-  notesTextareaPlaceholder: (heroName: string) => string;
-  notesTextareaAria: (heroName: string) => string;
-  notesAutoSaved: string;
-  notesAutoSaveHint: string;
-  clearNote: string;
-
   // Matches & Poster
   matchSearchPlaceholder: string;
   matchSearchAria: string;
@@ -372,18 +361,6 @@ export interface Translations {
   offlineIconsCachingBtn: (pct: number) => string;
   offlineIconsDownloadBtn: string;
   offlineIconsConnectBtn: string;
-  notesBackupTitle: string;
-  notesSavedCount: (count: number) => string;
-  notesBackupDesc: string;
-  exportJsonBtn: string;
-  importJsonBtn: string;
-  exportedNotesFeedback: (count: number) => string;
-  copiedNotesFeedback: (count: number) => string;
-  pasteJsonToggle: string;
-  pasteJsonPlaceholder: string;
-  restorePastedBtn: string;
-  importedNotesFeedback: (imported: number, total: number) => string;
-  importFailedFallback: string;
   datasetTitle: string;
   datasetPatch: string;
   datasetSource: string;
@@ -445,7 +422,6 @@ const EN: Translations = {
   noHeroesFound: (query) => `No heroes found${query ? ` for "${query}"` : ''}.`,
   noHeroesHint: 'Try a nickname like AM, QoP, Bara, Naix, or switch attribute filter.',
   resetSearchFilter: 'Reset search & filter',
-  hasPersonalNotes: 'Has personal notes',
   noStats: 'No stats',
 
   tierRankAria: 'Rank bracket',
@@ -661,17 +637,6 @@ const EN: Translations = {
     `Heroes ${heroName} performs strongest against:`,
   matchupDirectionAria: 'Matchup direction',
 
-  myNotesTitle: 'My Notes',
-  notesSavedBadge: 'Saved',
-  notesCollapsedPlaceholder: (heroName) =>
-    `Add matchup reminders or custom tweaks for ${heroName}...`,
-  notesTextareaPlaceholder: (heroName) =>
-    `Write matchup notes, lane counters, or item reminders for ${heroName}...`,
-  notesTextareaAria: (heroName) => `Personal notes for ${heroName}`,
-  notesAutoSaved: 'Auto-saved to device storage',
-  notesAutoSaveHint: 'Notes save automatically on this device',
-  clearNote: 'Clear',
-
   matchSearchPlaceholder: 'Friend ID, player name, or Match ID...',
   matchSearchAria: 'Search Dota 2 Friend ID, player name, or Match ID',
   matchSearchBtn: 'Look Up',
@@ -798,7 +763,7 @@ const EN: Translations = {
   postMatchPosterStudioTitle: 'Match Poster PNG',
   postMatchBackToMatch: 'Back to Match',
 
-  settingsTitle: 'Stash Settings & Backup',
+  settingsTitle: 'Stash Settings',
   closeSettings: 'Close settings',
   themeTitle: 'Appearance Theme',
   themeHint: 'Choose your favorite look — saved offline on this device.',
@@ -818,22 +783,6 @@ const EN: Translations = {
   offlineIconsCachingBtn: (pct) => `Caching Icons (${pct}%)...`,
   offlineIconsDownloadBtn: 'Download All Icons Now',
   offlineIconsConnectBtn: 'Connect to Internet to Download',
-  notesBackupTitle: 'Personal Notes Backup',
-  notesSavedCount: (count) => `${count} saved`,
-  notesBackupDesc:
-    'Your matchup notes are stored locally on this phone. Export a backup anytime so you never lose them if browser data is cleared.',
-  exportJsonBtn: 'Export Backup',
-  importJsonBtn: 'Import Backup',
-  exportedNotesFeedback: (count) =>
-    `Exported ${count} hero ${count === 1 ? 'note' : 'notes'}.`,
-  copiedNotesFeedback: (count) =>
-    `Copied ${count} hero ${count === 1 ? 'note' : 'notes'} to clipboard.`,
-  pasteJsonToggle: 'Or paste backup JSON text',
-  pasteJsonPlaceholder: 'Paste your Stash JSON backup here...',
-  restorePastedBtn: 'Restore Pasted Backup',
-  importedNotesFeedback: (imported, total) =>
-    `Imported ${imported} hero ${imported === 1 ? 'note' : 'notes'} (${total} total saved).`,
-  importFailedFallback: 'Failed to import notes.',
   datasetTitle: 'Build Dataset',
   datasetPatch: 'Patch',
   datasetSource: 'Source',
@@ -854,7 +803,7 @@ const EN: Translations = {
     `New version v${ver} is available${size ? ` (${size})` : ''}!`,
   downloadUpdateApkBtn: (ver) => `Download Update (v${ver})`,
   apkInPlaceNote:
-    'Installs directly over your current app — your notes, theme, and account stay safe.',
+    'Installs directly over your current app — your theme, language, and account stay safe.',
   webUpdateReadyMsg: 'A newer version of Stash is ready.',
   reloadToUpdateBtn: 'Reload & Update Now',
   updateOfflineMsg: 'Connect to the internet to check for updates.',
@@ -899,7 +848,6 @@ const FA: Translations = {
     `هیرویی${query ? ` برای «${query}»` : ''} پیدا نشد.`,
   noHeroesHint: 'نام فارسی یا مخففی مثل AM، ریکی، QoP، بارا را امتحان کنید یا فیلتر را عوض کنید.',
   resetSearchFilter: 'پاک کردن جستجو و فیلتر',
-  hasPersonalNotes: 'دارای یادداشت شخصی',
   noStats: 'بدون آمار',
 
   tierRankAria: 'بازه رنک',
@@ -1115,17 +1063,6 @@ const FA: Translations = {
     `هیروهایی که ${heroName} مقابل آن‌ها عملکرد بسیار خوبی دارد:`,
   matchupDirectionAria: 'جهت مچ‌آپ',
 
-  myNotesTitle: 'یادداشت‌های من',
-  notesSavedBadge: 'ذخیره‌شده',
-  notesCollapsedPlaceholder: (heroName) =>
-    `یادآوری مچ‌آپ یا نکته شخصی برای ${heroName} اضافه کنید...`,
-  notesTextareaPlaceholder: (heroName) =>
-    `نکات شخصی، کانترهای لین یا یادآور آیتم برای ${heroName} بنویسید...`,
-  notesTextareaAria: (heroName) => `یادداشت شخصی برای ${heroName}`,
-  notesAutoSaved: 'به‌صورت خودکار روی گوشی ذخیره شد',
-  notesAutoSaveHint: 'یادداشت‌ها خودکار روی همین گوشی ذخیره می‌شوند',
-  clearNote: 'پاک کردن',
-
   matchSearchPlaceholder: 'آیدی فرند، نام بازیکن یا شماره مچ...',
   matchSearchAria: 'جستجوی آیدی فرند، نام بازیکن یا شماره مچ دوتا ۲',
   matchSearchBtn: 'جستجو',
@@ -1252,7 +1189,7 @@ const FA: Translations = {
   postMatchPosterStudioTitle: 'پوستر خلاصه PNG',
   postMatchBackToMatch: 'بازگشت به مسابقه',
 
-  settingsTitle: 'تنظیمات و پشتیبان‌گیری',
+  settingsTitle: 'تنظیمات Stash',
   closeSettings: 'بستن تنظیمات',
   themeTitle: 'تم ظاهری برنامه',
   themeHint: 'هر زمان می‌توانید تم را عوض کنید — به‌صورت آفلاین روی گوشی ذخیره می‌شود.',
@@ -1272,20 +1209,6 @@ const FA: Translations = {
   offlineIconsCachingBtn: (pct) => `در حال ذخیره آیکون‌ها (${pct}%)...`,
   offlineIconsDownloadBtn: 'دانلود همه آیکون‌ها',
   offlineIconsConnectBtn: 'برای دانلود به اینترنت وصل شوید',
-  notesBackupTitle: 'پشتیبان‌گیری از یادداشت‌ها',
-  notesSavedCount: (count) => `${count} یادداشت`,
-  notesBackupDesc:
-    'یادداشت‌های شما روی همین گوشی ذخیره می‌شوند. هر زمان خواستید یک فایل پشتیبان بگیرید تا با پاک شدن حافظه مرورگر از بین نروند.',
-  exportJsonBtn: 'دریافت پشتیبان',
-  importJsonBtn: 'بازگردانی پشتیبان',
-  exportedNotesFeedback: (count) => `${count} یادداشت هیرو ذخیره شد.`,
-  copiedNotesFeedback: (count) => `${count} یادداشت در کلیپ‌بورد کپی شد.`,
-  pasteJsonToggle: 'یا متن بکاپ JSON را اینجا پیست کنید',
-  pasteJsonPlaceholder: 'متن JSON بکاپ Stash را اینجا پیست کنید...',
-  restorePastedBtn: 'بازگردانی متن بکاپ',
-  importedNotesFeedback: (imported, total) =>
-    `${imported} یادداشت بازیابی شد (مجموع ${total} یادداشت).`,
-  importFailedFallback: 'بازگردانی یادداشت‌ها انجام نشد.',
   datasetTitle: 'اطلاعات بیلدها',
   datasetPatch: 'پچ فعلی',
   datasetSource: 'منبع آمار',
@@ -1306,7 +1229,7 @@ const FA: Translations = {
     `نسخه جدید v${ver} منتشر شده است${size ? ` (${size})` : ''}!`,
   downloadUpdateApkBtn: (ver) => `دانلود نسخه جدید (v${ver})`,
   apkInPlaceNote:
-    'مستقیم روی نسخه فعلی نصب می‌شود و یادداشت‌ها، تم و اکانت شما حفظ می‌مانند.',
+    'مستقیم روی نسخه فعلی نصب می‌شود و تم، زبان و اکانت شما حفظ می‌مانند.',
   webUpdateReadyMsg: 'نسخه جدید Stash آماده است.',
   reloadToUpdateBtn: 'بارگذاری نسخه جدید',
   updateOfflineMsg: 'برای بررسی بروزرسانی به اینترنت وصل شوید.',
