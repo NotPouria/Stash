@@ -92,7 +92,10 @@ export const HeroCountersCard = memo(function HeroCountersCard({
 
   if (!hasWorst && !hasBest) return null;
 
-  const activeList = tab === 'worst' ? counters.worstAgainst : counters.bestAgainst;
+  const effectiveTab =
+    tab === 'worst' && !hasWorst ? 'best' : tab === 'best' && !hasBest ? 'worst' : tab;
+  const activeList =
+    effectiveTab === 'worst' ? counters.worstAgainst : counters.bestAgainst;
 
   return (
     <section className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5">
@@ -116,11 +119,11 @@ export const HeroCountersCard = memo(function HeroCountersCard({
         <button
           type="button"
           role="tab"
-          aria-selected={tab === 'worst'}
+          aria-selected={effectiveTab === 'worst'}
           disabled={!hasWorst}
           onClick={() => setTab('worst')}
           className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-95 ${
-            tab === 'worst'
+            effectiveTab === 'worst'
               ? 'bg-[var(--loss-soft)] border-[var(--loss-border)] text-[var(--loss)]'
               : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
@@ -132,11 +135,11 @@ export const HeroCountersCard = memo(function HeroCountersCard({
         <button
           type="button"
           role="tab"
-          aria-selected={tab === 'best'}
+          aria-selected={effectiveTab === 'best'}
           disabled={!hasBest}
           onClick={() => setTab('best')}
           className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-95 ${
-            tab === 'best'
+            effectiveTab === 'best'
               ? 'bg-[var(--win-soft)] border-[var(--win-border)] text-[var(--win)]'
               : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
@@ -147,7 +150,7 @@ export const HeroCountersCard = memo(function HeroCountersCard({
       </div>
 
       <p className="text-[10.5px] text-[var(--text-secondary)] px-0.5">
-        {tab === 'worst'
+        {effectiveTab === 'worst'
           ? t.counteredByDesc(heroName)
           : t.strongAgainstDesc(heroName)}
       </p>
@@ -155,9 +158,9 @@ export const HeroCountersCard = memo(function HeroCountersCard({
       <div className="space-y-1.5">
         {activeList.map((entry) => (
           <MatchupRow
-            key={`${tab}-${entry.heroId}`}
+            key={`${effectiveTab}-${entry.heroId}`}
             entry={entry}
-            mode={tab}
+            mode={effectiveTab}
             gamesLabel={t.gamesLabel}
             wrShort={t.wrShort}
             onSelect={onSelectHeroSlug}

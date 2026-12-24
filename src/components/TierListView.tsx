@@ -237,7 +237,7 @@ const CompactTierTile = memo(function CompactTierTile({
     <button
       type="button"
       onClick={() => onSelectHero(entry.hero, entry.position)}
-      className="hero-card-perf group rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] overflow-hidden text-start active:scale-95 transition-transform flex flex-col focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-border)]"
+      className="hero-tile-perf group rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] overflow-hidden text-start active:scale-95 transition-transform flex flex-col focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-border)]"
     >
       <div className="relative aspect-[16/10] w-full bg-black/60 overflow-hidden">
         {!imgFailed ? (
@@ -321,7 +321,7 @@ const LeaderboardRow = memo(function LeaderboardRow({
     <button
       type="button"
       onClick={() => onSelectHero(entry.hero, entry.position)}
-      className="hero-card-perf w-full px-2.5 py-2 grid grid-cols-[24px_1fr_28px_68px_42px] items-center gap-2 text-start hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] transition-colors focus:outline-none focus-visible:bg-[var(--bg-elevated)]"
+      className="hero-row-perf w-full px-2.5 py-2 grid grid-cols-[24px_1fr_28px_68px_42px] items-center gap-2 text-start hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] transition-colors focus:outline-none focus-visible:bg-[var(--bg-elevated)]"
     >
       <span
         dir="ltr"

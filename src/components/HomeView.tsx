@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -259,7 +259,7 @@ const QuickHeroSearchRow = memo(function QuickHeroSearchRow({
   );
 });
 
-export function HomeView({
+export const HomeView = memo(function HomeView({
   heroes,
   heroIndex,
   myProfile,
@@ -281,6 +281,7 @@ export function HomeView({
   const [playerSearchResults, setPlayerSearchResults] = useState<
     OpenDotaPlayerSearchResult[] | null
   >(null);
+  const playerSearchSeqRef = useRef(0);
 
   // Account connect / edit state
   const [showConnectForm, setShowConnectForm] = useState(false);
@@ -303,31 +304,46 @@ export function HomeView({
     return filterIndexedHeroes(heroIndex, q, 'all_filter').slice(0, 6);
   }, [heroIndex, deferredUniversalQuery, parsedUniversal.kind]);
 
-  const handleClearUniversal = () => {
+  const handleClearUniversal = useCallback(() => {
+    playerSearchSeqRef.current += 1;
     setUniversalQuery('');
+    setPlayerSearching(false);
     setPlayerSearchResults(null);
     setPlayerSearchError(null);
-  };
+  }, []);
+
+  const handleSelectQuickHero = useCallback(
+    (selected: HeroBuild) => {
+      handleClearUniversal();
+      onSelectHero(selected);
+    },
+    [handleClearUniversal, onSelectHero],
+  );
 
   const handleRunPlayerNameSearch = async (queryText: string) => {
     const trimmed = queryText.trim();
     if (!trimmed) return;
+    const reqId = ++playerSearchSeqRef.current;
     setPlayerSearching(true);
     setPlayerSearchError(null);
     setPlayerSearchResults(null);
     try {
       const results = await searchPlayersByName(trimmed);
+      if (reqId !== playerSearchSeqRef.current) return;
       if (results.length === 0) {
         setPlayerSearchError(t.noPlayersFound(trimmed));
       } else {
         setPlayerSearchResults(results);
       }
     } catch {
+      if (reqId !== playerSearchSeqRef.current) return;
       setPlayerSearchError(
         online ? t.openDotaRequestFailed : t.matchOfflineUnavailable,
       );
     } finally {
-      setPlayerSearching(false);
+      if (reqId === playerSearchSeqRef.current) {
+        setPlayerSearching(false);
+      }
     }
   };
 
@@ -466,7 +482,9 @@ export function HomeView({
             type="search"
             value={universalQuery}
             onChange={(e) => {
+              playerSearchSeqRef.current += 1;
               setUniversalQuery(e.target.value);
+              setPlayerSearching(false);
               setPlayerSearchResults(null);
               setPlayerSearchError(null);
             }}
@@ -588,10 +606,7 @@ export function HomeView({
                         <QuickHeroSearchRow
                           key={hero.id}
                           hero={hero}
-                          onSelect={(selected) => {
-                            handleClearUniversal();
-                            onSelectHero(selected);
-                          }}
+                          onSelect={handleSelectQuickHero}
                         />
                       ))}
                     </div>
@@ -978,4 +993,4 @@ export function HomeView({
       )}
     </div>
   );
-}
+});
