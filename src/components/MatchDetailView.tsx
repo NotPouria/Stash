@@ -43,6 +43,7 @@ import {
   hasAghanimsShard,
   hasMoonShard,
   isRadiantSlot,
+  pickDefaultStorySlot,
   requestMatchParse,
   resolveAbilitySlug,
   resolveHeroMeta,
@@ -58,7 +59,6 @@ import type {
   OpenDotaTeamfightSummary,
 } from '../types/matches';
 import { MatchMinimap } from './MatchMinimap';
-import { pickDefaultStorySlot } from './MatchStoryPoster';
 
 type PostMatchTab = 'overview' | 'graphs' | 'map' | 'builds';
 type ScoreboardMode = 'items' | 'combat' | 'farm' | 'support';
@@ -817,7 +817,7 @@ const PlayerNetWorthChart = memo(function PlayerNetWorthChart({
   );
 });
 
-export function MatchDetailView({
+export const MatchDetailView = memo(function MatchDetailView({
   match,
   fromCache = false,
   datasetHeroes,
@@ -849,9 +849,9 @@ export function MatchDetailView({
   } | null>(null);
 
   const [graphMode, setGraphMode] = useState<GraphMode>('gold');
-  const [scrubMin, setScrubMin] = useState<number>(() =>
-    Math.max(0, (match.radiant_gold_adv?.length ?? 1) - 1),
-  );
+  const [scrubMinOverride, setScrubMinOverride] = useState<number | null>(null);
+  const defaultScrubMin = Math.max(0, (match.radiant_gold_adv?.length ?? 1) - 1);
+  const scrubMin = scrubMinOverride ?? defaultScrubMin;
   const [focusedNwSlot, setFocusedNwSlot] = useState<number | null>(null);
   const [rankMetric, setRankMetric] = useState<PlayerRankMetric>('heroDamage');
   const [buildsTeamFilter, setBuildsTeamFilter] = useState<TeamFilter>('all');
@@ -1423,7 +1423,7 @@ export function MatchDetailView({
                       <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                         {p.mainItems.map((slug, idx) => (
                           <SmallItemIcon
-                            key={idx}
+                            key={`row-${idx}-${slug ?? 'empty'}`}
                             slug={slug}
                             sizeClass="w-[30px] h-[22px]"
                           />
@@ -1664,7 +1664,7 @@ export function MatchDetailView({
                     >
                       {p.mainItems.map((slug, idx) => (
                         <SmallItemIcon
-                          key={`m-${idx}`}
+                          key={`m-${idx}-${slug ?? 'empty'}`}
                           slug={slug}
                           sizeClass="w-10 h-[29px]"
                           minuteBadge={
@@ -1696,7 +1696,7 @@ export function MatchDetailView({
 
                       {p.backpackItems.map((slug, idx) => (
                         <SmallItemIcon
-                          key={`bp-${idx}`}
+                          key={`bp-${idx}-${slug ?? 'empty'}`}
                           slug={slug}
                           sizeClass="w-8 h-[23px]"
                           dimmed
@@ -2365,7 +2365,7 @@ export function MatchDetailView({
                     <PlayerNetWorthChart
                       players={computed.allPlayers}
                       scrubMin={scrubMin}
-                      onScrubMin={setScrubMin}
+                      onScrubMin={setScrubMinOverride}
                       focusedSlot={focusedNwSlot}
                       onToggleFocus={(slot) =>
                         setFocusedNwSlot((prev) => (prev === slot ? null : slot))
@@ -2381,7 +2381,7 @@ export function MatchDetailView({
                         }
                         unitLabel={graphMode === 'xp' ? 'XP' : 'Gold'}
                         scrubMin={scrubMin}
-                        onScrubMin={setScrubMin}
+                        onScrubMin={setScrubMinOverride}
                       />
                       {goldPeak && (
                         <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
@@ -2914,7 +2914,7 @@ export function MatchDetailView({
                       return (
                         <div
                           key={`tf-${idx}`}
-                          className="rounded-xl bg-[var(--bg-inset)] border border-[var(--accent-border)]/45 px-2.5 py-2 flex items-center justify-between gap-2 text-xs"
+                          className="timeline-row-perf rounded-xl bg-[var(--bg-inset)] border border-[var(--accent-border)]/45 px-2.5 py-2 flex items-center justify-between gap-2 text-xs"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
@@ -2965,7 +2965,7 @@ export function MatchDetailView({
                     return (
                       <div
                         key={`obj-${idx}`}
-                        className="rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] px-2.5 py-1.5 flex items-center gap-2 text-xs"
+                        className="timeline-row-perf rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] px-2.5 py-1.5 flex items-center gap-2 text-xs"
                       >
                         <span
                           dir="ltr"
@@ -3036,7 +3036,7 @@ export function MatchDetailView({
               return (
                 <section
                   key={p.raw.player_slot}
-                  className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5"
+                  className="match-build-card-perf rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5"
                 >
                   {/* Player Header */}
                   <div className="flex items-center justify-between gap-2">
@@ -3109,14 +3109,14 @@ export function MatchDetailView({
                               slug={entry.key}
                               sizeClass="w-8 h-[23px]"
                             />
-                            <span className="text-[8.5px] font-bold text-[var(--text-muted)] tabular-nums">
+                            <span className="text-[8px] font-bold text-[var(--text-muted)] tabular-nums">
                               {Math.round(entry.time / 60)}m
                             </span>
                           </div>
                         ))
                       : p.mainItems.map((slug, idx) => (
                           <SmallItemIcon
-                            key={idx}
+                            key={`final-${idx}-${slug ?? 'empty'}`}
                             slug={slug}
                             sizeClass="w-9 h-[26px]"
                           />
@@ -3177,4 +3177,4 @@ export function MatchDetailView({
       </nav>
     </>
   );
-}
+});
