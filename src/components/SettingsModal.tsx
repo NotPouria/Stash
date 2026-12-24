@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect } from 'react';
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -12,12 +12,10 @@ import {
   RefreshCw,
   Smartphone,
   Sparkles,
-  Upload,
   X,
 } from 'lucide-react';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
-import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
-import type { ExportBackupResult } from '../hooks/useHeroNotes';
+import { useAssetPrecacheSnapshot } from '../hooks/useAssetPrecache';
 import { useI18n } from '../i18n/I18nContext';
 import { formatExactTimestampLocalized } from '../i18n/translations';
 import { formatFileSizeMb } from '../services/appUpdater';
@@ -28,48 +26,29 @@ import type { BuildsDataset } from '../types/builds';
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
-  noteCount: number;
-  onExportNotes: () => Promise<ExportBackupResult>;
-  onImportNotes: (rawJson: string) => { importedCount: number; totalCount: number };
   dataset: BuildsDataset | null;
   online: boolean;
   refreshing: boolean;
   onRefreshBuilds: () => void;
-  precache: AssetPrecacheState;
   appUpdate: AppUpdateState;
 }
 
-export function SettingsModal({
+export const SettingsModal = memo(function SettingsModal({
   open,
   onClose,
-  noteCount,
-  onExportNotes,
-  onImportNotes,
   dataset,
   online,
   refreshing,
   onRefreshBuilds,
-  precache,
   appUpdate,
 }: SettingsModalProps) {
   const { lang, isFa, setLang, t } = useI18n();
   const { theme, setTheme } = useTheme();
+  const precache = useAssetPrecacheSnapshot();
   const native = isNativeApp();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [showPasteBox, setShowPasteBox] = useState(false);
-  const [pasteText, setPasteText] = useState('');
-  const [feedback, setFeedback] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
 
   useEffect(() => {
-    if (!open) {
-      setFeedback(null);
-      setShowPasteBox(false);
-      setPasteText('');
-      return;
-    }
+    if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -78,61 +57,6 @@ export function SettingsModal({
   }, [open, onClose]);
 
   if (!open) return null;
-
-  const handleExport = async () => {
-    try {
-      const result = await onExportNotes();
-      setFeedback({
-        type: 'success',
-        message:
-          result.method === 'clipboard'
-            ? t.copiedNotesFeedback(result.count)
-            : t.exportedNotesFeedback(result.count),
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : t.importFailedFallback,
-      });
-    }
-  };
-
-  const handlePasteImport = () => {
-    try {
-      const result = onImportNotes(pasteText);
-      setPasteText('');
-      setShowPasteBox(false);
-      setFeedback({
-        type: 'success',
-        message: t.importedNotesFeedback(result.importedCount, result.totalCount),
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : t.importFailedFallback,
-      });
-    }
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const result = onImportNotes(text);
-      setFeedback({
-        type: 'success',
-        message: t.importedNotesFeedback(result.importedCount, result.totalCount),
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : t.importFailedFallback,
-      });
-    }
-  };
 
   return (
     <div
@@ -332,94 +256,6 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* Personal Notes Backup */}
-          <div className="rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
-                {t.notesBackupTitle}
-              </h3>
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                {t.notesSavedCount(noteCount)}
-              </span>
-            </div>
-
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {t.notesBackupDesc}
-            </p>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => void handleExport()}
-                className="h-10 px-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-text)] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {t.exportJsonBtn}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="h-10 px-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                {t.importJsonBtn}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json,text/plain"
-                onChange={(e) => void handleFileChange(e)}
-                className="hidden"
-              />
-            </div>
-
-            {native && (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPasteBox((v) => !v)}
-                  className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
-                >
-                  {t.pasteJsonToggle}
-                </button>
-                {showPasteBox && (
-                  <div className="space-y-2">
-                    <textarea
-                      value={pasteText}
-                      onChange={(e) => setPasteText(e.target.value)}
-                      rows={3}
-                      dir="ltr"
-                      placeholder={t.pasteJsonPlaceholder}
-                      className="w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] p-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-border)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handlePasteImport}
-                      disabled={!pasteText.trim()}
-                      className="w-full h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-text)] disabled:opacity-40 active:scale-95 transition-transform"
-                    >
-                      {t.restorePastedBtn}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {feedback && (
-              <div
-                className={`rounded-lg px-2.5 py-2 text-xs flex items-center gap-1.5 border ${
-                  feedback.type === 'success'
-                    ? 'bg-[var(--win-soft)] text-[var(--win)] border-[var(--win-border)]'
-                    : 'bg-[var(--loss-soft)] text-[var(--loss)] border-[var(--loss-border)]'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>{feedback.message}</span>
-              </div>
-            )}
-          </div>
-
           {/* App Version & Check for Updates */}
           <div className="rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -595,4 +431,4 @@ export function SettingsModal({
       </div>
     </div>
   );
-}
+});

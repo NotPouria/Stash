@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,7 +7,7 @@ import {
   RefreshCw,
   Settings,
 } from 'lucide-react';
-import type { AssetPrecacheState } from '../hooks/useAssetPrecache';
+import { useAssetPrecacheSnapshot } from '../hooks/useAssetPrecache';
 import { useI18n } from '../i18n/I18nContext';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
@@ -23,12 +24,36 @@ interface HeaderProps {
   online: boolean;
   refreshing: boolean;
   onRefresh: () => void;
-  precache: AssetPrecacheState;
   onOpenSettings: () => void;
   hasUpdateBadge?: boolean;
 }
 
-export function Header({
+const HeaderPrecacheIndicator = memo(function HeaderPrecacheIndicator({
+  refreshing,
+}: {
+  refreshing: boolean;
+}) {
+  const precache = useAssetPrecacheSnapshot();
+
+  if (precache.status === 'downloading') {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[var(--accent-text)] tabular-nums truncate">
+        <DownloadCloud className="w-2.5 h-2.5 animate-pulse shrink-0" />
+        <span>{precache.percent}%</span>
+      </span>
+    );
+  }
+
+  return (
+    <RefreshCw
+      className={`w-2.5 h-2.5 text-[var(--accent)] shrink-0 ${
+        refreshing ? 'animate-spin' : ''
+      }`}
+    />
+  );
+});
+
+export const Header = memo(function Header({
   selectedHero,
   onBack,
   subViewTitle,
@@ -38,7 +63,6 @@ export function Header({
   online,
   refreshing,
   onRefresh,
-  precache,
   onOpenSettings,
   hasUpdateBadge = false,
 }: HeaderProps) {
@@ -135,18 +159,7 @@ export function Header({
               <span dir="ltr" className="text-[var(--text-primary)] tabular-nums shrink-0">
                 {dataset ? dataset.patch : '...'}
               </span>
-              {precache.status === 'downloading' ? (
-                <span className="inline-flex items-center gap-0.5 text-[var(--accent-text)] tabular-nums truncate">
-                  <DownloadCloud className="w-2.5 h-2.5 animate-pulse shrink-0" />
-                  <span>{precache.percent}%</span>
-                </span>
-              ) : (
-                <RefreshCw
-                  className={`w-2.5 h-2.5 text-[var(--accent)] shrink-0 ${
-                    refreshing ? 'animate-spin' : ''
-                  }`}
-                />
-              )}
+              <HeaderPrecacheIndicator refreshing={refreshing} />
             </button>
           </div>
         )}
@@ -185,4 +198,4 @@ export function Header({
       </div>
     </div>
   );
-}
+});

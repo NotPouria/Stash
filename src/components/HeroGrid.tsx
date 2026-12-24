@@ -1,12 +1,11 @@
 import { memo } from 'react';
 import { useI18n } from '../i18n/I18nContext';
-import type { HeroBuild, HeroNotesMap, PositionId } from '../types/builds';
+import type { HeroBuild, PositionId } from '../types/builds';
 import type { HeroViewMode } from './SearchAndFilterBar';
 import { HeroCard, HeroRosterRow } from './HeroCard';
 
 interface HeroGridProps {
   heroes: HeroBuild[];
-  notes: HeroNotesMap;
   query: string;
   viewMode: HeroViewMode;
   onResetFilters: () => void;
@@ -15,7 +14,6 @@ interface HeroGridProps {
 
 export const HeroGrid = memo(function HeroGrid({
   heroes,
-  notes,
   query,
   viewMode,
   onResetFilters,
@@ -49,7 +47,6 @@ export const HeroGrid = memo(function HeroGrid({
             <HeroRosterRow
               key={hero.id}
               hero={hero}
-              hasNote={Boolean(notes[String(hero.id)]?.trim())}
               onSelect={onSelectHero}
             />
           ))}
@@ -60,7 +57,6 @@ export const HeroGrid = memo(function HeroGrid({
             <HeroCard
               key={hero.id}
               hero={hero}
-              hasNote={Boolean(notes[String(hero.id)]?.trim())}
               onSelect={onSelectHero}
             />
           ))}

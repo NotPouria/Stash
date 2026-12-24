@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { ChevronLeft, ChevronRight, StickyNote } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild, PositionId, PrimaryAttribute } from '../types/builds';
 import { formatPct } from '../utils/format';
@@ -15,7 +15,6 @@ const POSITIONS: PositionId[] = [1, 2, 3, 4, 5];
 
 interface HeroCardProps {
   hero: HeroBuild;
-  hasNote: boolean;
   onSelect: (hero: HeroBuild) => void;
 }
 
@@ -25,7 +24,6 @@ interface HeroCardProps {
  */
 export const HeroRosterRow = memo(function HeroRosterRow({
   hero,
-  hasNote,
   onSelect,
 }: HeroCardProps) {
   const { isFa, t } = useI18n();
@@ -47,7 +45,7 @@ export const HeroRosterRow = memo(function HeroRosterRow({
     <button
       type="button"
       onClick={() => onSelect(hero)}
-      className="hero-card-perf group w-full px-2.5 py-2 flex items-center gap-2.5 text-start hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] transition-colors focus:outline-none focus-visible:bg-[var(--bg-elevated)]"
+      className="hero-row-perf group w-full px-2.5 py-2 flex items-center gap-2.5 text-start hover:bg-[var(--bg-elevated)] active:bg-[var(--bg-elevated)] transition-colors focus:outline-none focus-visible:bg-[var(--bg-elevated)]"
     >
       {/* Primary Attribute Micro-Indicator Bar */}
       <span
@@ -83,12 +81,6 @@ export const HeroRosterRow = memo(function HeroRosterRow({
           >
             {hero.name}
           </span>
-          {hasNote && (
-            <StickyNote
-              aria-label={t.hasPersonalNotes}
-              className="w-3 h-3 text-[var(--gold)] shrink-0"
-            />
-          )}
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[var(--text-secondary)] leading-none">
           <span className="font-semibold text-[var(--text-secondary)]">
@@ -156,7 +148,6 @@ export const HeroRosterRow = memo(function HeroRosterRow({
  */
 export const HeroCard = memo(function HeroCard({
   hero,
-  hasNote,
   onSelect,
 }: HeroCardProps) {
   const { t } = useI18n();
@@ -168,7 +159,7 @@ export const HeroCard = memo(function HeroCard({
     <button
       type="button"
       onClick={() => onSelect(hero)}
-      className="hero-card-perf group text-start rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] overflow-hidden active:scale-95 transition-transform flex flex-col focus:outline-none focus:ring-1 focus:ring-[var(--accent-border)]"
+      className="hero-tile-perf group text-start rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] overflow-hidden active:scale-95 transition-transform flex flex-col focus:outline-none focus:ring-1 focus:ring-[var(--accent-border)]"
     >
       <div className="relative aspect-[16/10] w-full bg-black/60 overflow-hidden">
         {!imgError ? (
@@ -196,14 +187,6 @@ export const HeroCard = memo(function HeroCard({
         >
           {posMeta.tag}
         </span>
-        {hasNote && (
-          <span
-            title={t.hasPersonalNotes}
-            className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded bg-black/80 text-[var(--gold)] flex items-center justify-center"
-          >
-            <StickyNote className="w-2.5 h-2.5" />
-          </span>
-        )}
       </div>
 
       <div className="px-1.5 py-1 flex items-center justify-between gap-1">

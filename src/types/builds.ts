@@ -150,12 +150,3 @@ export interface BuildsDataset {
   bracket: string;
   heroes: HeroBuild[];
 }
-
-export type HeroNotesMap = Record<string, string>;
-
-export interface NotesBackupPayload {
-  app: 'Stash';
-  version: 1;
-  exportedAt: string;
-  notes: HeroNotesMap;
-}
