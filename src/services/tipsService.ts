@@ -1,15 +1,14 @@
 import { hashTip, normalizeTipKey } from '../utils/tipHash';
 import {
-  fetchJsonWithTimeout,
+  fetchJsonTextWithTimeout,
+  getApkBuildStamp,
   getRemoteDataUrl,
   isNativeApp,
-  readNativeCachedJson,
-  writeNativeCachedJson,
+  readNativeCachedEntry,
+  writeNativeCachedText,
 } from './native';
 
 export type TipsTranslationMap = Record<string, string>;
-
-const TIPS_FA_CACHE_KEY = 'stash:v1:tips-fa';
 
 function resolveBundledTipsFaUrl(): string {
   return new URL('./data/tips-fa.json', document.baseURI).toString();
@@ -17,26 +16,6 @@ function resolveBundledTipsFaUrl(): string {
 
 function isValidTipsMap(parsed: unknown): parsed is TipsTranslationMap {
   return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
-}
-
-export function loadCachedTipsFa(): TipsTranslationMap {
-  try {
-    const raw = window.localStorage.getItem(TIPS_FA_CACHE_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!isValidTipsMap(parsed)) return {};
-    return parsed;
-  } catch {
-    return {};
-  }
-}
-
-function saveCachedTipsFa(map: TipsTranslationMap): void {
-  try {
-    window.localStorage.setItem(TIPS_FA_CACHE_KEY, JSON.stringify(map));
-  } catch {
-    // Quota full or private mode — Workbox or native Cache Storage backs tips-fa.json
-  }
 }
 
 async function fetchBundledTipsFa(): Promise<TipsTranslationMap> {
@@ -50,43 +29,75 @@ async function fetchBundledTipsFa(): Promise<TipsTranslationMap> {
   }
 }
 
-export async function loadNativeOfflineTipsFa(): Promise<TipsTranslationMap> {
-  const [cachedRemote, bundled] = await Promise.all([
-    readNativeCachedJson<TipsTranslationMap>('tips-fa.json'),
-    fetchBundledTipsFa(),
-  ]);
-  const merged: TipsTranslationMap = {
-    ...bundled,
-    ...(isValidTipsMap(cachedRemote) ? cachedRemote : {}),
-  };
-  if (Object.keys(merged).length > 0) {
-    saveCachedTipsFa(merged);
+export async function getWebCachedTipsFa(): Promise<TipsTranslationMap> {
+  if (typeof window === 'undefined' || !('caches' in window)) {
+    return {};
   }
-  return merged;
+  try {
+    const match = await window.caches.match(resolveBundledTipsFaUrl());
+    if (!match) return {};
+    const parsed: unknown = await match.json();
+    return isValidTipsMap(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function loadNativeOfflineTipsFa(): Promise<TipsTranslationMap> {
+  const cachedEntry = await readNativeCachedEntry('tips-fa.json');
+  const currentBuild = getApkBuildStamp();
+
+  if (
+    cachedEntry &&
+    (!currentBuild || cachedEntry.meta.apkBuild === currentBuild)
+  ) {
+    try {
+      const parsed: unknown = await cachedEntry.response.json();
+      if (isValidTipsMap(parsed) && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    } catch {
+      // Fall through to bundled APK copy
+    }
+  }
+
+  const bundled = await fetchBundledTipsFa();
+  if (!cachedEntry) return bundled;
+
+  try {
+    const cachedRemote: unknown = await cachedEntry.response.json();
+    if (isValidTipsMap(cachedRemote)) {
+      return { ...bundled, ...cachedRemote };
+    }
+  } catch {
+    // Ignore corrupt cache
+  }
+  return bundled;
 }
 
 export async function fetchTipsFa(forceNetwork = false): Promise<TipsTranslationMap> {
   if (isNativeApp()) {
     try {
       const remoteUrl = getRemoteDataUrl('tips-fa.json', forceNetwork);
-      const parsed = await fetchJsonWithTimeout<TipsTranslationMap>(remoteUrl, {
-        timeoutMs: forceNetwork ? 12000 : 8000,
-        forceNetwork,
-      });
+      const { data: parsed, rawText } =
+        await fetchJsonTextWithTimeout<TipsTranslationMap>(remoteUrl, {
+          timeoutMs: forceNetwork ? 12000 : 8000,
+          forceNetwork,
+        });
       if (isValidTipsMap(parsed) && Object.keys(parsed).length > 0) {
-        void writeNativeCachedJson('tips-fa.json', parsed);
-        saveCachedTipsFa(parsed);
+        const buildStamp = getApkBuildStamp();
+        void writeNativeCachedText(
+          'tips-fa.json',
+          rawText,
+          buildStamp ? { 'X-Stash-Apk-Build': buildStamp } : undefined,
+        );
         return parsed;
       }
     } catch {
-      // Fall back to offline cache or bundled APK dictionary
+      // Fall back to offline Cache Storage or bundled APK dictionary
     }
 
-    const offline = await loadNativeOfflineTipsFa();
-    if (Object.keys(offline).length > 0) {
-      return offline;
-    }
-    return loadCachedTipsFa();
+    return loadNativeOfflineTipsFa();
   }
 
   const url = resolveBundledTipsFaUrl();
@@ -95,18 +106,15 @@ export async function fetchTipsFa(forceNetwork = false): Promise<TipsTranslation
       cache: forceNetwork ? 'reload' : 'default',
     });
     if (!res.ok) {
-      return loadCachedTipsFa();
+      return getWebCachedTipsFa();
     }
     const parsed: unknown = await res.json();
     if (!isValidTipsMap(parsed)) {
-      return loadCachedTipsFa();
-    }
-    if (Object.keys(parsed).length > 0) {
-      saveCachedTipsFa(parsed);
+      return getWebCachedTipsFa();
     }
     return parsed;
   } catch {
-    return loadCachedTipsFa();
+    return getWebCachedTipsFa();
   }
 }
 

@@ -314,10 +314,30 @@
   display: none;
 }
 
-/* Skips painting off-screen hero cards for buttery 60/120fps scrolling on Android */
-.hero-card-perf {
+/* Height-accurate off-screen skipping for buttery 60/120fps scrolling on Android */
+.hero-row-perf {
   content-visibility: auto;
-  contain-intrinsic-size: auto 136px;
+  contain-intrinsic-size: auto 48px;
+}
+
+.hero-tile-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
+.match-row-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+.match-build-card-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 156px;
+}
+
+.timeline-row-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 42px;
 }
 
 ::-webkit-scrollbar {

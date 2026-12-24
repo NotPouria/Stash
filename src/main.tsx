@@ -10,6 +10,17 @@ import { I18nProvider } from './i18n/I18nContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import './index.css';
 
+// Reclaim localStorage quota from legacy oversized or removed keys once on startup
+try {
+  for (const key of ['stash:v1:cached-builds', 'stash:v1:tips-fa', 'stash:v1:notes']) {
+    if (window.localStorage.getItem(key) !== null) {
+      window.localStorage.removeItem(key);
+    }
+  }
+} catch {
+  // Ignore storage access errors in private mode
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>

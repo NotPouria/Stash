@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchBuilds,
-  getInitialCachedBuilds,
   getNativeOfflineBuilds,
+  getWebCachedBuilds,
 } from '../services/buildsService';
 import { isNativeApp } from '../services/native';
 import type { BuildsDataset } from '../types/builds';
@@ -16,77 +16,104 @@ export interface UseBuildsState {
   refresh: () => Promise<void>;
 }
 
+function isSameDataset(a: BuildsDataset | null, b: BuildsDataset): boolean {
+  if (!a) return false;
+  return (
+    a.generatedAt === b.generatedAt &&
+    a.patch === b.patch &&
+    a.source === b.source &&
+    a.heroes.length === b.heroes.length
+  );
+}
+
 export function useBuilds(): UseBuildsState {
-  // Instant 0ms startup from localStorage cache when available, then revalidate silently
-  const [initialCache] = useState<BuildsDataset | null>(() => getInitialCachedBuilds());
-  const [data, setData] = useState<BuildsDataset | null>(initialCache);
-  const [loading, setLoading] = useState(!initialCache);
+  const [data, setData] = useState<BuildsDataset | null>(null);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fromCache, setFromCache] = useState(Boolean(initialCache));
+  const [fromCache, setFromCache] = useState(false);
+  const dataRef = useRef<BuildsDataset | null>(null);
 
-  const load = useCallback(async (forceNetwork: boolean, silent = false) => {
-    if (forceNetwork) {
-      setRefreshing(true);
-    } else if (!silent) {
-      setLoading(true);
+  const commitDataset = useCallback((next: BuildsDataset, cached: boolean) => {
+    setFromCache(cached);
+    if (!isSameDataset(dataRef.current, next)) {
+      dataRef.current = next;
+      setData(next);
     }
-    setError(null);
+  }, []);
 
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
     try {
-      const result = await fetchBuilds(forceNetwork);
-      setData(result.dataset);
-      setFromCache(result.fromCache);
+      const result = await fetchBuilds(true);
+      commitDataset(result.dataset, result.fromCache);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load builds.');
+      if (!dataRef.current) {
+        setError(err instanceof Error ? err.message : 'Unable to load builds.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [commitDataset]);
 
   useEffect(() => {
-    if (!isNativeApp()) {
-      void load(false, Boolean(initialCache));
-      return;
-    }
-
-    // Native APK: load bundled/cached builds immediately (~40ms, works 100% offline on first launch),
-    // then silently check GitHub Pages in the background for today's fresh daily update.
     let cancelled = false;
     let remoteResolved = false;
 
-    void getNativeOfflineBuilds().then((offline) => {
+    const offlineLoader = isNativeApp()
+      ? getNativeOfflineBuilds()
+      : getWebCachedBuilds();
+
+    void offlineLoader.then((offline) => {
       if (cancelled || remoteResolved || !offline) return;
-      setData(offline);
-      setFromCache(true);
+      commitDataset(offline, true);
       setLoading(false);
     });
 
-    void fetchBuilds(false)
+    const isOfflineNow =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (isOfflineNow) {
+      void offlineLoader.then((offline) => {
+        if (cancelled) return;
+        if (!offline && !dataRef.current) {
+          setError('Unable to load builds while offline.');
+        }
+        setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Revalidate in background without re-parsing offline copies a second time on error
+    void fetchBuilds(false, { fallbackToOffline: false })
       .then((result) => {
         if (cancelled) return;
         remoteResolved = true;
-        setData(result.dataset);
-        setFromCache(result.fromCache);
+        commitDataset(result.dataset, result.fromCache);
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(async (err) => {
         if (cancelled) return;
-        setError((prev) =>
-          prev ?? (err instanceof Error ? err.message : 'Unable to load builds.'),
-        );
+        const offline = await offlineLoader;
+        if (cancelled) return;
+        if (offline) {
+          commitDataset(offline, true);
+        } else if (!dataRef.current) {
+          setError(
+            err instanceof Error ? err.message : 'Unable to load builds.',
+          );
+        }
         setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [initialCache, load]);
-
-  const refresh = useCallback(async () => {
-    await load(true, false);
-  }, [load]);
+  }, [commitDataset]);
 
   return { data, loading, refreshing, error, fromCache, refresh };
 }

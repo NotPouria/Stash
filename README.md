@@ -2,7 +2,7 @@
 
 **A fast, mobile-first, offline-first Dota 2 hero build companion.**
 
-Stash is designed to sit beside your keyboard during a live match. Open it on your phone, find your hero in seconds, and check the build, skills, talents, counters and notes without alt-tabbing or waiting for a heavy stats site to load. It works offline after the first load, and switches instantly between English and Persian.
+Stash is designed to sit beside your keyboard during a live match. Open it on your phone, find your hero in seconds, and check the build, skills, talents, and counters without alt-tabbing or waiting for a heavy stats site to load. It works offline after the first load, and switches instantly between English and Persian.
 
 [README فارسی](README.fa.md)
 
@@ -13,7 +13,7 @@ Stash is designed to sit beside your keyboard during a live match. Open it on yo
 
 On Android Chrome, open the web app and choose **Add to Home screen / Install** to use it full-screen like a native app.
 
-> **Installing the Android APK:** Because Stash is distributed directly on GitHub (outside Google Play), Android's Play Protect may scan the file for a few extra seconds during installation — this is completely normal for sideloaded open-source APKs. Future releases update directly over your existing installation without losing your notes or settings.
+> **Installing the Android APK:** Because Stash is distributed directly on GitHub (outside Google Play), Android's Play Protect may scan the file for a few extra seconds during installation — this is completely normal for sideloaded open-source APKs. Future releases update directly over your existing installation without losing your settings or linked account.
 
 ## Screenshots
 
@@ -31,7 +31,6 @@ On Android Chrome, open the web app and choose **Add to Home screen / Install** 
 - **Hero builds** by position (Pos 1–5), with item progression, neutral items, skill build and talent tree
 - **Hero counters** and a role/rank **tier list** view
 - **Universal search** on Home for heroes (with nicknames like AM, PA, QoP, Bara), Friend IDs, player names, and Match IDs
-- **Personal hero notes**, stored on your device, with JSON backup export/import
 - **Match history and interactive post-match views**, including scoreboard, gold/XP graphs, live minimap, draft order, and shareable 16:9 broadcast &amp; 9:16 story PNG posters
 - **English / Persian** interface and guide tips, switchable instantly and fully usable offline
 - **5 Themes** and a mobile-first layout built for one-handed use during a game
@@ -40,7 +39,7 @@ On Android Chrome, open the web app and choose **Add to Home screen / Install** 
 
 Build data is refreshed daily from STRATZ by GitHub Actions and deployed with the app. If STRATZ is unavailable, the last committed dataset is used instead, so the app never breaks because an upstream service is down. Match data comes from OpenDota. Hero, item and ability icons are cached on the device for instant offline loading.
 
-Your notes and settings stay on your device. API tokens are only used inside GitHub Actions and local sync scripts, and are never bundled into the frontend app.
+Your settings and linked Friend ID stay on your device. API tokens are only used inside GitHub Actions and local sync scripts, and are never bundled into the frontend app.
 
 ## Tech
 
@@ -64,7 +63,7 @@ Stash is a personal project under active development. Features and data sources 
 
 ## Privacy and credits
 
-Stash has no account system. Your hero notes, settings and cached icons stay on your device, and backup export is a file you control. Match lookups you request are sent to OpenDota, and build data is downloaded from the app's published dataset.
+Stash has no account system. Your settings, linked Friend ID, and cached icons stay on your device. Match lookups you request are sent to OpenDota, and build data is downloaded from the app's published dataset.
 
 Build data comes from [STRATZ](https://stratz.com), match data from [OpenDota](https://www.opendota.com), and guide tips are based on the Torte de Lini and ImmortalFaith guides. Dota 2, hero names and game artwork belong to Valve. Stash is a fan-made companion and is not affiliated with or endorsed by Valve, STRATZ or OpenDota.
 

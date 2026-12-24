@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clearPinnedPlayer,
   fetchPlayerHeroStats,
@@ -28,46 +28,69 @@ export interface MyDotaProfileState {
   disconnectAccount: () => void;
 }
 
+interface InitialProfileSnapshot {
+  myAccount: PinnedPlayer | null;
+  profile: OpenDotaPlayerProfile | null;
+  recentMatches: OpenDotaRecentMatch[];
+  heroStats: OpenDotaPlayerHeroStat[];
+  fromCache: boolean;
+}
+
+function readInitialProfileSnapshot(): InitialProfileSnapshot {
+  const pinned = loadPinnedPlayer();
+  if (!pinned) {
+    return {
+      myAccount: null,
+      profile: null,
+      recentMatches: [],
+      heroStats: [],
+      fromCache: false,
+    };
+  }
+
+  const bundle = getLastCachedPlayerBundle();
+  const matchedBundle =
+    bundle && bundle.profile.account_id === pinned.accountId ? bundle : null;
+
+  return {
+    myAccount: pinned,
+    profile: matchedBundle?.profile ?? {
+      account_id: pinned.accountId,
+      personaname: pinned.name,
+      avatarfull: pinned.avatarUrl,
+      rank_tier: pinned.rankTier,
+    },
+    recentMatches: matchedBundle?.recentMatches ?? [],
+    heroStats: getCachedPlayerHeroStats(pinned.accountId),
+    fromCache: Boolean(matchedBundle),
+  };
+}
+
 export function useMyDotaProfile(): MyDotaProfileState {
-  const [myAccount, setMyAccount] = useState<PinnedPlayer | null>(() =>
-    loadPinnedPlayer(),
-  );
+  // Lazy initializer ensures localStorage + JSON.parse run strictly once on mount
+  const [initial] = useState<InitialProfileSnapshot>(readInitialProfileSnapshot);
 
-  const initialCached = (() => {
-    const pinned = loadPinnedPlayer();
-    const bundle = getLastCachedPlayerBundle();
-    if (pinned && bundle && bundle.profile.account_id === pinned.accountId) {
-      return bundle;
-    }
-    return null;
-  })();
-
-  const [profile, setProfile] = useState<OpenDotaPlayerProfile | null>(
-    () =>
-      initialCached?.profile ??
-      (myAccount
-        ? {
-            account_id: myAccount.accountId,
-            personaname: myAccount.name,
-            avatarfull: myAccount.avatarUrl,
-            rank_tier: myAccount.rankTier,
-          }
-        : null),
-  );
+  const [myAccount, setMyAccount] = useState<PinnedPlayer | null>(initial.myAccount);
+  const [profile, setProfile] = useState<OpenDotaPlayerProfile | null>(initial.profile);
   const [recentMatches, setRecentMatches] = useState<OpenDotaRecentMatch[]>(
-    () => initialCached?.recentMatches ?? [],
+    initial.recentMatches,
   );
-  const [heroStats, setHeroStats] = useState<OpenDotaPlayerHeroStat[]>(() =>
-    myAccount ? getCachedPlayerHeroStats(myAccount.accountId) : [],
+  const [heroStats, setHeroStats] = useState<OpenDotaPlayerHeroStat[]>(
+    initial.heroStats,
   );
-  const [fromCache, setFromCache] = useState<boolean>(() =>
-    Boolean(initialCached),
-  );
+  const [fromCache, setFromCache] = useState<boolean>(initial.fromCache);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const myAccountRef = useRef<PinnedPlayer | null>(myAccount);
+  myAccountRef.current = myAccount;
+
+  // Monotonic sequence prevents stale/disconnected requests from re-linking the account
+  const requestSeqRef = useRef(0);
+
   const loadAccount = useCallback(
     async (accountId: number, persistAsMine: boolean): Promise<boolean> => {
+      const reqId = ++requestSeqRef.current;
       setSyncing(true);
       setError(null);
       try {
@@ -75,6 +98,8 @@ export function useMyDotaProfile(): MyDotaProfileState {
           fetchPlayerProfileAndMatches(accountId),
           fetchPlayerHeroStats(accountId),
         ]);
+        if (reqId !== requestSeqRef.current) return false;
+
         setProfile(bundle.profile);
         setRecentMatches(bundle.recentMatches);
         setHeroStats(heroes);
@@ -93,10 +118,13 @@ export function useMyDotaProfile(): MyDotaProfileState {
         }
         return true;
       } catch (err) {
+        if (reqId !== requestSeqRef.current) return false;
         setError(err instanceof Error ? err.message : 'Could not sync profile');
         return false;
       } finally {
-        setSyncing(false);
+        if (reqId === requestSeqRef.current) {
+          setSyncing(false);
+        }
       }
     },
     [],
@@ -108,39 +136,57 @@ export function useMyDotaProfile(): MyDotaProfileState {
   );
 
   const refreshMyProfile = useCallback(async () => {
-    const active = loadPinnedPlayer() ?? myAccount;
+    const active = loadPinnedPlayer() ?? myAccountRef.current;
     if (!active) return;
     await loadAccount(active.accountId, true);
-  }, [loadAccount, myAccount]);
+  }, [loadAccount]);
 
   const disconnectAccount = useCallback(() => {
+    requestSeqRef.current += 1;
     clearPinnedPlayer();
     setMyAccount(null);
     setProfile(null);
     setRecentMatches([]);
     setHeroStats([]);
     setFromCache(false);
+    setSyncing(false);
     setError(null);
   }, []);
 
   // Silent background refresh once on app startup if account is already linked
   useEffect(() => {
-    if (myAccount) {
-      void loadAccount(myAccount.accountId, true);
+    if (initial.myAccount) {
+      void loadAccount(initial.myAccount.accountId, true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      requestSeqRef.current += 1;
+    };
+  }, [initial.myAccount, loadAccount]);
 
-  return {
-    myAccount,
-    profile,
-    recentMatches,
-    heroStats,
-    fromCache,
-    syncing,
-    error,
-    connectAccount,
-    refreshMyProfile,
-    disconnectAccount,
-  };
+  return useMemo<MyDotaProfileState>(
+    () => ({
+      myAccount,
+      profile,
+      recentMatches,
+      heroStats,
+      fromCache,
+      syncing,
+      error,
+      connectAccount,
+      refreshMyProfile,
+      disconnectAccount,
+    }),
+    [
+      myAccount,
+      profile,
+      recentMatches,
+      heroStats,
+      fromCache,
+      syncing,
+      error,
+      connectAccount,
+      refreshMyProfile,
+      disconnectAccount,
+    ],
+  );
 }

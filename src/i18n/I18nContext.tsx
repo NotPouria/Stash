@@ -4,12 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import {
   fetchTipsFa,
-  loadCachedTipsFa,
+  getWebCachedTipsFa,
   loadNativeOfflineTipsFa,
   lookupPersianTip,
   type TipsTranslationMap,
@@ -50,7 +51,10 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(() => readStoredLanguage());
-  const [tipsFa, setTipsFa] = useState<TipsTranslationMap>(() => loadCachedTipsFa());
+  const [tipsFa, setTipsFa] = useState<TipsTranslationMap>({});
+  const tipsLoadedRef = useRef(false);
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => {
     const dir = lang === 'fa' ? 'rtl' : 'ltr';
@@ -59,27 +63,47 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const refreshTipsFa = useCallback(async (forceNetwork = false) => {
+    if (langRef.current !== 'fa') return;
     const loaded = await fetchTipsFa(forceNetwork);
     if (Object.keys(loaded).length > 0) {
+      tipsLoadedRef.current = true;
       setTipsFa(loaded);
     }
   }, []);
 
-  // Load/prefetch Persian tips dictionary silently in background so switching to Persian works 100% offline
+  // Conditional loading: only fetch & parse the ~900KB Persian tips dictionary when Persian is active
   useEffect(() => {
+    if (lang !== 'fa' || tipsLoadedRef.current) return;
     let cancelled = false;
-    if (isNativeApp()) {
-      void loadNativeOfflineTipsFa().then((offline) => {
-        if (!cancelled && Object.keys(offline).length > 0) {
-          setTipsFa((prev) => (Object.keys(prev).length > 0 ? prev : offline));
+    let remoteResolved = false;
+
+    const offlineLoader = isNativeApp()
+      ? loadNativeOfflineTipsFa()
+      : getWebCachedTipsFa();
+
+    void offlineLoader.then((offline) => {
+      if (!cancelled && !remoteResolved && Object.keys(offline).length > 0) {
+        tipsLoadedRef.current = true;
+        setTipsFa((prev) => (Object.keys(prev).length > 0 ? prev : offline));
+      }
+    });
+
+    const isOfflineNow =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!isOfflineNow) {
+      void fetchTipsFa(false).then((loaded) => {
+        if (!cancelled && Object.keys(loaded).length > 0) {
+          remoteResolved = true;
+          tipsLoadedRef.current = true;
+          setTipsFa(loaded);
         }
       });
     }
-    void refreshTipsFa(false);
+
     return () => {
       cancelled = true;
     };
-  }, [refreshTipsFa]);
+  }, [lang]);
 
   const setLang = useCallback((next: Language) => {
     setLangState(next);
@@ -91,8 +115,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLang(lang === 'en' ? 'fa' : 'en');
-  }, [lang, setLang]);
+    setLangState((prev) => {
+      const next: Language = prev === 'en' ? 'fa' : 'en';
+      try {
+        window.localStorage.setItem(LANG_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }, []);
 
   const translateTip = useCallback(
     (englishTip?: string) => {

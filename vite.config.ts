@@ -21,7 +21,7 @@ export default defineConfig({
               name: 'Stash — Dota 2 Build Companion',
               short_name: 'Stash',
               description:
-                'Fast offline-first Dota 2 hero builds, item progression, skill orders, and matchup notes.',
+                'Fast offline-first Dota 2 hero builds, item progression, skill orders, and hero counters.',
               display: 'standalone',
               orientation: 'portrait',
               background_color: '#090607',
