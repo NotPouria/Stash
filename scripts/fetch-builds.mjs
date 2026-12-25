@@ -614,6 +614,9 @@ async function probeStratzSchema(token) {
     itemStatType: __type(name: "ItemStatType") {
       fields { name }
     }
+    matchUpType: __type(name: "HeroMatchupType") {
+      fields { name }
+    }
   }`;
   try {
     const data = await stratzQuery(query, {}, token);
@@ -624,6 +627,7 @@ async function probeStratzSchema(token) {
       heroFields: toSet(data?.heroType),
       heroStatFields: toSet(data?.heroStatType),
       itemStatFields: toSet(data?.itemStatType),
+      matchUpFields: toSet(data?.matchUpType),
       introspected: true,
     };
   } catch (err) {
@@ -644,6 +648,7 @@ async function probeStratzSchema(token) {
       heroFields: new Set(['id', 'name', 'displayName', 'shortName', 'aliases', 'stats', 'abilities', 'talents']),
       heroStatFields: new Set(['primaryAttributeEnum']),
       itemStatFields: new Set(['cost', 'isRecipe', 'isPurchasable', 'neutralItemTier']),
+      matchUpFields: new Set(['vs', 'with']),
       introspected: false,
     };
   }
@@ -691,7 +696,12 @@ function buildConstantsQuery(schema) {
 
 function buildHeroStatsQuery(
   heroId,
-  { includeRankBrackets = true, includeNeutrals = true, includeMatchUp = true } = {},
+  {
+    includeRankBrackets = true,
+    includeNeutrals = true,
+    includeMatchUp = true,
+    includeMatchUpWith = true,
+  } = {},
 ) {
   const posBlocks = POSITIONS.map((p) => {
     const posEnum = POSITION_META[p].enumName;
@@ -732,6 +742,7 @@ function buildHeroStatsQuery(
   const matchUpBlock = includeMatchUp
     ? `matchUp(heroId: ${heroId}, bracketBasicIds: [${BRACKETS}], take: 200) {
         vs { heroId2 matchCount winCount synergy }
+        ${includeMatchUpWith ? 'with { heroId2 matchCount winCount synergy }' : ''}
       }`
     : '';
 
@@ -1825,12 +1836,11 @@ function normalizeNeutralItems(
   return groups;
 }
 
-function normalizeCounters(matchUpData, selfHeroId, heroMetaById) {
-  const list = Array.isArray(matchUpData) ? matchUpData : matchUpData ? [matchUpData] : [];
+function aggregateMatchupRows(list, fieldKey, selfHeroId, heroMetaById) {
   const agg = new Map();
 
   for (const block of list) {
-    for (const row of block?.vs ?? []) {
+    for (const row of block?.[fieldKey] ?? []) {
       const oppId = Number(row?.heroId2 ?? 0);
       if (!oppId || oppId === selfHeroId) continue;
       if (!heroMetaById.has(oppId)) continue;
@@ -1846,7 +1856,7 @@ function normalizeCounters(matchUpData, selfHeroId, heroMetaById) {
     }
   }
 
-  if (agg.size === 0) return null;
+  if (agg.size === 0) return [];
 
   const rawAvgs = [...agg.values()].map((st) => st.synWeighted / Math.max(1, st.count));
   const maxAbsSyn = Math.max(0, ...rawAvgs.map((v) => Math.abs(v)));
@@ -1866,21 +1876,37 @@ function normalizeCounters(matchUpData, selfHeroId, heroMetaById) {
   });
 
   const highVol = all.filter((x) => x.matchCount >= 100);
-  const pool = highVol.length >= 10 ? highVol : all.filter((x) => x.matchCount >= 25);
-  if (pool.length === 0) return null;
+  return highVol.length >= 10 ? highVol : all.filter((x) => x.matchCount >= 25);
+}
+
+function normalizeCounters(matchUpData, selfHeroId, heroMetaById) {
+  const list = Array.isArray(matchUpData) ? matchUpData : matchUpData ? [matchUpData] : [];
+
+  const vsPool = aggregateMatchupRows(list, 'vs', selfHeroId, heroMetaById);
+  const withPool = aggregateMatchupRows(list, 'with', selfHeroId, heroMetaById);
 
   // Negative advantage = enemy counters this hero; positive advantage = this hero counters enemy
-  const worstAgainst = pool
+  const worstAgainst = vsPool
     .filter((x) => x.advantage < 0)
     .sort((a, b) => a.advantage - b.advantage)
-    .slice(0, 5);
-  const bestAgainst = pool
+    .slice(0, 10);
+  const bestAgainst = vsPool
     .filter((x) => x.advantage > 0)
     .sort((a, b) => b.advantage - a.advantage)
-    .slice(0, 5);
+    .slice(0, 10);
+  const bestWith = withPool
+    .filter((x) => x.advantage > 0)
+    .sort((a, b) => b.advantage - a.advantage)
+    .slice(0, 8);
 
-  if (worstAgainst.length === 0 && bestAgainst.length === 0) return null;
-  return { worstAgainst, bestAgainst };
+  if (worstAgainst.length === 0 && bestAgainst.length === 0 && bestWith.length === 0) {
+    return null;
+  }
+  return {
+    worstAgainst,
+    bestAgainst,
+    ...(bestWith.length > 0 ? { bestWith } : {}),
+  };
 }
 
 function buildGuideSkillOrder(guide, abilities, fallbackSkillOrder) {
@@ -2323,8 +2349,11 @@ async function runLiveSync(args) {
   const canQueryNeutrals =
     openDotaNeutralsByHero.size === 0 && schema.heroStatsFields.has('itemNeutral');
   const canQueryMatchUp = schema.heroStatsFields.has('matchUp');
+  const canQueryMatchUpWith = schema.matchUpFields?.size
+    ? schema.matchUpFields.has('with')
+    : true;
   console.log(
-    `[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5 (neutrals=${openDotaNeutralsByHero.size > 0 ? 'opendota' : canQueryNeutrals}, matchUp=${canQueryMatchUp})...`,
+    `[STRATZ] Patch ${latestPatch} — syncing ${rawHeroes.length} heroes across Positions 1–5 (neutrals=${openDotaNeutralsByHero.size > 0 ? 'opendota' : canQueryNeutrals}, matchUp=${canQueryMatchUp}, with=${canQueryMatchUp && canQueryMatchUpWith})...`,
   );
 
   const normalizedHeroes = [];
@@ -2340,6 +2369,7 @@ async function runLiveSync(args) {
           includeRankBrackets: true,
           includeNeutrals: canQueryNeutrals,
           includeMatchUp: canQueryMatchUp,
+          includeMatchUpWith: canQueryMatchUp && canQueryMatchUpWith,
         }),
         {},
         token,
