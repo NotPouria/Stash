@@ -12,6 +12,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Home, LayoutGrid, Trophy } from 'lucide-react';
 import { Header, type HomeTab } from './components/Header';
 import { HomeView } from './components/HomeView';
+import { UpdateBanner } from './components/UpdateBanner';
 import type {
   AttributeFilterValue,
   HeroViewMode,
@@ -28,6 +29,7 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useI18n } from './i18n/I18nContext';
 import { isNativeApp } from './services/native';
 import type { HeroBuild, PositionId, RankBracketKey } from './types/builds';
+import type { OpenDotaPlayerHeroStat } from './types/matches';
 import { buildHeroSearchIndex, filterIndexedHeroes } from './utils/search';
 import {
   computeAllRoleTierLists,
@@ -44,6 +46,11 @@ const HeroGrid = lazy(() =>
 const SearchAndFilterBar = lazy(() =>
   import('./components/SearchAndFilterBar').then((m) => ({
     default: m.SearchAndFilterBar,
+  })),
+);
+const CounterPickerView = lazy(() =>
+  import('./components/CounterPickerView').then((m) => ({
+    default: m.CounterPickerView,
   })),
 );
 const MatchesView = lazy(() =>
@@ -106,6 +113,7 @@ interface HashRoute {
   tierRole: PositionId | null;
   matchesOpen: boolean;
   matchId: number | null;
+  counterPickerOpen: boolean;
 }
 
 function parsePosition(raw?: string): PositionId | null {
@@ -124,6 +132,7 @@ function parseHashRoute(): HashRoute {
       tierRole: null,
       matchesOpen: false,
       matchId: null,
+      counterPickerOpen: false,
     };
   }
   const matchDetail = hash.match(/^#match\/(\d{5,14})$/i);
@@ -135,6 +144,7 @@ function parseHashRoute(): HashRoute {
       tierRole: null,
       matchesOpen: true,
       matchId: Number(matchDetail[1]),
+      counterPickerOpen: false,
     };
   }
   if (/^#matches$/i.test(hash)) {
@@ -145,6 +155,18 @@ function parseHashRoute(): HashRoute {
       tierRole: null,
       matchesOpen: true,
       matchId: null,
+      counterPickerOpen: false,
+    };
+  }
+  if (/^#counters$/i.test(hash)) {
+    return {
+      heroSlug: null,
+      heroPos: null,
+      tab: 'home',
+      tierRole: null,
+      matchesOpen: false,
+      matchId: null,
+      counterPickerOpen: true,
     };
   }
   const tierMatch = hash.match(/^#tiers(?:\/([1-5]))?$/i);
@@ -156,6 +178,7 @@ function parseHashRoute(): HashRoute {
       tierRole: parsePosition(tierMatch[1]),
       matchesOpen: false,
       matchId: null,
+      counterPickerOpen: false,
     };
   }
   if (/^#heroes$/i.test(hash)) {
@@ -166,6 +189,7 @@ function parseHashRoute(): HashRoute {
       tierRole: null,
       matchesOpen: false,
       matchId: null,
+      counterPickerOpen: false,
     };
   }
   return {
@@ -175,6 +199,7 @@ function parseHashRoute(): HashRoute {
     tierRole: null,
     matchesOpen: false,
     matchId: null,
+    counterPickerOpen: false,
   };
 }
 
@@ -223,6 +248,11 @@ export default function App() {
   const [directMatchEntry, setDirectMatchEntry] = useState<boolean>(
     Boolean(initialRoute.matchId),
   );
+  const [counterPickerOpen, setCounterPickerOpen] = useState<boolean>(
+    initialRoute.counterPickerOpen,
+  );
+  const [counterEnemyIds, setCounterEnemyIds] = useState<number[]>([]);
+  const returnToCountersRef = useRef<boolean>(false);
   const returnMatchRef = useRef<{
     matchId: number | null;
     inspectPlayerId: number | null;
@@ -239,11 +269,12 @@ export default function App() {
       setMatchesOpen(next.matchesOpen);
       setSelectedMatchId(next.matchId);
       setMatchPosterOpen(false);
+      setCounterPickerOpen(next.counterPickerOpen);
       if (!next.matchesOpen) {
         setInspectPlayerId(null);
         setDirectMatchEntry(false);
       }
-      if (!next.heroSlug && !next.matchesOpen) {
+      if (!next.heroSlug && !next.matchesOpen && !next.counterPickerOpen) {
         setHomeTab(next.tab);
         if (next.tierRole) {
           setTierRole(next.tierRole);
@@ -300,8 +331,17 @@ export default function App() {
     [heroIndex, deferredQuery, attrFilter],
   );
 
+  const myHeroStatsById = useMemo(() => {
+    const map = new Map<number, OpenDotaPlayerHeroStat>();
+    for (const stat of myProfile.heroStats) {
+      map.set(stat.hero_id, stat);
+    }
+    return map;
+  }, [myProfile.heroStats]);
+
   const handleSelectHero = useCallback((hero: HeroBuild, pos?: PositionId) => {
     returnMatchRef.current = null;
+    returnToCountersRef.current = false;
     setSelectedSlug(hero.shortName);
     setSelectedPosOverride(pos ?? null);
     window.location.hash = pos
@@ -309,6 +349,21 @@ export default function App() {
       : `hero/${hero.shortName}`;
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+
+  const handleSelectHeroFromCounters = useCallback(
+    (hero: HeroBuild, pos?: PositionId) => {
+      returnMatchRef.current = null;
+      returnToCountersRef.current = true;
+      setCounterPickerOpen(false);
+      setSelectedSlug(hero.shortName);
+      setSelectedPosOverride(pos ?? null);
+      window.location.hash = pos
+        ? `hero/${hero.shortName}/${pos}`
+        : `hero/${hero.shortName}`;
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [],
+  );
 
   const handleSelectHeroSlug = useCallback((shortName: string) => {
     const slug = shortName.toLowerCase();
@@ -347,6 +402,17 @@ export default function App() {
   const handleBack = useCallback(() => {
     setSelectedSlug(null);
     setSelectedPosOverride(null);
+    if (returnToCountersRef.current) {
+      returnToCountersRef.current = false;
+      setCounterPickerOpen(true);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#counters`,
+      );
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
     const savedReturn = returnMatchRef.current;
     if (savedReturn) {
       returnMatchRef.current = null;
@@ -370,6 +436,8 @@ export default function App() {
     (tab: HomeTab) => {
       setHomeTab(tab);
       setMatchesOpen(false);
+      setCounterPickerOpen(false);
+      returnToCountersRef.current = false;
       setSelectedMatchId(null);
       setMatchPosterOpen(false);
       setInspectPlayerId(null);
@@ -379,6 +447,37 @@ export default function App() {
     },
     [writeTabHash],
   );
+
+  const handleOpenCounterPicker = useCallback(() => {
+    setMatchesOpen(false);
+    setSelectedMatchId(null);
+    setMatchPosterOpen(false);
+    setInspectPlayerId(null);
+    setDirectMatchEntry(false);
+    setCounterPickerOpen(true);
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}#counters`,
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const handleCloseCounterPickerBack = useCallback(() => {
+    setCounterPickerOpen(false);
+    returnToCountersRef.current = false;
+    writeTabHash(homeTab);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [homeTab, writeTabHash]);
+
+  const handleHomePullRefresh = useCallback(async () => {
+    const tasks: Array<Promise<unknown>> = [refresh(), refreshTipsFa(true)];
+    if (myProfile.myAccount && online) {
+      tasks.push(myProfile.refreshMyProfile());
+    }
+    await Promise.all(tasks);
+    setToast(online ? t.toastSynced : t.toastOfflineCache);
+  }, [myProfile, online, refresh, refreshTipsFa, t.toastOfflineCache, t.toastSynced]);
 
   const handleOpenMyMatches = useCallback(() => {
     setMatchesOpen(true);
@@ -535,11 +634,13 @@ export default function App() {
     settingsOpen,
     selectedSlug,
     matchesOpen,
+    counterPickerOpen,
     homeTab,
     query,
     handleBack,
     handleChangeHomeTab,
     handleCloseMatchesBack,
+    handleCloseCounterPickerBack,
   });
 
   useEffect(() => {
@@ -547,21 +648,25 @@ export default function App() {
       settingsOpen,
       selectedSlug,
       matchesOpen,
+      counterPickerOpen,
       homeTab,
       query,
       handleBack,
       handleChangeHomeTab,
       handleCloseMatchesBack,
+      handleCloseCounterPickerBack,
     };
   }, [
     settingsOpen,
     selectedSlug,
     matchesOpen,
+    counterPickerOpen,
     homeTab,
     query,
     handleBack,
     handleChangeHomeTab,
     handleCloseMatchesBack,
+    handleCloseCounterPickerBack,
   ]);
 
   // Native Android hardware/gesture Back button navigation
@@ -578,6 +683,10 @@ export default function App() {
       }
       if (state.selectedSlug) {
         state.handleBack();
+        return;
+      }
+      if (state.counterPickerOpen) {
+        state.handleCloseCounterPickerBack();
         return;
       }
       if (state.matchesOpen) {
@@ -616,26 +725,34 @@ export default function App() {
           selectedHero={selectedHero}
           onBack={handleBack}
           subViewTitle={
-            !selectedHero && matchesOpen
-              ? selectedMatchId
-                ? matchPosterOpen
-                  ? t.postMatchPosterStudioTitle
-                  : `#${selectedMatchId}`
-                : t.matchHistoryTitle
-              : null
+            !selectedHero && counterPickerOpen
+              ? t.counterPickerTitle
+              : !selectedHero && matchesOpen
+                ? selectedMatchId
+                  ? matchPosterOpen
+                    ? t.postMatchPosterStudioTitle
+                    : `#${selectedMatchId}`
+                  : t.matchHistoryTitle
+                : null
           }
           subViewSubtitle={
-            !selectedHero && matchesOpen
-              ? selectedMatchId
-                ? matchPosterOpen
-                  ? `#${selectedMatchId}`
-                  : t.matchHistoryTitle
-                : inspectPlayerId
-                  ? `#${inspectPlayerId}`
-                  : myProfile.profile?.personaname ?? null
-              : null
+            !selectedHero && counterPickerOpen
+              ? t.counterPickerSubtitle
+              : !selectedHero && matchesOpen
+                ? selectedMatchId
+                  ? matchPosterOpen
+                    ? `#${selectedMatchId}`
+                    : t.matchHistoryTitle
+                  : inspectPlayerId
+                    ? `#${inspectPlayerId}`
+                    : myProfile.profile?.personaname ?? null
+                : null
           }
-          onSubViewBack={handleCloseMatchesBack}
+          onSubViewBack={
+            counterPickerOpen
+              ? handleCloseCounterPickerBack
+              : handleCloseMatchesBack
+          }
           dataset={data}
           online={online}
           refreshing={refreshing}
@@ -644,7 +761,7 @@ export default function App() {
           hasUpdateBadge={appUpdate.hasUpdateBadge}
         />
 
-        {!selectedHero && !matchesOpen && data && homeTab === 'heroes' && (
+        {!selectedHero && !matchesOpen && !counterPickerOpen && data && homeTab === 'heroes' && (
           <Suspense fallback={null}>
             <SearchAndFilterBar
               query={query}
@@ -658,7 +775,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {!selectedHero && !matchesOpen && data && homeTab === 'tiers' && (
+        {!selectedHero && !matchesOpen && !counterPickerOpen && data && homeTab === 'tiers' && (
           <Suspense fallback={null}>
             <TierControlsBar
               selectedBracket={tierBracket}
@@ -679,6 +796,7 @@ export default function App() {
       </header>
 
       <main className="flex-1">
+        <UpdateBanner appUpdate={appUpdate} />
         {loading && !data ? (
           <div className="max-w-5xl mx-auto px-3 py-6">
             <div className="space-y-3 animate-pulse">
@@ -722,7 +840,27 @@ export default function App() {
               initialPosition={selectedPosOverride}
               roleTierLists={roleTierLists}
               tierBracket={tierBracket}
+              personalHeroStat={myHeroStatsById.get(selectedHero.id) ?? null}
               onSelectHeroSlug={handleSelectHeroSlug}
+            />
+          </Suspense>
+        ) : counterPickerOpen ? (
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto px-3 py-4 space-y-2.5 animate-pulse">
+                <div className="h-32 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+                <div className="h-52 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)]" />
+              </div>
+            }
+          >
+            <CounterPickerView
+              heroes={data?.heroes ?? []}
+              heroIndex={heroIndex}
+              enemyIds={counterEnemyIds}
+              onEnemyIdsChange={setCounterEnemyIds}
+              roleTierLists={roleTierLists}
+              tierBracket={tierBracket}
+              onSelectHero={handleSelectHeroFromCounters}
             />
           </Suspense>
         ) : matchesOpen ? (
@@ -764,6 +902,7 @@ export default function App() {
               viewMode={tierViewMode}
               patch={data.patch}
               onSelectHero={handleSelectHero}
+              onOpenCounterPicker={handleOpenCounterPicker}
             />
           </Suspense>
         ) : homeTab === 'heroes' ? (
@@ -793,13 +932,15 @@ export default function App() {
             onOpenMatches={handleOpenMyMatches}
             onOpenMatchId={handleOpenDirectMatch}
             onOpenPlayerId={handleOpenDirectPlayer}
+            onOpenCounterPicker={handleOpenCounterPicker}
+            onPullRefresh={handleHomePullRefresh}
             onToast={setToast}
           />
         )}
       </main>
 
       {/* Clean 3-Tab Primary Bottom Navigation Dock (Home | Heroes | Tier List) */}
-      {!selectedHero && !matchesOpen && (
+      {!selectedHero && !matchesOpen && !counterPickerOpen && (
         <nav
           aria-label="Primary navigation"
           style={{ backgroundColor: 'var(--bg-nav)' }}
@@ -859,6 +1000,7 @@ export default function App() {
             refreshing={refreshing}
             onRefreshBuilds={handleTriggerRefresh}
             appUpdate={appUpdate}
+            onToast={setToast}
           />
         </Suspense>
       )}

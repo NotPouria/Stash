@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { ArrowDownWideNarrow, LayoutGrid, LayoutList } from 'lucide-react';
+import { ArrowDownWideNarrow, LayoutGrid, LayoutList, Swords } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import type { HeroBuild, PositionId, RankBracketKey } from '../types/builds';
 import { formatCompactCount, formatPct } from '../utils/format';
@@ -408,6 +408,7 @@ interface TierListViewProps {
   viewMode: TierViewMode;
   patch: string;
   onSelectHero: (hero: HeroBuild, pos: PositionId) => void;
+  onOpenCounterPicker?: () => void;
 }
 
 export const TierListView = memo(function TierListView({
@@ -418,6 +419,7 @@ export const TierListView = memo(function TierListView({
   viewMode,
   patch,
   onSelectHero,
+  onOpenCounterPicker,
 }: TierListViewProps) {
   const { t } = useI18n();
   const roleMeta = t.positions[roleTierList.position];
@@ -475,9 +477,21 @@ export const TierListView = memo(function TierListView({
             {bracketLabel} · {patch}
           </span>
         </div>
-        <span className="text-[10.5px] font-bold text-[var(--text-muted)] tabular-nums shrink-0">
-          {t.heroCountPill(flatSortedEntries.length)}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenCounterPicker && (
+            <button
+              type="button"
+              onClick={onOpenCounterPicker}
+              className="h-6 px-2 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[10px] font-bold text-[var(--accent-text)] inline-flex items-center gap-1 active:scale-95 transition-transform"
+            >
+              <Swords className="w-2.5 h-2.5 shrink-0" />
+              <span>{t.counterPickerBtn}</span>
+            </button>
+          )}
+          <span className="text-[10.5px] font-bold text-[var(--text-muted)] tabular-nums shrink-0">
+            {t.heroCountPill(flatSortedEntries.length)}
+          </span>
+        </div>
       </div>
 
       {/* ==================== MODE A (DEFAULT): CLASSIC TIER LIST ==================== */}
