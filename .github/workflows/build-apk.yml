@@ -235,7 +235,7 @@ jobs:
           - **Version:** \`v${VERSION_NAME}\` (code \`${{ github.run_number }}\`)
           - **Bundled Patch:** \`${BUNDLE_PATCH:-Live}\` (${BUNDLE_HEROES:-128} heroes + Persian tips offline on first launch)
           - **Live Daily Updates:** Automatically fetches fresh daily STRATZ & guide updates in the background whenever online
-          - **In-Place APK Updates:** Signed with a private persistent certificate so future releases update directly over this version without losing notes or settings
+          - **In-Place APK Updates:** Signed with a persistent certificate so future releases update directly over this version without losing your account or settings
           - **APK Size:** \`${APK_SIZE}\`
 
           ### Install on Android
