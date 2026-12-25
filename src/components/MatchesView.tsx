@@ -35,6 +35,11 @@ import {
 import type { MyDotaProfileState } from '../hooks/useMyDotaProfile';
 import { useI18n } from '../i18n/I18nContext';
 import { formatRelativeTimeLocalized } from '../i18n/translations';
+import { isNativeApp } from '../services/native';
+import {
+  savePosterToGalleryNative,
+  sharePosterNative,
+} from '../services/nativeBridge';
 import {
   didPlayerWin,
   exportRecentMatchesCsv,
@@ -62,6 +67,7 @@ import type {
   OpenDotaPlayerSearchResult,
   OpenDotaRecentMatch,
 } from '../types/matches';
+import { PullToRefresh } from './PullToRefresh';
 
 const MatchDetailView = lazy(() =>
   import('./MatchDetailView').then((m) => ({ default: m.MatchDetailView })),
@@ -541,6 +547,15 @@ export const MatchesView = memo(function MatchesView({
       const dataUrl = await renderPosterDataUrl();
       const suffix = posterStyle === 'story' ? '-story' : '';
       const filename = `match-${activeMatch.match_id}${suffix}.png`;
+
+      if (isNativeApp()) {
+        const res = await savePosterToGalleryNative(dataUrl, filename);
+        if (res.saved) {
+          onToast(t.posterSavedGalleryToast);
+          return;
+        }
+      }
+
       const link = document.createElement('a');
       link.download = filename;
       link.href = dataUrl;
@@ -563,13 +578,28 @@ export const MatchesView = memo(function MatchesView({
       const dataUrl = await renderPosterDataUrl();
       const suffix = posterStyle === 'story' ? '-story' : '';
       const filename = `match-${activeMatch.match_id}${suffix}.png`;
-      const blob = dataUrlToBlob(dataUrl);
-      const file = new File([blob], filename, { type: 'image/png' });
+      const title = `Dota 2 Match #${activeMatch.match_id}`;
       const summaryText = `Dota 2 Match #${activeMatch.match_id} — ${
         activeMatch.radiant_win ? 'Radiant' : 'Dire'
       } Victory (${activeMatch.radiant_score}–${activeMatch.dire_score}, ${formatMatchDuration(
         activeMatch.duration,
       )})`;
+
+      if (isNativeApp()) {
+        const res = await sharePosterNative(
+          dataUrl,
+          filename,
+          title,
+          summaryText,
+        );
+        if (res.shared) {
+          onToast(t.posterSharedToast);
+          return;
+        }
+      }
+
+      const blob = dataUrlToBlob(dataUrl);
+      const file = new File([blob], filename, { type: 'image/png' });
 
       if (
         typeof navigator.share === 'function' &&
@@ -577,7 +607,7 @@ export const MatchesView = memo(function MatchesView({
         navigator.canShare({ files: [file] })
       ) {
         await navigator.share({
-          title: `Dota 2 Match #${activeMatch.match_id}`,
+          title,
           text: summaryText,
           files: [file],
         });
@@ -918,7 +948,18 @@ export const MatchesView = memo(function MatchesView({
   // ==================== MATCHES MAIN VIEW (MY ACCOUNT FIRST + LOOKUP SEARCH) ====================
   const needsOnboarding = !myProfile.myAccount && !otherProfile;
 
+  const handlePullRefresh = useCallback(async () => {
+    if (otherProfile) {
+      await loadOtherPlayerById(otherProfile.account_id);
+      return;
+    }
+    if (myProfile.myAccount) {
+      await myProfile.refreshMyProfile();
+    }
+  }, [loadOtherPlayerById, myProfile, otherProfile]);
+
   return (
+    <PullToRefresh onRefresh={handlePullRefresh}>
     <div className="max-w-5xl mx-auto px-3 pt-3 pb-22 space-y-3">
       {/* 1. First-Time Account Setup OR Change My Account Drawer */}
       {(needsOnboarding || setupOpen) && (
@@ -1515,5 +1556,6 @@ export const MatchesView = memo(function MatchesView({
         </section>
       )}
     </div>
+    </PullToRefresh>
   );
 });
