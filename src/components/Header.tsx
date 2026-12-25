@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAssetPrecacheSnapshot } from '../hooks/useAssetPrecache';
 import { useI18n } from '../i18n/I18nContext';
+import { useTheme } from '../theme/ThemeContext';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
 
@@ -67,6 +68,7 @@ export const Header = memo(function Header({
   hasUpdateBadge = false,
 }: HeaderProps) {
   const { isFa, t, toggleLang } = useI18n();
+  const { appIcon } = useTheme();
 
   return (
     <div
@@ -132,7 +134,7 @@ export const Header = memo(function Header({
         ) : (
           <div className="flex items-center gap-2 min-w-0">
             <img
-              src="./icons/icon.svg"
+              src={`./icons/icon-${appIcon}.svg`}
               alt="Stash logo"
               className="w-7 h-7 rounded-lg ring-1 ring-[var(--border-strong)] shrink-0"
             />

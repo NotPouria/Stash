@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { ShieldAlert, Swords } from 'lucide-react';
+import { ShieldAlert, Swords, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import type { HeroCounters, HeroMatchupEntry } from '../types/builds';
 import { formatCompactCount, formatPct } from '../utils/format';
@@ -18,14 +18,19 @@ const MatchupRow = memo(function MatchupRow({
   onSelect,
 }: {
   entry: HeroMatchupEntry;
-  mode: 'worst' | 'best';
+  mode: 'worst' | 'best' | 'with';
   gamesLabel: string;
   wrShort: string;
   onSelect?: (shortName: string) => void;
 }) {
   const [failed, setFailed] = useState(false);
-  const isWorst = mode === 'worst';
   const advSign = entry.advantage > 0 ? '+' : '';
+  const advColor =
+    mode === 'worst'
+      ? 'text-[var(--loss)]'
+      : mode === 'with'
+        ? 'text-[var(--info)]'
+        : 'text-[var(--win)]';
 
   return (
     <button
@@ -65,9 +70,7 @@ const MatchupRow = memo(function MatchupRow({
       <div className="text-end tabular-nums shrink-0">
         <div
           dir="ltr"
-          className={`text-xs font-extrabold leading-tight ${
-            isWorst ? 'text-[var(--loss)]' : 'text-[var(--win)]'
-          }`}
+          className={`text-xs font-extrabold leading-tight ${advColor}`}
         >
           {advSign}
           {entry.advantage.toFixed(1)}%
@@ -88,14 +91,34 @@ export const HeroCountersCard = memo(function HeroCountersCard({
   const { t } = useI18n();
   const hasWorst = counters.worstAgainst.length > 0;
   const hasBest = counters.bestAgainst.length > 0;
-  const [tab, setTab] = useState<'worst' | 'best'>(hasWorst ? 'worst' : 'best');
+  const hasWith = Boolean(counters.bestWith && counters.bestWith.length > 0);
+  const [tab, setTab] = useState<'worst' | 'best' | 'with'>(
+    hasWorst ? 'worst' : hasBest ? 'best' : 'with',
+  );
 
-  if (!hasWorst && !hasBest) return null;
+  if (!hasWorst && !hasBest && !hasWith) return null;
 
-  const effectiveTab =
-    tab === 'worst' && !hasWorst ? 'best' : tab === 'best' && !hasBest ? 'worst' : tab;
+  const effectiveTab: 'worst' | 'best' | 'with' =
+    tab === 'worst' && !hasWorst
+      ? hasBest
+        ? 'best'
+        : 'with'
+      : tab === 'best' && !hasBest
+        ? hasWorst
+          ? 'worst'
+          : 'with'
+        : tab === 'with' && !hasWith
+          ? hasWorst
+            ? 'worst'
+            : 'best'
+          : tab;
+
   const activeList =
-    effectiveTab === 'worst' ? counters.worstAgainst : counters.bestAgainst;
+    effectiveTab === 'worst'
+      ? counters.worstAgainst
+      : effectiveTab === 'best'
+        ? counters.bestAgainst
+        : (counters.bestWith ?? []);
 
   return (
     <section className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5">
@@ -114,7 +137,7 @@ export const HeroCountersCard = memo(function HeroCountersCard({
       <div
         role="tablist"
         aria-label={t.matchupDirectionAria}
-        className="grid grid-cols-2 gap-1.5"
+        className={`grid gap-1.5 ${hasWith ? 'grid-cols-3' : 'grid-cols-2'}`}
       >
         <button
           type="button"
@@ -122,14 +145,14 @@ export const HeroCountersCard = memo(function HeroCountersCard({
           aria-selected={effectiveTab === 'worst'}
           disabled={!hasWorst}
           onClick={() => setTab('worst')}
-          className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-95 ${
+          className={`py-2 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition-transform active:scale-95 ${
             effectiveTab === 'worst'
               ? 'bg-[var(--loss-soft)] border-[var(--loss-border)] text-[var(--loss)]'
               : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.counteredByTab}</span>
+          <span className="truncate">{t.counteredByTab}</span>
         </button>
 
         <button
@@ -138,25 +161,44 @@ export const HeroCountersCard = memo(function HeroCountersCard({
           aria-selected={effectiveTab === 'best'}
           disabled={!hasBest}
           onClick={() => setTab('best')}
-          className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-transform active:scale-95 ${
+          className={`py-2 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition-transform active:scale-95 ${
             effectiveTab === 'best'
               ? 'bg-[var(--win-soft)] border-[var(--win-border)] text-[var(--win)]'
               : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Swords className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.strongAgainstTab}</span>
+          <span className="truncate">{t.strongAgainstTab}</span>
         </button>
+
+        {hasWith && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'with'}
+            onClick={() => setTab('with')}
+            className={`py-2 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition-transform active:scale-95 ${
+              effectiveTab === 'with'
+                ? 'bg-[var(--info)]/15 border-[var(--info)]/55 text-[var(--info)]'
+                : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t.bestWithTab}</span>
+          </button>
+        )}
       </div>
 
       <p className="text-[10.5px] text-[var(--text-secondary)] px-0.5">
         {effectiveTab === 'worst'
           ? t.counteredByDesc(heroName)
-          : t.strongAgainstDesc(heroName)}
+          : effectiveTab === 'best'
+            ? t.strongAgainstDesc(heroName)
+            : t.bestWithDesc(heroName)}
       </p>
 
       <div className="space-y-1.5">
-        {activeList.map((entry) => (
+        {activeList.slice(0, 8).map((entry) => (
           <MatchupRow
             key={`${effectiveTab}-${entry.heroId}`}
             entry={entry}

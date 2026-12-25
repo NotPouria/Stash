@@ -8,6 +8,12 @@ import {
   type ReactNode,
 } from 'react';
 
+import {
+  getNativeAppIcon,
+  setNativeAppIcon,
+  syncNativeSystemBars,
+} from '../services/nativeBridge';
+
 export type ThemeId = 'crimson' | 'void' | 'stealth' | 'frost' | 'arcane';
 
 export interface ThemeMeta {
@@ -21,6 +27,7 @@ export interface ThemeMeta {
 }
 
 export const THEME_STORAGE_KEY = 'stash_theme_v1';
+export const APP_ICON_STORAGE_KEY = 'stash_app_icon_v1';
 export const DEFAULT_THEME: ThemeId = 'crimson';
 
 export const THEMES: ThemeMeta[] = [
@@ -99,6 +106,23 @@ function readStoredTheme(): ThemeId {
   return DEFAULT_THEME;
 }
 
+function readStoredAppIcon(): ThemeId {
+  try {
+    const stored = window.localStorage.getItem(APP_ICON_STORAGE_KEY);
+    if (isValidThemeId(stored)) return stored;
+  } catch {
+    // Ignore storage read errors
+  }
+  return DEFAULT_THEME;
+}
+
+function applyAppIconToDocument(iconId: ThemeId) {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (link) {
+    link.href = `./icons/icon-${iconId}.svg`;
+  }
+}
+
 function applyThemeToDocument(themeId: ThemeId) {
   const meta = THEME_BY_ID[themeId] ?? THEME_BY_ID[DEFAULT_THEME];
   const root = document.documentElement;
@@ -110,23 +134,49 @@ function applyThemeToDocument(themeId: ThemeId) {
   if (metaTag) {
     metaTag.content = meta.themeColor;
   }
+
+  void syncNativeSystemBars(meta.themeColor, meta.isLight);
 }
 
 interface ThemeContextValue {
   theme: ThemeId;
   themeMeta: ThemeMeta;
   isLight: boolean;
+  appIcon: ThemeId;
   setTheme: (next: ThemeId) => void;
+  setAppIcon: (next: ThemeId) => Promise<boolean>;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeId>(readStoredTheme);
+  const [appIcon, setAppIconState] = useState<ThemeId>(readStoredAppIcon);
 
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyAppIconToDocument(appIcon);
+  }, [appIcon]);
+
+  useEffect(() => {
+    let active = true;
+    void getNativeAppIcon().then((nativeIcon) => {
+      if (active && nativeIcon && isValidThemeId(nativeIcon)) {
+        setAppIconState(nativeIcon);
+        try {
+          window.localStorage.setItem(APP_ICON_STORAGE_KEY, nativeIcon);
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const setTheme = useCallback((next: ThemeId) => {
     setThemeState(next);
@@ -138,15 +188,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setAppIcon = useCallback(async (next: ThemeId): Promise<boolean> => {
+    setAppIconState(next);
+    applyAppIconToDocument(next);
+    try {
+      window.localStorage.setItem(APP_ICON_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage write errors
+    }
+    return setNativeAppIcon(next);
+  }, []);
+
   const value = useMemo<ThemeContextValue>(() => {
     const themeMeta = THEME_BY_ID[theme] ?? THEME_BY_ID[DEFAULT_THEME];
     return {
       theme,
       themeMeta,
       isLight: themeMeta.isLight,
+      appIcon,
       setTheme,
+      setAppIcon,
     };
-  }, [theme, setTheme]);
+  }, [theme, appIcon, setTheme, setAppIcon]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
