@@ -216,9 +216,29 @@ export interface Translations {
   countersSubtitle: string;
   counteredByTab: string;
   strongAgainstTab: string;
+  bestWithTab: string;
   counteredByDesc: (heroName: string) => string;
   strongAgainstDesc: (heroName: string) => string;
+  bestWithDesc: (heroName: string) => string;
   matchupDirectionAria: string;
+  heroPersonalStats: (games: number, wrPct: string) => string;
+
+  // Offline Counter-Picker & Pull-to-Refresh
+  counterPickerTitle: string;
+  counterPickerShortDesc: string;
+  counterPickerSubtitle: string;
+  counterPickerBtn: string;
+  counterPickerSearchPlaceholder: string;
+  counterPickerEmptyTitle: string;
+  counterPickerEmptyDesc: string;
+  counterPickerSelectedLabel: (count: number, max: number) => string;
+  counterPickerClearAll: string;
+  counterPickerAllRoles: string;
+  counterPickerResultsCount: (count: number) => string;
+  counterPickerNoResults: string;
+  counterPickerPickUpTo3: string;
+  pullToRefreshHint: string;
+  releaseToRefreshHint: string;
 
   // Matches & Poster
   matchSearchPlaceholder: string;
@@ -262,6 +282,7 @@ export interface Translations {
   exportingPngBtn: string;
   sharePosterBtn: string;
   posterDownloadedToast: (filename: string) => string;
+  posterSavedGalleryToast: string;
   posterSharedToast: string;
   posterFitHint: string;
   posterZoomHint: string;
@@ -350,6 +371,14 @@ export interface Translations {
   themeTitle: string;
   themeHint: string;
   themeDefaultBadge: string;
+  appIconTitle: string;
+  appIconHintNative: string;
+  appIconHintWeb: string;
+  appIconChangedNativeToast: string;
+  appIconChangedWebToast: string;
+  updateBannerApkTitle: (version: string, sizeLabel: string) => string;
+  updateBannerWebTitle: string;
+  updateBannerDismissAria: string;
   languageTitle: string;
   languageHint: string;
   langEnglish: string;
@@ -631,11 +660,32 @@ const EN: Translations = {
   countersSubtitle: 'STRATZ advantage',
   counteredByTab: 'Countered By',
   strongAgainstTab: 'Strong Against',
+  bestWithTab: 'Best Allies',
   counteredByDesc: (heroName) =>
     `Heroes that counter ${heroName} hardest (shows ${heroName}'s win rate vs them):`,
   strongAgainstDesc: (heroName) =>
     `Heroes ${heroName} performs strongest against:`,
+  bestWithDesc: (heroName) =>
+    `Allies that pair best with ${heroName}:`,
   matchupDirectionAria: 'Matchup direction',
+  heroPersonalStats: (games, wrPct) => `You · ${games}g · ${wrPct}`,
+
+  counterPickerTitle: 'Counter Picker',
+  counterPickerShortDesc: 'Pick 1–3 enemy heroes for instant offline counters',
+  counterPickerSubtitle: '100% offline draft helper',
+  counterPickerBtn: 'Counters',
+  counterPickerSearchPlaceholder: 'Add enemy hero (AM, PA, Bara...)',
+  counterPickerEmptyTitle: 'Pick Enemy Heroes to Counter',
+  counterPickerEmptyDesc:
+    'Select up to 3 heroes the enemy picked to see the strongest counters across your role — works completely offline.',
+  counterPickerSelectedLabel: (count, max) => `Enemy Draft (${count}/${max})`,
+  counterPickerClearAll: 'Clear all',
+  counterPickerAllRoles: 'All',
+  counterPickerResultsCount: (count) => `Top ${count} Counter Picks`,
+  counterPickerNoResults: 'No strong counters found for this role. Try switching to All roles.',
+  counterPickerPickUpTo3: '3 heroes selected — tap one to swap',
+  pullToRefreshHint: 'Pull to refresh',
+  releaseToRefreshHint: 'Release to refresh',
 
   matchSearchPlaceholder: 'Friend ID, player name, or Match ID...',
   matchSearchAria: 'Search Dota 2 Friend ID, player name, or Match ID',
@@ -680,6 +730,7 @@ const EN: Translations = {
   exportingPngBtn: 'Rendering...',
   sharePosterBtn: 'Share',
   posterDownloadedToast: (filename) => `Saved ${filename}`,
+  posterSavedGalleryToast: 'Saved poster to Gallery (Pictures/Stash)',
   posterSharedToast: 'Match poster shared',
   posterFitHint: 'Tap Zoom to inspect items & minimap up close, or Download for 2× HD PNG.',
   posterZoomHint: 'Swipe horizontally to inspect the full 16:9 broadcast poster.',
@@ -768,6 +819,15 @@ const EN: Translations = {
   themeTitle: 'Appearance Theme',
   themeHint: 'Choose your favorite look — saved offline on this device.',
   themeDefaultBadge: 'Default',
+  appIconTitle: 'App Icon',
+  appIconHintNative: 'Launcher icon switches in a few seconds — your data stays safe.',
+  appIconHintWeb: 'Updates the Stash icon in the header and browser tab.',
+  appIconChangedNativeToast: 'App icon updated — home screen refreshes shortly',
+  appIconChangedWebToast: 'App icon updated',
+  updateBannerApkTitle: (ver, size) =>
+    `Stash v${ver} is ready${size ? ` (${size})` : ''}`,
+  updateBannerWebTitle: 'A newer version of Stash is ready',
+  updateBannerDismissAria: 'Dismiss update notice',
   languageTitle: 'Language / زبان برنامه',
   languageHint:
     'Switch the app and guide tips between English and Persian anytime — works offline.',
@@ -1057,11 +1117,32 @@ const FA: Translations = {
   countersSubtitle: 'برتری آماری STRATZ',
   counteredByTab: 'ضعیف در برابر',
   strongAgainstTab: 'قوی در برابر',
+  bestWithTab: 'هم‌تیمی‌های خوب',
   counteredByDesc: (heroName) =>
     `هیروهایی که ${heroName} را بیشتر کانتر می‌کنند (نرخ برد ${heroName} برابر آن‌ها):`,
   strongAgainstDesc: (heroName) =>
     `هیروهایی که ${heroName} مقابل آن‌ها عملکرد بسیار خوبی دارد:`,
+  bestWithDesc: (heroName) =>
+    `بهترین هم‌تیمی‌هایی که با ${heroName} هماهنگی بالایی دارند:`,
   matchupDirectionAria: 'جهت مچ‌آپ',
+  heroPersonalStats: (games, wrPct) => `شما · ${games} بازی · ${wrPct}`,
+
+  counterPickerTitle: 'دستیار کانتر پیک',
+  counterPickerShortDesc: 'انتخاب ۱ تا ۳ هیروی حریف برای پیشنهاد فوری و آفلاین',
+  counterPickerSubtitle: 'کاملاً آفلاین برای انتخاب هیرو',
+  counterPickerBtn: 'کانتر پیک',
+  counterPickerSearchPlaceholder: 'نام هیروی حریف (مثلاً PA، بارا، AM...)',
+  counterPickerEmptyTitle: 'هیروهای حریف را انتخاب کن',
+  counterPickerEmptyDesc:
+    'تا ۳ هیرو که حریف برداشته اضافه کن تا بهترین گزینه‌های کانتر برای نقش دلخواهت فوراً نمایش داده شوند — کاملاً آفلاین.',
+  counterPickerSelectedLabel: (count, max) => `ترکیب حریف (${count} از ${max})`,
+  counterPickerClearAll: 'پاک کردن همه',
+  counterPickerAllRoles: 'همه',
+  counterPickerResultsCount: (count) => `${count} پیشنهاد برتر کانتر`,
+  counterPickerNoResults: 'برای این نقش گزینه قوی پیدا نشد. روی «همه» بزنید.',
+  counterPickerPickUpTo3: '۳ هیرو انتخاب شده — یکی را برای تعویض حذف کنید',
+  pullToRefreshHint: 'برای بروزرسانی به پایین بکشید',
+  releaseToRefreshHint: 'رها کنید تا بروزرسانی شود',
 
   matchSearchPlaceholder: 'آیدی فرند، نام بازیکن یا شماره مچ...',
   matchSearchAria: 'جستجوی آیدی فرند، نام بازیکن یا شماره مچ دوتا ۲',
@@ -1106,6 +1187,7 @@ const FA: Translations = {
   exportingPngBtn: 'در حال ساخت...',
   sharePosterBtn: 'اشتراک',
   posterDownloadedToast: (filename) => `تصویر ${filename} ذخیره شد`,
+  posterSavedGalleryToast: 'پوستر در گالری ذخیره شد (Pictures/Stash)',
   posterSharedToast: 'پوستر مسابقه به اشتراک گذاشته شد',
   posterFitHint: 'برای دیدن جزئیات آیتم‌ها و مپ، «بزرگنمایی» را بزنید یا نسخه HD دانلود کنید.',
   posterZoomHint: 'برای مشاهده کل پوستر ۱۶:۹ صفحه را به چپ و راست بکشید.',
@@ -1194,6 +1276,15 @@ const FA: Translations = {
   themeTitle: 'تم ظاهری برنامه',
   themeHint: 'هر زمان می‌توانید تم را عوض کنید — به‌صورت آفلاین روی گوشی ذخیره می‌شود.',
   themeDefaultBadge: 'پیش‌فرض',
+  appIconTitle: 'آیکون برنامه',
+  appIconHintNative: 'آیکون صفحه اصلی گوشی ظرف چند ثانیه عوض می‌شود و اطلاعاتتان حفظ می‌ماند.',
+  appIconHintWeb: 'آیکون Stash را در بالای برنامه و تب مرورگر عوض می‌کند.',
+  appIconChangedNativeToast: 'آیکون برنامه تغییر کرد — به‌زودی روی صفحه گوشی اعمال می‌شود',
+  appIconChangedWebToast: 'آیکون برنامه تغییر کرد',
+  updateBannerApkTitle: (ver, size) =>
+    `نسخه جدید Stash v${ver} آماده است${size ? ` (${size})` : ''}`,
+  updateBannerWebTitle: 'نسخه جدید Stash آماده است',
+  updateBannerDismissAria: 'بستن اعلان بروزرسانی',
   languageTitle: 'زبان برنامه / Language',
   languageHint:
     'هر زمان می‌توانید زبان برنامه و نکات راهنماها را بین انگلیسی و فارسی عوض کنید — کاملاً آفلاین.',
