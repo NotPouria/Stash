@@ -2,12 +2,14 @@ import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from '
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
   Flame,
   History,
   Loader2,
   Pencil,
   RefreshCw,
   Search,
+  Swords,
   Unlink,
   User,
   UserPlus,
@@ -18,8 +20,10 @@ import { useI18n } from '../i18n/I18nContext';
 import { formatRelativeTimeLocalized } from '../i18n/translations';
 import {
   didPlayerWin,
+  formatMatchDuration,
   formatRankTier,
   parseUnifiedSearch,
+  resolveHeroMeta,
   searchPlayersByName,
 } from '../services/opendota';
 import type { HeroBuild, PositionId, PrimaryAttribute } from '../types/builds';
@@ -34,6 +38,7 @@ import {
   TIER_META,
   type RoleTierList,
 } from '../utils/tierList';
+import { PullToRefresh } from './PullToRefresh';
 
 const ATTR_BAR_COLOR: Record<PrimaryAttribute, string> = {
   str: '#EF4444',
@@ -52,6 +57,8 @@ interface HomeViewProps {
   onOpenMatches: () => void;
   onOpenMatchId: (matchId: number) => void;
   onOpenPlayerId: (accountId: number) => void;
+  onOpenCounterPicker: () => void;
+  onPullRefresh: () => Promise<void>;
   onToast: (message: string) => void;
 }
 
@@ -269,6 +276,8 @@ export const HomeView = memo(function HomeView({
   onOpenMatches,
   onOpenMatchId,
   onOpenPlayerId,
+  onOpenCounterPicker,
+  onPullRefresh,
   onToast,
 }: HomeViewProps) {
   const { lang, isFa, t } = useI18n();
@@ -465,8 +474,22 @@ export const HomeView = memo(function HomeView({
   const profile = myProfile.profile;
   const rankInfo = profile?.rank_tier ? formatRankTier(profile.rank_tier) : null;
   const isSearching = universalQuery.trim().length > 0;
+  const latestMatch = myProfile.recentMatches[0] ?? null;
+  const latestMatchHero = latestMatch
+    ? heroById.get(latestMatch.hero_id) ?? resolveHeroMeta(latestMatch.hero_id, heroes)
+    : null;
+  const latestMatchWin = latestMatch
+    ? didPlayerWin(latestMatch.player_slot, latestMatch.radiant_win)
+    : false;
+  const latestMatchRel = latestMatch?.start_time
+    ? formatRelativeTimeLocalized(
+        new Date(latestMatch.start_time * 1000).toISOString(),
+        lang,
+      )
+    : '';
 
   return (
+    <PullToRefresh onRefresh={onPullRefresh}>
     <div className="max-w-5xl mx-auto px-3 pt-3 pb-22 space-y-3.5">
       {/* ==================== 0. SMART UNIVERSAL SEARCH BAR ==================== */}
       <section className="space-y-2">
@@ -693,6 +716,34 @@ export const HomeView = memo(function HomeView({
         )}
       </section>
 
+      {/* ==================== 0.5 OFFLINE COUNTER-PICKER LAUNCHER ==================== */}
+      {!isSearching && heroes.length > 0 && (
+        <button
+          type="button"
+          onClick={onOpenCounterPicker}
+          className="w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] stash-card-shadow px-3 py-2 flex items-center justify-between gap-2.5 text-start active:scale-[0.99] transition-all"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <Swords className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-[var(--text-primary)] leading-tight truncate">
+                {t.counterPickerTitle}
+              </div>
+              <div className="text-[10.5px] text-[var(--text-secondary)] leading-tight truncate mt-0.5">
+                {t.counterPickerShortDesc}
+              </div>
+            </div>
+          </div>
+          {isFa ? (
+            <ChevronLeft className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+          )}
+        </button>
+      )}
+
       {/* ==================== 1. COMPACT PERSONAL PROFILE CARD ==================== */}
       {profile && !showConnectForm ? (
         <section className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2.5">
@@ -785,6 +836,93 @@ export const HomeView = memo(function HomeView({
               </button>
             </div>
           </div>
+
+          {/* Compact 1-Tap Latest Match Strip */}
+          {latestMatch && latestMatchHero && (
+            <button
+              type="button"
+              onClick={() => onOpenMatchId(latestMatch.match_id)}
+              className="w-full rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-all"
+            >
+              <div className="relative w-11 h-7 rounded-md overflow-hidden bg-black/50 border border-white/10 shrink-0">
+                {latestMatchHero.iconUrl ? (
+                  <img
+                    src={latestMatchHero.iconUrl}
+                    alt={latestMatchHero.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-[var(--text-secondary)]">
+                    #{latestMatch.hero_id}
+                  </div>
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-0 start-0 w-[3px] ${
+                    latestMatchWin ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
+                  }`}
+                />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-[var(--text-muted)] shrink-0">
+                    {t.homeLatestMatchLabel}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold leading-none border shrink-0 ${
+                      latestMatchWin
+                        ? 'bg-[var(--win-soft)] text-[var(--win)] border-[var(--win-border)]'
+                        : 'bg-[var(--loss-soft)] text-[var(--loss)] border-[var(--loss-border)]'
+                    }`}
+                  >
+                    {latestMatchWin ? t.matchWinLabel : t.matchLossLabel}
+                  </span>
+                </div>
+                <div
+                  dir="ltr"
+                  className="mt-0.5 text-xs font-extrabold text-[var(--text-primary)] truncate leading-tight"
+                >
+                  {latestMatchHero.name}
+                </div>
+              </div>
+
+              <div className="text-end shrink-0 tabular-nums">
+                <div
+                  dir="ltr"
+                  className="text-xs font-extrabold text-[var(--text-primary)] leading-tight"
+                >
+                  <span className="text-[var(--win)]">{latestMatch.kills}</span>
+                  <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                  <span className="text-[var(--loss)]">{latestMatch.deaths}</span>
+                  <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {latestMatch.assists}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[9.5px] text-[var(--text-muted)] flex items-center justify-end gap-1 leading-none">
+                  <span dir="ltr" className="inline-flex items-center gap-0.5">
+                    <Clock className="w-2.5 h-2.5" />
+                    {formatMatchDuration(latestMatch.duration)}
+                  </span>
+                  {latestMatchRel && (
+                    <>
+                      <span className="opacity-35">·</span>
+                      <span>{latestMatchRel}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {isFa ? (
+                <ChevronLeft className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              )}
+            </button>
+          )}
 
           {/* Bottom Strip: Recent W/L Dots + Prominent 1-Tap Match History Button */}
           <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
@@ -992,5 +1130,6 @@ export const HomeView = memo(function HomeView({
         </section>
       )}
     </div>
+    </PullToRefresh>
   );
 });
