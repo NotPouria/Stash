@@ -311,6 +311,10 @@ export function buildMockDataset() {
           { heroId: 5, name: 'Crystal Maiden', shortName: 'crystal_maiden', iconUrl: heroIconUrl('crystal_maiden'), winRate: 57.6, advantage: 3.1, matchCount: 2110 },
           { heroId: 53, name: "Nature's Prophet", shortName: 'furion', iconUrl: heroIconUrl('furion'), winRate: 56.4, advantage: 2.5, matchCount: 980 },
         ],
+        bestWith: [
+          { heroId: 2, name: 'Axe', shortName: 'axe', iconUrl: heroIconUrl('axe'), winRate: 55.8, advantage: 2.4, matchCount: 1620 },
+          { heroId: 5, name: 'Crystal Maiden', shortName: 'crystal_maiden', iconUrl: heroIconUrl('crystal_maiden'), winRate: 54.9, advantage: 1.9, matchCount: 1290 },
+        ],
       },
       positions: {
         1: mkPos(1, 29400, 64.2, 53.6, torteItems, stratzItems, abilities, ['W', 'Q', 'W', 'E', 'W', 'R', 'W', 'E', 'E', 'T', 'E', 'R', 'Q', 'Q', 'T', 'Q', '+', 'R'], talents, [immortalPath], rikiTips, rikiNeutrals),
