@@ -20,6 +20,7 @@ import type {
   SkillLevelStep,
 } from '../types/builds';
 import { formatCompactCount, formatPct } from '../utils/format';
+import type { OpenDotaPlayerHeroStat } from '../types/matches';
 import {
   findHeroRoleTier,
   TIER_META,
@@ -97,6 +98,7 @@ interface HeroDetailProps {
   initialPosition?: PositionId | null;
   roleTierLists?: Record<PositionId, RoleTierList> | null;
   tierBracket?: RankBracketKey;
+  personalHeroStat?: OpenDotaPlayerHeroStat | null;
   onSelectHeroSlug?: (shortName: string) => void;
 }
 
@@ -105,6 +107,7 @@ export const HeroDetail = memo(function HeroDetail({
   initialPosition,
   roleTierLists,
   tierBracket = 'mid',
+  personalHeroStat = null,
   onSelectHeroSlug,
 }: HeroDetailProps) {
   const { isFa, t, translateSummary } = useI18n();
@@ -286,7 +289,7 @@ export const HeroDetail = memo(function HeroDetail({
                   </div>
                 </div>
 
-                <div className="text-end shrink-0 leading-tight">
+                <div className="text-end shrink-0 leading-tight space-y-0.5">
                   <div
                     dir="ltr"
                     className="text-[10.5px] font-bold text-[var(--text-primary)]"
@@ -296,6 +299,18 @@ export const HeroDetail = memo(function HeroDetail({
                       {t.gamesShort}
                     </span>
                   </div>
+                  {personalHeroStat && personalHeroStat.games > 0 && (() => {
+                    const pWr = (personalHeroStat.win / personalHeroStat.games) * 100;
+                    return (
+                      <div
+                        className={`text-[9.5px] font-extrabold tabular-nums ${
+                          pWr >= 50 ? 'text-[var(--win)]' : 'text-[var(--loss)]'
+                        }`}
+                      >
+                        {t.heroPersonalStats(personalHeroStat.games, formatPct(pWr))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             ) : (

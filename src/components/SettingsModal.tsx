@@ -31,6 +31,7 @@ interface SettingsModalProps {
   refreshing: boolean;
   onRefreshBuilds: () => void;
   appUpdate: AppUpdateState;
+  onToast?: (message: string) => void;
 }
 
 export const SettingsModal = memo(function SettingsModal({
@@ -41,9 +42,10 @@ export const SettingsModal = memo(function SettingsModal({
   refreshing,
   onRefreshBuilds,
   appUpdate,
+  onToast,
 }: SettingsModalProps) {
   const { lang, isFa, setLang, t } = useI18n();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, appIcon, setAppIcon } = useTheme();
   const precache = useAssetPrecacheSnapshot();
   const native = isNativeApp();
 
@@ -160,6 +162,62 @@ export const SettingsModal = memo(function SettingsModal({
             <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
               {t.themeHint}
             </p>
+
+            {/* Theme-Matching App Icon Picker */}
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  {t.appIconTitle}
+                </h4>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5" dir="ltr">
+                {THEMES.map((item) => {
+                  const selected = appIcon === item.id;
+                  const shortName = item.name.split(' ')[0];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        void setAppIcon(item.id).then(() => {
+                          onToast?.(
+                            native
+                              ? t.appIconChangedNativeToast
+                              : t.appIconChangedWebToast,
+                          );
+                        });
+                      }}
+                      aria-pressed={selected}
+                      aria-label={`${item.name} icon`}
+                      className={`rounded-xl p-1.5 border flex flex-col items-center gap-1 transition-transform active:scale-95 ${
+                        selected
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] ring-1 ring-[var(--accent-border)]'
+                          : 'bg-[var(--bg-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <div className="relative w-9 h-9 rounded-lg overflow-hidden shrink-0">
+                        <img
+                          src={`./icons/icon-${item.id}.svg`}
+                          alt={shortName}
+                          className="w-full h-full object-cover"
+                        />
+                        {selected && (
+                          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-tl-md bg-[var(--accent)] text-[var(--accent-on)] flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[9.5px] font-bold text-[var(--text-primary)] leading-none truncate w-full text-center">
+                        {shortName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
+                {native ? t.appIconHintNative : t.appIconHintWeb}
+              </p>
+            </div>
           </div>
 
           {/* Language */}
