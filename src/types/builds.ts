@@ -94,6 +94,7 @@ export interface HeroMatchupEntry {
 export interface HeroCounters {
   worstAgainst: HeroMatchupEntry[];
   bestAgainst: HeroMatchupEntry[];
+  bestWith?: HeroMatchupEntry[];
 }
 
 export interface BuildPath {

@@ -11,7 +11,16 @@ import {
 } from '../services/appUpdater';
 
 const LAST_SILENT_CHECK_KEY = 'stash_last_update_check_v1';
+const DISMISSED_UPDATE_KEY = 'stash_dismissed_update_v1';
 const SILENT_CHECK_INTERVAL_MS = 1000 * 60 * 60 * 6; // 6 hours
+
+function readDismissedVersion(): string {
+  try {
+    return window.localStorage.getItem(DISMISSED_UPDATE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 export interface AppUpdateState {
   currentInfo: AppVersionInfo;
@@ -19,6 +28,8 @@ export interface AppUpdateState {
   latestRelease: RemoteReleaseInfo | null;
   lastCheckedAt: string | null;
   hasUpdateBadge: boolean;
+  showUpdateBanner: boolean;
+  dismissUpdateBanner: () => void;
   checkForUpdates: () => Promise<AppUpdateStatus>;
   applyWebUpdate: () => void;
 }
@@ -32,7 +43,12 @@ export function useAppUpdate(online: boolean): AppUpdateState {
     null,
   );
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [dismissedVersion, setDismissedVersion] = useState<string>(
+    readDismissedVersion,
+  );
+  const [dismissedWebSession, setDismissedWebSession] = useState(false);
   const checkingRef = useRef(false);
+  const webSilentCheckedRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -124,11 +140,45 @@ export function useAppUpdate(online: boolean): AppUpdateState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentInfo.isNative, online]);
 
+  // Silent startup check on Web PWA (once per session, after 4 seconds)
+  useEffect(() => {
+    if (currentInfo.isNative || !online || webSilentCheckedRef.current) return;
+    webSilentCheckedRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      void checkWebPwaUpdate().then((res) => {
+        if (res === 'update-ready') {
+          setStatus('web-update-ready');
+        }
+      });
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [currentInfo.isNative, online]);
+
+  const dismissUpdateBanner = useCallback(() => {
+    if (status === 'update-available' && latestRelease?.version) {
+      setDismissedVersion(latestRelease.version);
+      try {
+        window.localStorage.setItem(DISMISSED_UPDATE_KEY, latestRelease.version);
+      } catch {
+        // Ignore storage write errors
+      }
+    } else if (status === 'web-update-ready') {
+      setDismissedWebSession(true);
+    }
+  }, [latestRelease?.version, status]);
+
   const checkForUpdates = useCallback(() => runCheck(false), [runCheck]);
 
   const applyWebUpdate = useCallback(() => {
     window.location.reload();
   }, []);
+
+  const showUpdateBanner =
+    (status === 'update-available' &&
+      Boolean(latestRelease) &&
+      dismissedVersion !== latestRelease?.version) ||
+    (status === 'web-update-ready' && !dismissedWebSession);
 
   return {
     currentInfo,
@@ -137,6 +187,8 @@ export function useAppUpdate(online: boolean): AppUpdateState {
     lastCheckedAt,
     hasUpdateBadge:
       status === 'update-available' || status === 'web-update-ready',
+    showUpdateBanner,
+    dismissUpdateBanner,
     checkForUpdates,
     applyWebUpdate,
   };
