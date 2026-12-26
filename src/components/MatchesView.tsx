@@ -636,6 +636,16 @@ export const MatchesView = memo(function MatchesView({
     }
   };
 
+  const handlePullRefresh = useCallback(async () => {
+    if (otherProfile) {
+      await loadOtherPlayerById(otherProfile.account_id);
+      return;
+    }
+    if (myProfile.myAccount) {
+      await myProfile.refreshMyProfile();
+    }
+  }, [loadOtherPlayerById, myProfile, otherProfile]);
+
   // ==================== INTERACTIVE POST-MATCH VIEW (DEFAULT ON MATCH TAP) ====================
   if (activeMatch && !posterMode) {
     return (
@@ -947,16 +957,6 @@ export const MatchesView = memo(function MatchesView({
 
   // ==================== MATCHES MAIN VIEW (MY ACCOUNT FIRST + LOOKUP SEARCH) ====================
   const needsOnboarding = !myProfile.myAccount && !otherProfile;
-
-  const handlePullRefresh = useCallback(async () => {
-    if (otherProfile) {
-      await loadOtherPlayerById(otherProfile.account_id);
-      return;
-    }
-    if (myProfile.myAccount) {
-      await myProfile.refreshMyProfile();
-    }
-  }, [loadOtherPlayerById, myProfile, otherProfile]);
 
   return (
     <PullToRefresh onRefresh={handlePullRefresh}>
