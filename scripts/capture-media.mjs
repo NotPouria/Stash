@@ -116,14 +116,14 @@ const OG_CARD_HTML = `<!doctype html>
           Dota 2 <span>Builds &amp; Post-Match</span><br />Beside Your Keyboard
         </h1>
         <p class="sub">
-          Fast, offline-first hero guides, daily STRATZ meta tier lists, interactive post-match graphs &amp; 16:9 / 9:16 match posters.
+          Fast, offline-first hero guides, draft counter picker, daily STRATZ tier lists, interactive post-match stats &amp; themed 16:9 / 9:16 posters.
         </p>
       </div>
       <div class="features">
         <div class="chip"><span class="dot" style="background: #ef4444"></span>128 Heroes &bull; Pos 1&ndash;5</div>
         <div class="chip"><span class="dot" style="background: #22c55e"></span>100% Offline-First</div>
-        <div class="chip"><span class="dot" style="background: #38bdf8"></span>Post-Match &amp; Posters</div>
-        <div class="chip"><span class="dot" style="background: #f5b759"></span>English &amp; Persian</div>
+        <div class="chip"><span class="dot" style="background: #38bdf8"></span>Draft &amp; Match Posters</div>
+        <div class="chip"><span class="dot" style="background: #f5b759"></span>EN &bull; RU &bull; FA</div>
       </div>
     </div>
   </body>

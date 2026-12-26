@@ -1,10 +1,10 @@
 # Stash
 
-**A fast, mobile-first, offline-first Dota 2 hero build companion.**
+**A fast, mobile-first, offline-first Dota 2 hero build, draft & post-match companion.**
 
-Stash is designed to sit beside your keyboard during a live match. Open it on your phone, find your hero in seconds, and check the build, skills, talents, and counters without alt-tabbing or waiting for a heavy stats site to load. It works offline after the first load, and switches instantly between English and Persian.
+Stash is designed to sit beside your keyboard during a live match. Open it on your phone, find your hero in seconds, and check builds, skills, talents, and draft counters without alt-tabbing or waiting for a heavy stats site to load. It works offline after the first load, and switches instantly between **English**, **Russian**, and **Persian**.
 
-[README فارسی](README.fa.md)
+[Русский README](README.ru.md) · [README فارسی](README.fa.md)
 
 ## Try it
 
@@ -28,16 +28,17 @@ On Android Chrome, open the web app and choose **Add to Home screen / Install** 
 
 ## What it does
 
-- **Hero builds** by position (Pos 1–5), with item progression, neutral items, skill build and talent tree
-- **Hero counters** and a role/rank **tier list** view
-- **Universal search** on Home for heroes (with nicknames like AM, PA, QoP, Bara), Friend IDs, player names, and Match IDs
-- **Match history and interactive post-match views**, including scoreboard, gold/XP graphs, live minimap, draft order, and shareable 16:9 broadcast &amp; 9:16 story PNG posters
-- **English / Persian** interface and guide tips, switchable instantly and fully usable offline
-- **5 Themes** and a mobile-first layout built for one-handed use during a game
+- **Hero builds** by position (Pos 1–5) from Torte de Lini, ImmortalFaith, and daily STRATZ stats — with item progression, neutral items, skill build, talent tree, matchups (**Countered By / Strong Against / Best Allies**), and personal stats per hero
+- **Offline Counter Picker & Draft Helper:** Pick up to 5 enemies to counter and up to 4 allies to synergize with, filter by role (`Pos 1–5`), and toggle **My Heroes** to filter recommendations to heroes you actually play
+- **Role & rank Tier List** across Herald–Archon, Legend–Ancient, and Divine–Immortal brackets
+- **Universal search** on Home for heroes (with English, Russian Cyrillic & Persian nicknames like AM, PA, QoP, Bara, Пудж, СФ), Friend IDs, player names, and Match IDs
+- **Match history & interactive post-match views:** Recent Form & Streak strip, quick Result / Mode / Hero filters, scoreboard, Gold/XP graphs, live minimap, draft order, and **5-theme shareable 16:9 broadcast & 9:16 portrait story PNG posters** with automatic highlight badges and direct Gallery save on Android
+- **English, Russian & Persian** interface (plus offline Persian guide tips), switchable instantly and usable offline
+- **5 Themes & 5 Theme-Matching App Icons**, pull-to-refresh, and in-app update notifications — crafted for one-handed use beside your keyboard
 
 ## How the data stays fresh
 
-Build data is refreshed daily from STRATZ by GitHub Actions and deployed with the app. If STRATZ is unavailable, the last committed dataset is used instead, so the app never breaks because an upstream service is down. Match data comes from OpenDota. Hero, item and ability icons are cached on the device for instant offline loading.
+Build data is refreshed daily from STRATZ by GitHub Actions and deployed with the app. If STRATZ is unavailable, the last published dataset is used instead, so the app never breaks because an upstream service is down. Match data comes from OpenDota. Hero, item and ability icons are cached on the device for instant offline loading.
 
 Your settings and linked Friend ID stay on your device. API tokens are only used inside GitHub Actions and local sync scripts, and are never bundled into the frontend app.
 
