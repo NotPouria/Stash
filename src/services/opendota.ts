@@ -1153,6 +1153,8 @@ export async function fetchMatchDetail(
         roshan_kills:
           typeof p.roshan_kills === 'number' ? p.roshan_kills : null,
         tower_kills: typeof p.tower_kills === 'number' ? p.tower_kills : null,
+        max_multi_kill: extractMaxNumericKey(p.multi_kills),
+        max_kill_streak: extractMaxNumericKey(p.kill_streaks),
         benchmarks: trimBenchmarks(p.benchmarks),
       };
     });
@@ -1203,6 +1205,114 @@ export async function fetchMatchDetail(
       return { match: cached, fromCache: true };
     }
     throw err;
+  }
+}
+
+function extractMaxNumericKey(raw: unknown): number | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  let maxKey = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(k);
+    const count = Number(v ?? 0);
+    if (Number.isFinite(n) && count > 0 && n > maxKey) {
+      maxKey = n;
+    }
+  }
+  return maxKey > 0 ? maxKey : null;
+}
+
+const HERO_MATCHES_MEM_CACHE = new Map<
+  string,
+  { matches: OpenDotaRecentMatch[]; savedAt: number }
+>();
+const HERO_MATCHES_TTL_MS = 1000 * 60 * 5;
+
+export async function fetchPlayerMatchesByHero(
+  accountId: number,
+  heroId: number,
+): Promise<OpenDotaRecentMatch[]> {
+  const key = `${accountId}:${heroId}`;
+  const cached = HERO_MATCHES_MEM_CACHE.get(key);
+  if (cached && Date.now() - cached.savedAt < HERO_MATCHES_TTL_MS) {
+    return cached.matches;
+  }
+  const res = await fetch(
+    `${OPENDOTA_API}/players/${accountId}/matches?hero_id=${heroId}&limit=20`,
+  );
+  if (!res.ok) {
+    throw new Error(`OpenDota hero matches lookup failed (${res.status})`);
+  }
+  const raw = await res.json();
+  const matches: OpenDotaRecentMatch[] = Array.isArray(raw) ? raw : [];
+  HERO_MATCHES_MEM_CACHE.set(key, { matches, savedAt: Date.now() });
+  return matches;
+}
+
+const AVATAR_CACHE_KEY = 'stash_player_avatars_v1';
+const AVATAR_MEM_CACHE = new Map<number, string | null>();
+
+function readAvatarStorageCache(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(AVATAR_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAvatarToStorage(accountId: number, url: string): void {
+  try {
+    const existing = readAvatarStorageCache();
+    existing[String(accountId)] = url;
+    const keys = Object.keys(existing);
+    if (keys.length > 60) {
+      for (const oldKey of keys.slice(0, keys.length - 60)) {
+        delete existing[oldKey];
+      }
+    }
+    window.localStorage.setItem(AVATAR_CACHE_KEY, JSON.stringify(existing));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getCachedPlayerAvatar(accountId: number): string | null {
+  if (AVATAR_MEM_CACHE.has(accountId)) {
+    return AVATAR_MEM_CACHE.get(accountId) ?? null;
+  }
+  const stored = readAvatarStorageCache()[String(accountId)];
+  if (stored) {
+    AVATAR_MEM_CACHE.set(accountId, stored);
+    return stored;
+  }
+  return null;
+}
+
+export async function fetchPlayerAvatar(
+  accountId: number,
+): Promise<string | null> {
+  if (!accountId || accountId <= 0) return null;
+  const cached = getCachedPlayerAvatar(accountId);
+  if (cached) return cached;
+  if (AVATAR_MEM_CACHE.has(accountId)) return null;
+
+  try {
+    const res = await fetch(`${OPENDOTA_API}/players/${accountId}`);
+    if (!res.ok) {
+      AVATAR_MEM_CACHE.set(accountId, null);
+      return null;
+    }
+    const raw = (await res.json()) as {
+      profile?: { avatarfull?: string; avatarmedium?: string };
+    };
+    const url = raw?.profile?.avatarfull || raw?.profile?.avatarmedium || null;
+    AVATAR_MEM_CACHE.set(accountId, url);
+    if (url) saveAvatarToStorage(accountId, url);
+    return url;
+  } catch {
+    return null;
   }
 }
 

@@ -100,6 +100,7 @@ interface HeroDetailProps {
   tierBracket?: RankBracketKey;
   personalHeroStat?: OpenDotaPlayerHeroStat | null;
   onSelectHeroSlug?: (shortName: string) => void;
+  onViewMyHeroMatches?: (heroId: number) => void;
 }
 
 export const HeroDetail = memo(function HeroDetail({
@@ -109,6 +110,7 @@ export const HeroDetail = memo(function HeroDetail({
   tierBracket = 'mid',
   personalHeroStat = null,
   onSelectHeroSlug,
+  onViewMyHeroMatches,
 }: HeroDetailProps) {
   const { isFa, t, translateSummary } = useI18n();
 
@@ -301,12 +303,33 @@ export const HeroDetail = memo(function HeroDetail({
                   </div>
                   {personalHeroStat && personalHeroStat.games > 0 && (() => {
                     const pWr = (personalHeroStat.win / personalHeroStat.games) * 100;
+                    const badgeClasses = `inline-flex items-center gap-0.5 text-[9.5px] font-extrabold tabular-nums ${
+                      pWr >= 50 ? 'text-[var(--win)]' : 'text-[var(--loss)]'
+                    }`;
+                    if (onViewMyHeroMatches) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => onViewMyHeroMatches(hero.id)}
+                          title={t.heroPersonalStatsHint}
+                          className={`${badgeClasses} px-1.5 py-0.5 -me-1 rounded-md bg-[var(--bg-inset)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] active:scale-95 transition-all`}
+                        >
+                          <span>
+                            {t.heroPersonalStats(
+                              personalHeroStat.games,
+                              formatPct(pWr),
+                            )}
+                          </span>
+                          {isFa ? (
+                            <ChevronLeft className="w-2.5 h-2.5 opacity-80 shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-2.5 h-2.5 opacity-80 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    }
                     return (
-                      <div
-                        className={`text-[9.5px] font-extrabold tabular-nums ${
-                          pWr >= 50 ? 'text-[var(--win)]' : 'text-[var(--loss)]'
-                        }`}
-                      >
+                      <div className={badgeClasses}>
                         {t.heroPersonalStats(personalHeroStat.games, formatPct(pWr))}
                       </div>
                     );

@@ -1,5 +1,6 @@
 import { forwardRef, memo, useMemo, useState } from 'react';
 import { Award, Coins, Crown, Flame, Shield, Swords } from 'lucide-react';
+import type { ThemeId } from '../theme/ThemeContext';
 import type { HeroBuild } from '../types/builds';
 import type {
   OpenDotaConstants,
@@ -23,10 +24,12 @@ import {
   resolveItemSlug,
   toCorsSafeImageUrl,
 } from '../services/opendota';
+import { POSTER_THEMES, type PosterPalette } from '../utils/posterThemes';
 import { MatchMinimap } from './MatchMinimap';
 
 interface MatchPosterProps {
   match: OpenDotaMatchDetail;
+  posterTheme?: ThemeId;
   datasetHeroes?: HeroBuild[] | null;
   constants?: OpenDotaConstants | null;
   highlightAccountId?: number | null;
@@ -37,11 +40,15 @@ const PosterImg = memo(function PosterImg({
   alt,
   className,
   fallbackText,
+  fallbackBg,
+  fallbackColor,
 }: {
   rawUrl: string;
   alt: string;
   className: string;
   fallbackText?: string;
+  fallbackBg?: string;
+  fallbackColor?: string;
 }) {
   const [step, setStep] = useState<'proxy' | 'direct' | 'failed'>(
     rawUrl ? 'proxy' : 'failed',
@@ -50,7 +57,11 @@ const PosterImg = memo(function PosterImg({
   if (step === 'failed' || !rawUrl) {
     return (
       <div
-        className={`${className} bg-[#0D1119] flex items-center justify-center text-[9px] font-bold text-[#64748B] select-none`}
+        style={{
+          backgroundColor: fallbackBg ?? '#0D1119',
+          color: fallbackColor ?? '#64748B',
+        }}
+        className={`${className} flex items-center justify-center text-[9px] font-bold select-none`}
       >
         {fallbackText ?? ''}
       </div>
@@ -73,15 +84,31 @@ const PosterImg = memo(function PosterImg({
   );
 });
 
-function AghsScepterBadge({ active }: { active: boolean }) {
+function AghsScepterBadge({
+  active,
+  palette,
+}: {
+  active: boolean;
+  palette: PosterPalette;
+}) {
   return (
     <span
       title={active ? "Aghanim's Scepter" : "No Aghanim's Scepter"}
-      className={`inline-flex items-center justify-center w-[20px] h-[20px] rounded-md border ${
+      style={
         active
-          ? 'bg-[#38BDF8]/18 border-[#38BDF8]/60 text-[#7DD3FC] shadow-[0_0_8px_rgba(56,189,248,0.35)]'
-          : 'bg-[#0B0E14] border-white/[0.06] text-[#334155]'
-      }`}
+          ? {
+              backgroundColor: 'rgba(56, 189, 248, 0.18)',
+              borderColor: 'rgba(56, 189, 248, 0.60)',
+              color: palette.isLight ? '#0369A1' : '#7DD3FC',
+            }
+          : {
+              backgroundColor: palette.insetBg,
+              borderColor: palette.border,
+              color: palette.textMuted,
+              opacity: 0.45,
+            }
+      }
+      className="inline-flex items-center justify-center w-[20px] h-[20px] rounded-md border"
     >
       <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none">
         <path
@@ -100,15 +127,31 @@ function AghsScepterBadge({ active }: { active: boolean }) {
   );
 }
 
-function AghsShardBadge({ active }: { active: boolean }) {
+function AghsShardBadge({
+  active,
+  palette,
+}: {
+  active: boolean;
+  palette: PosterPalette;
+}) {
   return (
     <span
       title={active ? "Aghanim's Shard" : "No Aghanim's Shard"}
-      className={`inline-flex items-center justify-center w-[20px] h-[20px] rounded-md border ${
+      style={
         active
-          ? 'bg-[#60A5FA]/18 border-[#60A5FA]/60 text-[#93C5FD] shadow-[0_0_8px_rgba(96,165,250,0.35)]'
-          : 'bg-[#0B0E14] border-white/[0.06] text-[#334155]'
-      }`}
+          ? {
+              backgroundColor: 'rgba(96, 165, 250, 0.18)',
+              borderColor: 'rgba(96, 165, 250, 0.60)',
+              color: palette.isLight ? '#1D4ED8' : '#93C5FD',
+            }
+          : {
+              backgroundColor: palette.insetBg,
+              borderColor: palette.border,
+              color: palette.textMuted,
+              opacity: 0.45,
+            }
+      }
+      className="inline-flex items-center justify-center w-[20px] h-[20px] rounded-md border"
     >
       <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none">
         <path
@@ -118,7 +161,7 @@ function AghsShardBadge({ active }: { active: boolean }) {
         />
         <path
           d="M8 4.4L10.3 8L8 11.6L5.7 8L8 4.4Z"
-          fill="#0B0E14"
+          fill={palette.insetBg}
           fillOpacity={active ? 0.35 : 0.6}
         />
       </svg>
@@ -148,31 +191,49 @@ interface EnrichedPlayer {
 const PlayerCard = memo(function PlayerCard({
   player,
   isHighlighted,
+  palette,
 }: {
   player: EnrichedPlayer;
   isHighlighted: boolean;
+  palette: PosterPalette;
 }) {
-  const accentBar = player.isRadiant ? 'bg-[#22C55E]' : 'bg-[#EF4444]';
-  const borderClass = isHighlighted
+  const accentColor = player.isRadiant ? palette.winColor : palette.lossColor;
+  const cardBorder = isHighlighted
     ? player.isRadiant
-      ? 'border-[#22C55E]/70 bg-[#151D26]'
-      : 'border-[#EF4444]/70 bg-[#1E161C]'
-    : 'border-white/[0.08] bg-[#131822]';
+      ? palette.winBorder
+      : palette.lossBorder
+    : palette.border;
+  const cardBg = isHighlighted ? palette.elevatedBg : palette.cardBg;
 
   return (
     <div
-      className={`relative rounded-xl border ${borderClass} p-2 flex flex-col justify-between h-full overflow-hidden`}
+      style={{
+        backgroundColor: cardBg,
+        borderColor: cardBorder,
+      }}
+      className="relative rounded-xl border p-2 flex flex-col justify-between h-full overflow-hidden"
     >
       {/* Top 2px team accent */}
-      <div className={`absolute top-0 inset-x-0 h-[2px] ${accentBar} opacity-85`} />
+      <div
+        style={{ backgroundColor: accentColor }}
+        className="absolute top-0 inset-x-0 h-[2px] opacity-85"
+      />
 
       {/* Hero Portrait + Level Badge */}
       <div>
-        <div className="relative w-full h-[84px] rounded-lg overflow-hidden bg-[#0B0E14] border border-white/[0.08]">
+        <div
+          style={{
+            backgroundColor: palette.insetBg,
+            borderColor: palette.border,
+          }}
+          className="relative w-full h-[84px] rounded-lg overflow-hidden border"
+        >
           <PosterImg
             rawUrl={player.heroIcon}
             alt={player.heroName}
             fallbackText={player.heroShort.slice(0, 3).toUpperCase()}
+            fallbackBg={palette.insetBg}
+            fallbackColor={palette.textMuted}
             className="w-full h-full object-cover"
           />
           <div
@@ -193,12 +254,14 @@ const PlayerCard = memo(function PlayerCard({
         {/* Player Name */}
         <div className="mt-1.5 flex items-center justify-between gap-1">
           <span
+            style={{
+              color:
+                player.displayName === 'Private Acc'
+                  ? palette.textMuted
+                  : palette.textPrimary,
+            }}
             className={`text-[12px] font-bold truncate leading-tight ${
-              player.displayName === 'Private Acc'
-                ? 'text-[#64748B] italic font-medium'
-                : isHighlighted
-                  ? 'text-[#F8FAFC]'
-                  : 'text-[#E2E8F0]'
+              player.displayName === 'Private Acc' ? 'italic font-medium' : ''
             }`}
           >
             {player.displayName}
@@ -206,16 +269,32 @@ const PlayerCard = memo(function PlayerCard({
         </div>
 
         {/* Net Worth & LH/DN */}
-        <div className="mt-1.5 rounded-lg bg-[#0B0E14]/90 border border-white/[0.06] px-2 py-1 flex items-center justify-between tabular-nums">
+        <div
+          style={{
+            backgroundColor: palette.insetBg,
+            borderColor: palette.border,
+          }}
+          className="mt-1.5 rounded-lg border px-2 py-1 flex items-center justify-between tabular-nums"
+        >
           <div className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" />
-            <span className="text-[12px] font-extrabold text-[#FDE68A] leading-none">
+            <span
+              style={{ color: palette.goldText }}
+              className="text-[12px] font-extrabold leading-none"
+            >
               {formatShortNumber(player.netWorth)}
             </span>
           </div>
-          <div className="text-[10.5px] font-semibold text-[#94A3B8] leading-none">
-            <span className="text-[#E2E8F0]">{player.raw.last_hits}</span>
-            <span className="text-[#475569] mx-0.5">/</span>
+          <div
+            style={{ color: palette.textSecondary }}
+            className="text-[10.5px] font-semibold leading-none"
+          >
+            <span style={{ color: palette.textPrimary }}>
+              {player.raw.last_hits}
+            </span>
+            <span style={{ color: palette.textMuted }} className="mx-0.5">
+              /
+            </span>
             <span>{player.raw.denies}</span>
           </div>
         </div>
@@ -226,39 +305,60 @@ const PlayerCard = memo(function PlayerCard({
         {player.mainItems.map((slug, idx) => (
           <div
             key={`main-${idx}-${slug ?? 'empty'}`}
-            className="h-[36px] rounded-[5px] overflow-hidden bg-[#0B0E14] border border-white/[0.08]"
+            style={{
+              backgroundColor: palette.insetBg,
+              borderColor: palette.border,
+            }}
+            className="h-[36px] rounded-[5px] overflow-hidden border"
           >
             {slug ? (
               <PosterImg
                 rawUrl={getItemIconUrl(slug)}
                 alt={slug}
+                fallbackBg={palette.insetBg}
+                fallbackColor={palette.textMuted}
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-[#0A0D13]" />
+              <div
+                style={{ backgroundColor: palette.insetBg }}
+                className="w-full h-full"
+              />
             )}
           </div>
         ))}
       </div>
 
       {/* Bottom Row: 3 Dimmed Backpack Slots + Circular Neutral Slot + Aghs/Shard */}
-      <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-1.5">
+      <div
+        style={{ borderColor: palette.border }}
+        className="mt-2 pt-2 border-t flex items-center justify-between gap-1.5"
+      >
         <div className="flex flex-col gap-1.5">
           {/* 3 smaller slightly dimmed backpack slots */}
           <div className="flex items-center gap-1">
             {player.backpackItems.map((slug, idx) => (
               <div
                 key={`bp-${idx}-${slug ?? 'empty'}`}
-                className="w-[26px] h-[19px] rounded-[4px] overflow-hidden bg-[#0B0E14] border border-white/[0.06] opacity-60"
+                style={{
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.border,
+                }}
+                className="w-[26px] h-[19px] rounded-[4px] overflow-hidden border opacity-65"
               >
                 {slug ? (
                   <PosterImg
                     rawUrl={getItemIconUrl(slug)}
                     alt={slug}
+                    fallbackBg={palette.insetBg}
+                    fallbackColor={palette.textMuted}
                     className="w-full h-full object-cover grayscale-[20%]"
                   />
                 ) : (
-                  <div className="w-full h-full bg-[#090C11]" />
+                  <div
+                    style={{ backgroundColor: palette.insetBg }}
+                    className="w-full h-full"
+                  />
                 )}
               </div>
             ))}
@@ -266,24 +366,41 @@ const PlayerCard = memo(function PlayerCard({
 
           {/* Aghanim's Scepter & Shard indicators */}
           <div className="flex items-center gap-1.5">
-            <AghsScepterBadge active={player.hasScepter} />
-            <AghsShardBadge active={player.hasShard} />
-            <span className="text-[10px] font-bold tabular-nums text-[#94A3B8] ml-0.5">
+            <AghsScepterBadge active={player.hasScepter} palette={palette} />
+            <AghsShardBadge active={player.hasShard} palette={palette} />
+            <span
+              style={{ color: palette.textSecondary }}
+              className="text-[10px] font-bold tabular-nums ml-0.5"
+            >
               {player.raw.kills}/{player.raw.deaths}/{player.raw.assists}
             </span>
           </div>
         </div>
 
         {/* Distinct circular Neutral Item slot */}
-        <div className="w-[38px] h-[38px] rounded-full overflow-hidden bg-[#0B0E14] border-2 border-[#38BDF8]/40 shadow-[0_0_10px_rgba(56,189,248,0.16)] shrink-0">
+        <div
+          style={{
+            backgroundColor: palette.insetBg,
+            borderColor: palette.accentBorder,
+          }}
+          className="w-[38px] h-[38px] rounded-full overflow-hidden border-2 shrink-0"
+        >
           {player.neutralItem ? (
             <PosterImg
               rawUrl={getItemIconUrl(player.neutralItem)}
               alt={player.neutralItem}
+              fallbackBg={palette.insetBg}
+              fallbackColor={palette.textMuted}
               className="w-full h-full object-cover scale-110"
             />
           ) : (
-            <div className="w-full h-full bg-[#0A0D13] flex items-center justify-center text-[8px] font-bold text-[#334155]">
+            <div
+              style={{
+                backgroundColor: palette.insetBg,
+                color: palette.textMuted,
+              }}
+              className="w-full h-full flex items-center justify-center text-[8px] font-bold"
+            >
               N
             </div>
           )}
@@ -295,9 +412,18 @@ const PlayerCard = memo(function PlayerCard({
 
 export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
   function MatchPoster(
-    { match, datasetHeroes, constants, highlightAccountId },
+    {
+      match,
+      posterTheme = 'crimson',
+      datasetHeroes,
+      constants,
+      highlightAccountId,
+    },
     ref,
   ) {
+    const palette: PosterPalette =
+      POSTER_THEMES[posterTheme] ?? POSTER_THEMES.crimson;
+
     const {
       radiantPlayers,
       direPlayers,
@@ -433,10 +559,12 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
       <div
         ref={ref}
         dir="ltr"
-        className="w-[1600px] h-[900px] bg-[#0B0E14] text-[#F8FAFC] p-5 flex flex-col gap-3.5 select-none overflow-hidden relative"
+        className="w-[1600px] h-[900px] p-5 flex flex-col gap-3.5 select-none overflow-hidden relative"
         style={{
           width: 1600,
           height: 900,
+          backgroundColor: palette.canvasBg,
+          color: palette.textPrimary,
           fontFamily:
             'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
@@ -445,25 +573,49 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
-            background:
-              'radial-gradient(520px circle at 10% 0%, rgba(34,197,94,0.08), transparent 65%), radial-gradient(520px circle at 90% 0%, rgba(239,68,68,0.08), transparent 65%)',
+            background: `radial-gradient(560px circle at 12% 0%, ${palette.radiantGlow}, transparent 65%), radial-gradient(560px circle at 88% 0%, ${palette.direGlow}, transparent 65%), radial-gradient(700px circle at 50% 100%, ${palette.ambientBottom}, transparent 72%)`,
           }}
         />
 
         {/* ==================== 1. TOP BROADCAST HEADER ==================== */}
-        <header className="relative h-[86px] shrink-0 rounded-2xl bg-[#131822] border border-white/[0.08] px-6 flex items-center justify-between overflow-hidden">
+        <header
+          style={{
+            backgroundColor: palette.cardBg,
+            borderColor: palette.border,
+          }}
+          className="relative h-[86px] shrink-0 rounded-2xl border px-6 flex items-center justify-between overflow-hidden"
+        >
+          {/* Top thin theme accent line */}
+          <div
+            style={{ backgroundColor: palette.accent }}
+            className="absolute inset-x-0 top-0 h-[3px] opacity-85"
+          />
+
           {/* Radiant Left Side */}
           <div className="flex items-center gap-5 w-[440px]">
             <div className="flex flex-col">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#22C55E]">
+              <span
+                style={{ color: palette.winColor }}
+                className="text-[11px] font-extrabold uppercase tracking-[0.22em]"
+              >
                 THE RADIANT
               </span>
-              <span className="text-[44px] font-black leading-none tracking-tight text-[#F8FAFC] tabular-nums">
+              <span
+                style={{ color: palette.textPrimary }}
+                className="text-[44px] font-black leading-none tracking-tight tabular-nums"
+              >
                 {match.radiant_score}
               </span>
             </div>
             {match.radiant_win && (
-              <div className="px-4 py-1.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/60 text-[#4ADE80] text-[13px] font-black uppercase tracking-[0.22em] shadow-[0_0_22px_rgba(34,197,94,0.35)] flex items-center gap-1.5">
+              <div
+                style={{
+                  backgroundColor: palette.winSoft,
+                  borderColor: palette.winBorder,
+                  color: palette.winText,
+                }}
+                className="px-4 py-1.5 rounded-full border text-[13px] font-black uppercase tracking-[0.22em] flex items-center gap-1.5"
+              >
                 <Crown className="w-4 h-4" />
                 <span>VICTORY</span>
               </div>
@@ -473,7 +625,10 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
           {/* Center Match Telemetry */}
           <div className="flex flex-col items-center justify-center text-center">
             <div className="flex items-center gap-3">
-              <span className="text-[34px] font-black leading-none tracking-tight text-[#F8FAFC] tabular-nums">
+              <span
+                style={{ color: palette.textPrimary }}
+                className="text-[34px] font-black leading-none tracking-tight tabular-nums"
+              >
                 {formatMatchDuration(match.duration)}
               </span>
               <span
@@ -488,22 +643,25 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                 <span>{avgRankInfo.label}</span>
               </span>
             </div>
-            <div className="mt-1.5 flex items-center gap-2.5 text-[11.5px] font-semibold text-[#94A3B8] tabular-nums">
-              <span className="text-[#CBD5E1] font-bold">
+            <div
+              style={{ color: palette.textSecondary }}
+              className="mt-1.5 flex items-center gap-2.5 text-[11.5px] font-semibold tabular-nums"
+            >
+              <span style={{ color: palette.textPrimary }} className="font-bold">
                 MATCH #{match.match_id}
               </span>
-              <span className="text-white/20">•</span>
+              <span style={{ color: palette.divider }}>•</span>
               <span>{modeLabel}</span>
               {patchLabel && (
                 <>
-                  <span className="text-white/20">•</span>
+                  <span style={{ color: palette.divider }}>•</span>
                   <span>Patch {patchLabel}</span>
                 </>
               )}
               {match.isDemo && (
                 <>
-                  <span className="text-white/20">•</span>
-                  <span className="text-[#38BDF8]">Demo Showcase</span>
+                  <span style={{ color: palette.divider }}>•</span>
+                  <span style={{ color: palette.accentText }}>Demo Showcase</span>
                 </>
               )}
             </div>
@@ -512,16 +670,29 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
           {/* Dire Right Side */}
           <div className="flex items-center justify-end gap-5 w-[440px]">
             {!match.radiant_win && (
-              <div className="px-4 py-1.5 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/60 text-[#F87171] text-[13px] font-black uppercase tracking-[0.22em] shadow-[0_0_22px_rgba(239,68,68,0.35)] flex items-center gap-1.5">
+              <div
+                style={{
+                  backgroundColor: palette.lossSoft,
+                  borderColor: palette.lossBorder,
+                  color: palette.lossText,
+                }}
+                className="px-4 py-1.5 rounded-full border text-[13px] font-black uppercase tracking-[0.22em] flex items-center gap-1.5"
+              >
                 <Crown className="w-4 h-4" />
                 <span>VICTORY</span>
               </div>
             )}
             <div className="flex flex-col items-end">
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#EF4444]">
+              <span
+                style={{ color: palette.lossColor }}
+                className="text-[11px] font-extrabold uppercase tracking-[0.22em]"
+              >
                 THE DIRE
               </span>
-              <span className="text-[44px] font-black leading-none tracking-tight text-[#F8FAFC] tabular-nums">
+              <span
+                style={{ color: palette.textPrimary }}
+                className="text-[44px] font-black leading-none tracking-tight tabular-nums"
+              >
                 {match.dire_score}
               </span>
             </div>
@@ -536,6 +707,7 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
               <PlayerCard
                 key={p.raw.player_slot}
                 player={p}
+                palette={palette}
                 isHighlighted={
                   Boolean(highlightAccountId) &&
                   p.raw.account_id === highlightAccountId
@@ -550,6 +722,7 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
               <PlayerCard
                 key={p.raw.player_slot}
                 player={p}
+                palette={palette}
                 isHighlighted={
                   Boolean(highlightAccountId) &&
                   p.raw.account_id === highlightAccountId
@@ -562,15 +735,30 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
         {/* ==================== 3. BOTTOM 3-COLUMN BENTO GRID ==================== */}
         <section className="relative h-[396px] shrink-0 flex gap-3.5">
           {/* ---------- LEFT COLUMN: TOWER DAMAGE & LIVE MINIMAP ---------- */}
-          <div className="w-[552px] shrink-0 rounded-2xl bg-[#131822] border border-white/[0.08] p-4 flex flex-col">
+          <div
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+            className="w-[552px] shrink-0 rounded-2xl border p-4 flex flex-col"
+          >
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#94A3B8]" />
-                <h3 className="text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-[#CBD5E1]">
+                <Shield
+                  style={{ color: palette.textSecondary }}
+                  className="w-4 h-4"
+                />
+                <h3
+                  style={{ color: palette.textPrimary }}
+                  className="text-[11.5px] font-extrabold uppercase tracking-[0.16em]"
+                >
                   Tower Damage &amp; Structures
                 </h3>
               </div>
-              <span className="text-[10.5px] font-semibold text-[#64748B] uppercase tracking-wider">
+              <span
+                style={{ color: palette.textMuted }}
+                className="text-[10.5px] font-semibold uppercase tracking-wider"
+              >
                 Live Bitmask Map
               </span>
             </div>
@@ -578,7 +766,10 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
             <div className="flex-1 flex items-center justify-between gap-2.5 min-h-0">
               {/* Radiant Tower Damage Ranking */}
               <div className="w-[126px] shrink-0 flex flex-col gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#22C55E] px-1">
+                <span
+                  style={{ color: palette.winColor }}
+                  className="text-[10px] font-bold uppercase tracking-wider px-1"
+                >
                   Radiant TD
                 </span>
                 {radiantTowerRanked.map((p) => {
@@ -589,21 +780,36 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                   return (
                     <div
                       key={p.raw.player_slot}
-                      className="relative h-[40px] rounded-lg bg-[#0B0E14] border border-white/[0.06] px-1.5 flex items-center justify-between overflow-hidden"
+                      style={{
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                      }}
+                      className="relative h-[40px] rounded-lg border px-1.5 flex items-center justify-between overflow-hidden"
                     >
                       <div
-                        className="absolute inset-y-0 left-0 bg-[#22C55E]/20"
-                        style={{ width: `${pct}%` }}
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: palette.winSoft,
+                        }}
+                        className="absolute inset-y-0 left-0"
                       />
-                      <div className="relative w-[34px] h-[22px] rounded overflow-hidden border border-white/10 shrink-0">
+                      <div
+                        style={{ borderColor: palette.borderStrong }}
+                        className="relative w-[34px] h-[22px] rounded overflow-hidden border shrink-0"
+                      >
                         <PosterImg
                           rawUrl={p.heroIcon}
                           alt={p.heroName}
                           fallbackText={p.heroShort.slice(0, 2).toUpperCase()}
+                          fallbackBg={palette.insetBg}
+                          fallbackColor={palette.textMuted}
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <span className="relative text-[12px] font-extrabold tabular-nums text-[#E2E8F0]">
+                      <span
+                        style={{ color: palette.textPrimary }}
+                        className="relative text-[12px] font-extrabold tabular-nums"
+                      >
                         {formatShortNumber(p.towerDamage)}
                       </span>
                     </div>
@@ -623,7 +829,10 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
 
               {/* Dire Tower Damage Ranking */}
               <div className="w-[126px] shrink-0 flex flex-col gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#EF4444] text-right px-1">
+                <span
+                  style={{ color: palette.lossColor }}
+                  className="text-[10px] font-bold uppercase tracking-wider text-right px-1"
+                >
                   Dire TD
                 </span>
                 {direTowerRanked.map((p) => {
@@ -634,20 +843,35 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                   return (
                     <div
                       key={p.raw.player_slot}
-                      className="relative h-[40px] rounded-lg bg-[#0B0E14] border border-white/[0.06] px-1.5 flex items-center justify-between overflow-hidden"
+                      style={{
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                      }}
+                      className="relative h-[40px] rounded-lg border px-1.5 flex items-center justify-between overflow-hidden"
                     >
                       <div
-                        className="absolute inset-y-0 right-0 bg-[#EF4444]/20"
-                        style={{ width: `${pct}%` }}
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: palette.lossSoft,
+                        }}
+                        className="absolute inset-y-0 right-0"
                       />
-                      <span className="relative text-[12px] font-extrabold tabular-nums text-[#E2E8F0]">
+                      <span
+                        style={{ color: palette.textPrimary }}
+                        className="relative text-[12px] font-extrabold tabular-nums"
+                      >
                         {formatShortNumber(p.towerDamage)}
                       </span>
-                      <div className="relative w-[34px] h-[22px] rounded overflow-hidden border border-white/10 shrink-0">
+                      <div
+                        style={{ borderColor: palette.borderStrong }}
+                        className="relative w-[34px] h-[22px] rounded overflow-hidden border shrink-0"
+                      >
                         <PosterImg
                           rawUrl={p.heroIcon}
                           alt={p.heroName}
                           fallbackText={p.heroShort.slice(0, 2).toUpperCase()}
+                          fallbackBg={palette.insetBg}
+                          fallbackColor={palette.textMuted}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -659,17 +883,32 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
           </div>
 
           {/* ---------- CENTER COLUMN: PICK ORDER (1-10) OR HIGHLIGHTS ---------- */}
-          <div className="w-[376px] shrink-0 rounded-2xl bg-[#131822] border border-white/[0.08] p-4 flex flex-col">
+          <div
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+            className="w-[376px] shrink-0 rounded-2xl border p-4 flex flex-col"
+          >
             {draftPicks.length >= 6 ? (
               <>
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <Swords className="w-4 h-4 text-[#94A3B8]" />
-                    <h3 className="text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-[#CBD5E1]">
+                    <Swords
+                      style={{ color: palette.textSecondary }}
+                      className="w-4 h-4"
+                    />
+                    <h3
+                      style={{ color: palette.textPrimary }}
+                      className="text-[11.5px] font-extrabold uppercase tracking-[0.16em]"
+                    >
                       Draft Pick Order
                     </h3>
                   </div>
-                  <span className="text-[10.5px] font-semibold text-[#64748B] tabular-nums">
+                  <span
+                    style={{ color: palette.textMuted }}
+                    className="text-[10.5px] font-semibold tabular-nums"
+                  >
                     1 – {draftPicks.length}
                   </span>
                 </div>
@@ -680,44 +919,60 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                     return (
                       <div
                         key={pick.pickNumber}
-                        className={`h-[58px] rounded-xl bg-[#0B0E14] border ${
-                          isRad
-                            ? 'border-[#22C55E]/35'
-                            : 'border-[#EF4444]/35'
-                        } px-2 flex items-center gap-2 overflow-hidden relative`}
+                        style={{
+                          backgroundColor: palette.insetBg,
+                          borderColor: isRad
+                            ? palette.winBorder
+                            : palette.lossBorder,
+                        }}
+                        className="h-[58px] rounded-xl border px-2 flex items-center gap-2 overflow-hidden relative"
                       >
                         <div
-                          className={`absolute inset-y-0 left-0 w-[3px] ${
-                            isRad ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
-                          }`}
+                          style={{
+                            backgroundColor: isRad
+                              ? palette.winColor
+                              : palette.lossColor,
+                          }}
+                          className="absolute inset-y-0 left-0 w-[3px]"
                         />
                         <span
-                          className={`w-[22px] h-[22px] rounded-md text-[11px] font-black tabular-nums flex items-center justify-center shrink-0 ${
-                            isRad
-                              ? 'bg-[#22C55E]/15 text-[#4ADE80]'
-                              : 'bg-[#EF4444]/15 text-[#F87171]'
-                          }`}
+                          style={{
+                            backgroundColor: isRad
+                              ? palette.winSoft
+                              : palette.lossSoft,
+                            color: isRad ? palette.winText : palette.lossText,
+                          }}
+                          className="w-[22px] h-[22px] rounded-md text-[11px] font-black tabular-nums flex items-center justify-center shrink-0"
                         >
                           {pick.pickNumber}
                         </span>
-                        <div className="w-[52px] h-[34px] rounded-md overflow-hidden border border-white/10 shrink-0">
+                        <div
+                          style={{ borderColor: palette.borderStrong }}
+                          className="w-[52px] h-[34px] rounded-md overflow-hidden border shrink-0"
+                        >
                           <PosterImg
                             rawUrl={pick.hero.iconUrl}
                             alt={pick.hero.name}
                             fallbackText={pick.hero.shortName
                               .slice(0, 3)
                               .toUpperCase()}
+                            fallbackBg={palette.insetBg}
+                            fallbackColor={palette.textMuted}
                             className="w-full h-full object-cover"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[11.5px] font-bold text-[#E2E8F0] truncate leading-tight">
+                          <div
+                            style={{ color: palette.textPrimary }}
+                            className="text-[11.5px] font-bold truncate leading-tight"
+                          >
                             {pick.hero.name}
                           </div>
                           <div
-                            className={`text-[9.5px] font-bold uppercase tracking-wider mt-0.5 ${
-                              isRad ? 'text-[#22C55E]' : 'text-[#EF4444]'
-                            }`}
+                            style={{
+                              color: isRad ? palette.winText : palette.lossText,
+                            }}
+                            className="text-[9.5px] font-bold uppercase tracking-wider mt-0.5"
                           >
                             {isRad ? 'Radiant' : 'Dire'}
                           </div>
@@ -732,56 +987,94 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <Flame className="w-4 h-4 text-[#F59E0B]" />
-                    <h3 className="text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-[#CBD5E1]">
+                    <h3
+                      style={{ color: palette.textPrimary }}
+                      className="text-[11.5px] font-extrabold uppercase tracking-[0.16em]"
+                    >
                       Match Highlights
                     </h3>
                   </div>
-                  <span className="text-[10.5px] font-semibold text-[#64748B]">
+                  <span
+                    style={{ color: palette.textMuted }}
+                    className="text-[10.5px] font-semibold"
+                  >
                     Top Performers
                   </span>
                 </div>
 
                 <div className="flex-1 flex flex-col justify-between gap-2.5">
                   {/* 1. Team Gold Lead */}
-                  <div className="flex-1 rounded-xl bg-[#0B0E14] border border-white/[0.07] px-3.5 py-2.5 flex items-center justify-between">
+                  <div
+                    style={{
+                      backgroundColor: palette.insetBg,
+                      borderColor: palette.border,
+                    }}
+                    className="flex-1 rounded-xl border px-3.5 py-2.5 flex items-center justify-between"
+                  >
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <div
+                        style={{ color: palette.textMuted }}
+                        className="text-[10px] font-bold uppercase tracking-wider"
+                      >
                         Team Gold Lead
                       </div>
                       <div
-                        className={`text-[18px] font-black tabular-nums mt-0.5 ${
-                          highlights.goldLeader === 'Radiant'
-                            ? 'text-[#22C55E]'
-                            : 'text-[#EF4444]'
-                        }`}
+                        style={{
+                          color:
+                            highlights.goldLeader === 'Radiant'
+                              ? palette.winText
+                              : palette.lossText,
+                        }}
+                        className="text-[18px] font-black tabular-nums mt-0.5"
                       >
-                        {highlights.goldLeader} +{formatShortNumber(highlights.goldLead)}
+                        {highlights.goldLeader} +
+                        {formatShortNumber(highlights.goldLead)}
                       </div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-center text-[#FBBF24]">
+                    <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B]">
                       <Coins className="w-5 h-5" />
                     </div>
                   </div>
 
                   {/* 2. Most Hero Damage */}
                   {highlights.topHeroDmg && (
-                    <div className="flex-1 rounded-xl bg-[#0B0E14] border border-white/[0.07] px-3 py-2 flex items-center gap-3">
-                      <div className="w-[54px] h-[36px] rounded-lg overflow-hidden border border-white/10 shrink-0">
+                    <div
+                      style={{
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                      }}
+                      className="flex-1 rounded-xl border px-3 py-2 flex items-center gap-3"
+                    >
+                      <div
+                        style={{ borderColor: palette.borderStrong }}
+                        className="w-[54px] h-[36px] rounded-lg overflow-hidden border shrink-0"
+                      >
                         <PosterImg
                           rawUrl={highlights.topHeroDmg.heroIcon}
                           alt={highlights.topHeroDmg.heroName}
+                          fallbackBg={palette.insetBg}
+                          fallbackColor={palette.textMuted}
                           className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        <div
+                          style={{ color: palette.textMuted }}
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                        >
                           Most Hero Damage
                         </div>
-                        <div className="text-[12.5px] font-bold text-[#E2E8F0] truncate">
+                        <div
+                          style={{ color: palette.textPrimary }}
+                          className="text-[12.5px] font-bold truncate"
+                        >
                           {highlights.topHeroDmg.displayName}
                         </div>
                       </div>
-                      <span className="text-[16px] font-black tabular-nums text-[#F87171] shrink-0">
+                      <span
+                        style={{ color: palette.lossText }}
+                        className="text-[16px] font-black tabular-nums shrink-0"
+                      >
                         {formatShortNumber(highlights.topHeroDmg.heroDamage)}
                       </span>
                     </div>
@@ -789,23 +1082,43 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
 
                   {/* 3. Most Tower Damage */}
                   {highlights.topTowerDmg && (
-                    <div className="flex-1 rounded-xl bg-[#0B0E14] border border-white/[0.07] px-3 py-2 flex items-center gap-3">
-                      <div className="w-[54px] h-[36px] rounded-lg overflow-hidden border border-white/10 shrink-0">
+                    <div
+                      style={{
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                      }}
+                      className="flex-1 rounded-xl border px-3 py-2 flex items-center gap-3"
+                    >
+                      <div
+                        style={{ borderColor: palette.borderStrong }}
+                        className="w-[54px] h-[36px] rounded-lg overflow-hidden border shrink-0"
+                      >
                         <PosterImg
                           rawUrl={highlights.topTowerDmg.heroIcon}
                           alt={highlights.topTowerDmg.heroName}
+                          fallbackBg={palette.insetBg}
+                          fallbackColor={palette.textMuted}
                           className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        <div
+                          style={{ color: palette.textMuted }}
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                        >
                           Most Tower Damage
                         </div>
-                        <div className="text-[12.5px] font-bold text-[#E2E8F0] truncate">
+                        <div
+                          style={{ color: palette.textPrimary }}
+                          className="text-[12.5px] font-bold truncate"
+                        >
                           {highlights.topTowerDmg.displayName}
                         </div>
                       </div>
-                      <span className="text-[16px] font-black tabular-nums text-[#FBBF24] shrink-0">
+                      <span
+                        style={{ color: palette.goldText }}
+                        className="text-[16px] font-black tabular-nums shrink-0"
+                      >
                         {formatShortNumber(highlights.topTowerDmg.towerDamage)}
                       </span>
                     </div>
@@ -813,27 +1126,50 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
 
                   {/* 4. Highest KDA */}
                   {highlights.topKda && (
-                    <div className="flex-1 rounded-xl bg-[#0B0E14] border border-white/[0.07] px-3 py-2 flex items-center gap-3">
-                      <div className="w-[54px] h-[36px] rounded-lg overflow-hidden border border-white/10 shrink-0">
+                    <div
+                      style={{
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                      }}
+                      className="flex-1 rounded-xl border px-3 py-2 flex items-center gap-3"
+                    >
+                      <div
+                        style={{ borderColor: palette.borderStrong }}
+                        className="w-[54px] h-[36px] rounded-lg overflow-hidden border shrink-0"
+                      >
                         <PosterImg
                           rawUrl={highlights.topKda.heroIcon}
                           alt={highlights.topKda.heroName}
+                          fallbackBg={palette.insetBg}
+                          fallbackColor={palette.textMuted}
                           className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        <div
+                          style={{ color: palette.textMuted }}
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                        >
                           Highest KDA
                         </div>
-                        <div className="text-[12.5px] font-bold text-[#E2E8F0] truncate">
+                        <div
+                          style={{ color: palette.textPrimary }}
+                          className="text-[12.5px] font-bold truncate"
+                        >
                           {highlights.topKda.displayName}
                         </div>
                       </div>
                       <div className="text-right shrink-0 tabular-nums">
-                        <div className="text-[14px] font-black text-[#4ADE80] leading-none">
+                        <div
+                          style={{ color: palette.winText }}
+                          className="text-[14px] font-black leading-none"
+                        >
                           {highlights.topKda.kdaRatio.toFixed(1)}
                         </div>
-                        <div className="text-[10px] font-semibold text-[#94A3B8] mt-0.5">
+                        <div
+                          style={{ color: palette.textSecondary }}
+                          className="text-[10px] font-semibold mt-0.5"
+                        >
                           {highlights.topKda.raw.kills}/{highlights.topKda.raw.deaths}/
                           {highlights.topKda.raw.assists}
                         </div>
@@ -846,44 +1182,82 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
           </div>
 
           {/* ---------- RIGHT COLUMN: TOTAL GOLD, HERO DAMAGE & KDA ---------- */}
-          <div className="flex-1 min-w-0 rounded-2xl bg-[#131822] border border-white/[0.08] p-4 flex flex-col gap-3">
+          <div
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+            className="flex-1 min-w-0 rounded-2xl border p-4 flex flex-col gap-3"
+          >
             {/* Total Team Gold Comparison Bar */}
-            <div className="rounded-xl bg-[#0B0E14] border border-white/[0.07] px-3.5 py-2.5">
+            <div
+              style={{
+                backgroundColor: palette.insetBg,
+                borderColor: palette.border,
+              }}
+              className="rounded-xl border px-3.5 py-2.5"
+            >
               <div className="flex items-center justify-between mb-2 tabular-nums">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#22C55E]">
+                  <span
+                    style={{ color: palette.winColor }}
+                    className="text-[10.5px] font-bold uppercase tracking-wider"
+                  >
                     Radiant Gold
                   </span>
-                  <span className="text-[17px] font-black text-[#F8FAFC] leading-none">
+                  <span
+                    style={{ color: palette.textPrimary }}
+                    className="text-[17px] font-black leading-none"
+                  >
                     {formatShortNumber(radiantTotalGold)}
                   </span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold border ${
-                    radAheadGold
-                      ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#4ADE80]'
-                      : 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#F87171]'
-                  }`}
+                  style={{
+                    backgroundColor: radAheadGold
+                      ? palette.winSoft
+                      : palette.lossSoft,
+                    borderColor: radAheadGold
+                      ? palette.winBorder
+                      : palette.lossBorder,
+                    color: radAheadGold ? palette.winText : palette.lossText,
+                  }}
+                  className="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold border"
                 >
                   {radAheadGold ? 'RAD' : 'DIRE'} +{formatShortNumber(goldDiff)}
                 </span>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-[17px] font-black text-[#F8FAFC] leading-none">
+                  <span
+                    style={{ color: palette.textPrimary }}
+                    className="text-[17px] font-black leading-none"
+                  >
                     {formatShortNumber(direTotalGold)}
                   </span>
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#EF4444]">
+                  <span
+                    style={{ color: palette.lossColor }}
+                    className="text-[10.5px] font-bold uppercase tracking-wider"
+                  >
                     Dire Gold
                   </span>
                 </div>
               </div>
-              <div className="h-[8px] rounded-full bg-[#1E293B] overflow-hidden flex gap-[2px]">
+              <div
+                style={{ backgroundColor: palette.barTrack }}
+                className="h-[8px] rounded-full overflow-hidden flex gap-[2px]"
+              >
                 <div
-                  className="h-full bg-[#22C55E] rounded-l-full shadow-[0_0_12px_rgba(34,197,94,0.45)]"
-                  style={{ width: `${radGoldPct}%` }}
+                  className="h-full rounded-l-full"
+                  style={{
+                    width: `${radGoldPct}%`,
+                    backgroundColor: palette.winColor,
+                  }}
                 />
                 <div
-                  className="h-full bg-[#EF4444] rounded-r-full shadow-[0_0_12px_rgba(239,68,68,0.45)]"
-                  style={{ width: `${direGoldPct}%` }}
+                  className="h-full rounded-r-full"
+                  style={{
+                    width: `${direGoldPct}%`,
+                    backgroundColor: palette.lossColor,
+                  }}
                 />
               </div>
             </div>
@@ -892,8 +1266,16 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
             <div className="flex-1 grid grid-cols-2 gap-3 min-h-0">
               {/* Radiant Table */}
               <div className="flex flex-col justify-between">
-                <div className="flex items-center justify-between px-1 pb-1 border-b border-white/[0.06] text-[10px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                  <span className="text-[#22C55E]">Radiant Hero Damage</span>
+                <div
+                  style={{
+                    borderColor: palette.border,
+                    color: palette.textMuted,
+                  }}
+                  className="flex items-center justify-between px-1 pb-1 border-b text-[10px] font-extrabold uppercase tracking-wider"
+                >
+                  <span style={{ color: palette.winColor }}>
+                    Radiant Hero Damage
+                  </span>
                   <span className="w-[74px] text-right">K / D / A</span>
                 </div>
                 <div className="flex-1 flex flex-col justify-between pt-1.5 gap-1.5">
@@ -905,36 +1287,63 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                     return (
                       <div
                         key={p.raw.player_slot}
-                        className="h-[42px] rounded-lg bg-[#0B0E14] border border-white/[0.06] px-2 flex items-center gap-2"
+                        style={{
+                          backgroundColor: palette.insetBg,
+                          borderColor: palette.border,
+                        }}
+                        className="h-[42px] rounded-lg border px-2 flex items-center gap-2"
                       >
-                        <div className="w-[36px] h-[23px] rounded overflow-hidden border border-white/10 shrink-0">
+                        <div
+                          style={{ borderColor: palette.borderStrong }}
+                          className="w-[36px] h-[23px] rounded overflow-hidden border shrink-0"
+                        >
                           <PosterImg
                             rawUrl={p.heroIcon}
                             alt={p.heroName}
                             fallbackText={p.heroShort.slice(0, 2).toUpperCase()}
+                            fallbackBg={palette.insetBg}
+                            fallbackColor={palette.textMuted}
                             className="w-full h-full object-cover"
                           />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between text-[11px] leading-none mb-1.5">
-                            <span className="font-semibold text-[#CBD5E1] truncate max-w-[92px]">
+                            <span
+                              style={{ color: palette.textPrimary }}
+                              className="font-semibold truncate max-w-[92px]"
+                            >
                               {p.heroName}
                             </span>
-                            <span className="font-extrabold text-[#4ADE80] tabular-nums">
+                            <span
+                              style={{ color: palette.winText }}
+                              className="font-extrabold tabular-nums"
+                            >
                               {formatShortNumber(p.heroDamage)}
                             </span>
                           </div>
-                          <div className="h-[5px] rounded-full bg-[#161C27] overflow-hidden">
+                          <div
+                            style={{ backgroundColor: palette.barTrack }}
+                            className="h-[5px] rounded-full overflow-hidden"
+                          >
                             <div
-                              className="h-full rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.55)]"
-                              style={{ width: `${pct}%` }}
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: palette.winColor,
+                              }}
                             />
                           </div>
                         </div>
                         <div className="w-[72px] shrink-0 grid grid-cols-3 text-right text-[11.5px] font-bold tabular-nums">
-                          <span className="text-[#4ADE80]">{p.raw.kills}</span>
-                          <span className="text-[#F87171]">{p.raw.deaths}</span>
-                          <span className="text-[#CBD5E1]">{p.raw.assists}</span>
+                          <span style={{ color: palette.winText }}>
+                            {p.raw.kills}
+                          </span>
+                          <span style={{ color: palette.lossText }}>
+                            {p.raw.deaths}
+                          </span>
+                          <span style={{ color: palette.textSecondary }}>
+                            {p.raw.assists}
+                          </span>
                         </div>
                       </div>
                     );
@@ -944,8 +1353,16 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
 
               {/* Dire Table */}
               <div className="flex flex-col justify-between">
-                <div className="flex items-center justify-between px-1 pb-1 border-b border-white/[0.06] text-[10px] font-extrabold uppercase tracking-wider text-[#64748B]">
-                  <span className="text-[#EF4444]">Dire Hero Damage</span>
+                <div
+                  style={{
+                    borderColor: palette.border,
+                    color: palette.textMuted,
+                  }}
+                  className="flex items-center justify-between px-1 pb-1 border-b text-[10px] font-extrabold uppercase tracking-wider"
+                >
+                  <span style={{ color: palette.lossColor }}>
+                    Dire Hero Damage
+                  </span>
                   <span className="w-[74px] text-right">K / D / A</span>
                 </div>
                 <div className="flex-1 flex flex-col justify-between pt-1.5 gap-1.5">
@@ -957,36 +1374,63 @@ export const MatchPoster = forwardRef<HTMLDivElement, MatchPosterProps>(
                     return (
                       <div
                         key={p.raw.player_slot}
-                        className="h-[42px] rounded-lg bg-[#0B0E14] border border-white/[0.06] px-2 flex items-center gap-2"
+                        style={{
+                          backgroundColor: palette.insetBg,
+                          borderColor: palette.border,
+                        }}
+                        className="h-[42px] rounded-lg border px-2 flex items-center gap-2"
                       >
-                        <div className="w-[36px] h-[23px] rounded overflow-hidden border border-white/10 shrink-0">
+                        <div
+                          style={{ borderColor: palette.borderStrong }}
+                          className="w-[36px] h-[23px] rounded overflow-hidden border shrink-0"
+                        >
                           <PosterImg
                             rawUrl={p.heroIcon}
                             alt={p.heroName}
                             fallbackText={p.heroShort.slice(0, 2).toUpperCase()}
+                            fallbackBg={palette.insetBg}
+                            fallbackColor={palette.textMuted}
                             className="w-full h-full object-cover"
                           />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between text-[11px] leading-none mb-1.5">
-                            <span className="font-semibold text-[#CBD5E1] truncate max-w-[92px]">
+                            <span
+                              style={{ color: palette.textPrimary }}
+                              className="font-semibold truncate max-w-[92px]"
+                            >
                               {p.heroName}
                             </span>
-                            <span className="font-extrabold text-[#F87171] tabular-nums">
+                            <span
+                              style={{ color: palette.lossText }}
+                              className="font-extrabold tabular-nums"
+                            >
                               {formatShortNumber(p.heroDamage)}
                             </span>
                           </div>
-                          <div className="h-[5px] rounded-full bg-[#161C27] overflow-hidden">
+                          <div
+                            style={{ backgroundColor: palette.barTrack }}
+                            className="h-[5px] rounded-full overflow-hidden"
+                          >
                             <div
-                              className="h-full rounded-full bg-[#EF4444] shadow-[0_0_8px_rgba(239,68,68,0.55)]"
-                              style={{ width: `${pct}%` }}
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: palette.lossColor,
+                              }}
                             />
                           </div>
                         </div>
                         <div className="w-[72px] shrink-0 grid grid-cols-3 text-right text-[11.5px] font-bold tabular-nums">
-                          <span className="text-[#4ADE80]">{p.raw.kills}</span>
-                          <span className="text-[#F87171]">{p.raw.deaths}</span>
-                          <span className="text-[#CBD5E1]">{p.raw.assists}</span>
+                          <span style={{ color: palette.winText }}>
+                            {p.raw.kills}
+                          </span>
+                          <span style={{ color: palette.lossText }}>
+                            {p.raw.deaths}
+                          </span>
+                          <span style={{ color: palette.textSecondary }}>
+                            {p.raw.assists}
+                          </span>
                         </div>
                       </div>
                     );

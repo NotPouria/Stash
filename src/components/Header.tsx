@@ -1,14 +1,16 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
+  ChevronDown,
   DownloadCloud,
   Languages,
   RefreshCw,
   Settings,
 } from 'lucide-react';
 import { useAssetPrecacheSnapshot } from '../hooks/useAssetPrecache';
-import { useI18n } from '../i18n/I18nContext';
+import { LANGUAGE_OPTIONS, useI18n } from '../i18n/I18nContext';
 import { useTheme } from '../theme/ThemeContext';
 import type { BuildsDataset, HeroBuild } from '../types/builds';
 import { AttributeIcon } from './AttributeIcon';
@@ -67,8 +69,34 @@ export const Header = memo(function Header({
   onOpenSettings,
   hasUpdateBadge = false,
 }: HeaderProps) {
-  const { isFa, t, toggleLang } = useI18n();
+  const { lang, isFa, t, setLang } = useI18n();
   const { appIcon } = useTheme();
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        langMenuRef.current &&
+        !langMenuRef.current.contains(e.target as Node)
+      ) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [langMenuOpen]);
+
+  const currentLangOption =
+    LANGUAGE_OPTIONS.find((opt) => opt.id === lang) ?? LANGUAGE_OPTIONS[0];
 
   return (
     <div
@@ -167,20 +195,75 @@ export const Header = memo(function Header({
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={toggleLang}
-            aria-label={t.switchLangAria}
-            title={t.switchLangAria}
-            className={`h-8 px-2 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-transform active:scale-95 ${
-              isFa
-                ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
-                : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Languages className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>{t.langToggleChip}</span>
-          </button>
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
+              aria-label={t.switchLangAria}
+              title={t.switchLangAria}
+              aria-haspopup="menu"
+              aria-expanded={langMenuOpen}
+              className={`h-8 px-2 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-transform active:scale-95 ${
+                langMenuOpen || lang !== 'en'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Languages className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>{currentLangOption.short}</span>
+              <ChevronDown
+                className={`w-3 h-3 opacity-75 transition-transform ${
+                  langMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {langMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t.switchLangAria}
+                className="absolute end-0 mt-1.5 w-36 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] shadow-xl p-1 z-50 space-y-0.5"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const active = lang === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setLang(opt.id);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`w-full px-2.5 py-2 rounded-lg text-xs font-bold flex items-center justify-between gap-2 transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          dir="ltr"
+                          className={`w-5 text-[10px] font-black text-center shrink-0 ${
+                            active
+                              ? 'text-[var(--accent)]'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {opt.short}
+                        </span>
+                        <span className="truncate">{opt.nativeName}</span>
+                      </span>
+                      {active && (
+                        <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0 stroke-[2.5]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

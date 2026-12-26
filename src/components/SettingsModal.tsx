@@ -44,7 +44,7 @@ export const SettingsModal = memo(function SettingsModal({
   appUpdate,
   onToast,
 }: SettingsModalProps) {
-  const { lang, isFa, setLang, t } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const { theme, setTheme, appIcon, setAppIcon } = useTheme();
   const precache = useAssetPrecacheSnapshot();
   const native = isNativeApp();
@@ -98,7 +98,12 @@ export const SettingsModal = memo(function SettingsModal({
             <div className="space-y-1.5">
               {THEMES.map((item) => {
                 const isActive = theme === item.id;
-                const tagline = isFa ? item.taglineFa : item.taglineEn;
+                const tagline =
+                  lang === 'fa'
+                    ? item.taglineFa
+                    : lang === 'ru'
+                      ? item.taglineRu
+                      : item.taglineEn;
                 return (
                   <button
                     key={item.id}
@@ -173,7 +178,6 @@ export const SettingsModal = memo(function SettingsModal({
               <div className="grid grid-cols-5 gap-1.5" dir="ltr">
                 {THEMES.map((item) => {
                   const selected = appIcon === item.id;
-                  const shortName = item.name.split(' ')[0];
                   return (
                     <button
                       key={item.id}
@@ -198,7 +202,7 @@ export const SettingsModal = memo(function SettingsModal({
                       <div className="relative w-9 h-9 rounded-lg overflow-hidden shrink-0">
                         <img
                           src={`./icons/icon-${item.id}.svg`}
-                          alt={shortName}
+                          alt={item.shortName}
                           className="w-full h-full object-cover"
                         />
                         {selected && (
@@ -208,7 +212,7 @@ export const SettingsModal = memo(function SettingsModal({
                         )}
                       </div>
                       <span className="text-[9.5px] font-bold text-[var(--text-primary)] leading-none truncate w-full text-center">
-                        {shortName}
+                        {item.shortName}
                       </span>
                     </button>
                   );
@@ -228,7 +232,7 @@ export const SettingsModal = memo(function SettingsModal({
                 {t.languageTitle}
               </h3>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setLang('en')}
@@ -240,6 +244,18 @@ export const SettingsModal = memo(function SettingsModal({
                 }`}
               >
                 {t.langEnglish}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('ru')}
+                aria-pressed={lang === 'ru'}
+                className={`h-9 rounded-xl border text-xs font-bold transition-transform active:scale-95 ${
+                  lang === 'ru'
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
+                    : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.langRussian}
               </button>
               <button
                 type="button"

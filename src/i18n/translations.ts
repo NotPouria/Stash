@@ -1,7 +1,7 @@
 import type { PositionId, PrimaryAttribute, RankBracketKey } from '../types/builds';
 import type { TierRank, TierSortMode } from '../utils/tierList';
 
-export type Language = 'en' | 'fa';
+export type Language = 'en' | 'ru' | 'fa';
 
 export interface Translations {
   // Header & Navigation
@@ -124,6 +124,26 @@ export interface Translations {
   posterStyleStory: string;
   posterSelectPlayerLabel: string;
   posterStoryHint: string;
+  posterThemeLabel: string;
+
+  // Matches Recent Form & Quick Filters
+  matchesFormTitle: string;
+  matchesStreakWin: (count: number) => string;
+  matchesStreakLoss: (count: number) => string;
+  matchesAvgKdaLabel: string;
+  matchesAvgGpmLabel: string;
+  matchesAvgDurLabel: string;
+  matchesFilterAll: string;
+  matchesFilterWins: string;
+  matchesFilterLosses: string;
+  matchesFilterModeAll: string;
+  matchesFilterModeRanked: string;
+  matchesFilterModeTurbo: string;
+  matchesFilterModeNormal: string;
+  matchesFilterNoResults: string;
+  matchesFilterResetBtn: string;
+  matchesShowingFiltered: (shown: number, total: number) => string;
+  matchesLoadingHeroHistory: (heroName: string) => string;
 
   // Positions & Attributes
   positions: Record<PositionId, { label: string; shortLabel: string; tag: string }>;
@@ -222,6 +242,7 @@ export interface Translations {
   bestWithDesc: (heroName: string) => string;
   matchupDirectionAria: string;
   heroPersonalStats: (games: number, wrPct: string) => string;
+  heroPersonalStatsHint: string;
 
   // Offline Counter-Picker & Pull-to-Refresh
   counterPickerTitle: string;
@@ -229,14 +250,24 @@ export interface Translations {
   counterPickerSubtitle: string;
   counterPickerBtn: string;
   counterPickerSearchPlaceholder: string;
+  counterPickerAllySearchPlaceholder: string;
   counterPickerEmptyTitle: string;
   counterPickerEmptyDesc: string;
   counterPickerSelectedLabel: (count: number, max: number) => string;
+  counterPickerEnemiesTab: (count: number, max: number) => string;
+  counterPickerAlliesTab: (count: number, max: number) => string;
   counterPickerClearAll: string;
   counterPickerAllRoles: string;
   counterPickerResultsCount: (count: number) => string;
   counterPickerNoResults: string;
   counterPickerPickUpTo3: string;
+  counterPickerMaxSelected: (max: number) => string;
+  counterPickerMyPoolToggle: string;
+  counterPickerMyPoolNoResults: string;
+  counterPickerVsPrefix: string;
+  counterPickerWithPrefix: string;
+  counterPickerEnemySummaryLabel: string;
+  counterPickerAllySummaryLabel: string;
   pullToRefreshHint: string;
   releaseToRefreshHint: string;
 
@@ -382,6 +413,7 @@ export interface Translations {
   languageTitle: string;
   languageHint: string;
   langEnglish: string;
+  langRussian: string;
   langPersian: string;
   offlineIconsTitle: string;
   offlineIconsReady: string;
@@ -417,8 +449,8 @@ export interface Translations {
 const EN: Translations = {
   backToHeroes: 'Back to hero list',
   settingsAria: 'Settings and backup',
-  switchLangAria: 'Switch language to Persian',
-  langToggleChip: 'فا',
+  switchLangAria: 'Change language',
+  langToggleChip: 'EN',
   online: 'Online',
   offline: 'Offline',
   offlineMode: 'Offline Mode',
@@ -551,6 +583,25 @@ const EN: Translations = {
   posterStyleStory: 'Story 9:16',
   posterSelectPlayerLabel: 'Spotlight Player',
   posterStoryHint: 'Vertical 9:16 Instagram Story card — tap any player above to spotlight them.',
+  posterThemeLabel: 'Poster Theme',
+
+  matchesFormTitle: 'Recent Form',
+  matchesStreakWin: (count) => `${count}W Streak`,
+  matchesStreakLoss: (count) => `${count}L Streak`,
+  matchesAvgKdaLabel: 'Avg KDA',
+  matchesAvgGpmLabel: 'Avg GPM',
+  matchesAvgDurLabel: 'Avg Time',
+  matchesFilterAll: 'All',
+  matchesFilterWins: 'Wins',
+  matchesFilterLosses: 'Losses',
+  matchesFilterModeAll: 'All Modes',
+  matchesFilterModeRanked: 'Ranked',
+  matchesFilterModeTurbo: 'Turbo',
+  matchesFilterModeNormal: 'Normal',
+  matchesFilterNoResults: 'No recent matches fit these filters.',
+  matchesFilterResetBtn: 'Reset Filters',
+  matchesShowingFiltered: (shown, total) => `Showing ${shown} of ${total}`,
+  matchesLoadingHeroHistory: (heroName) => `Loading your ${heroName} matches...`,
 
   positions: {
     1: { label: 'Carry', shortLabel: 'Pos 1', tag: 'P1' },
@@ -669,21 +720,32 @@ const EN: Translations = {
     `Allies that pair best with ${heroName}:`,
   matchupDirectionAria: 'Matchup direction',
   heroPersonalStats: (games, wrPct) => `You · ${games}g · ${wrPct}`,
+  heroPersonalStatsHint: 'Tap to view your matches on this hero',
 
   counterPickerTitle: 'Counter Picker',
-  counterPickerShortDesc: 'Pick 1–3 enemy heroes for instant offline counters',
+  counterPickerShortDesc: 'Pick enemies & allies for instant offline draft picks',
   counterPickerSubtitle: '100% offline draft helper',
   counterPickerBtn: 'Counters',
   counterPickerSearchPlaceholder: 'Add enemy hero (AM, PA, Bara...)',
-  counterPickerEmptyTitle: 'Pick Enemy Heroes to Counter',
+  counterPickerAllySearchPlaceholder: 'Add ally hero (CM, Axe, Mars...)',
+  counterPickerEmptyTitle: 'Build Your Draft Matchup',
   counterPickerEmptyDesc:
-    'Select up to 3 heroes the enemy picked to see the strongest counters across your role — works completely offline.',
+    'Pick up to 5 enemies to counter and up to 4 allies to combo with — works completely offline.',
   counterPickerSelectedLabel: (count, max) => `Enemy Draft (${count}/${max})`,
+  counterPickerEnemiesTab: (count, max) => `Enemies (${count}/${max})`,
+  counterPickerAlliesTab: (count, max) => `Allies (${count}/${max})`,
   counterPickerClearAll: 'Clear all',
   counterPickerAllRoles: 'All',
-  counterPickerResultsCount: (count) => `Top ${count} Counter Picks`,
-  counterPickerNoResults: 'No strong counters found for this role. Try switching to All roles.',
+  counterPickerResultsCount: (count) => `Top ${count} Draft Picks`,
+  counterPickerNoResults: 'No strong picks found for this role. Try switching to All roles.',
   counterPickerPickUpTo3: '3 heroes selected — tap one to swap',
+  counterPickerMaxSelected: (max) => `All ${max} slots filled — tap one to remove`,
+  counterPickerMyPoolToggle: 'My Heroes',
+  counterPickerMyPoolNoResults: 'None of your played heroes match this draft and role. Turn off "My Heroes" or try All roles.',
+  counterPickerVsPrefix: 'vs',
+  counterPickerWithPrefix: 'w/',
+  counterPickerEnemySummaryLabel: 'Enemies',
+  counterPickerAllySummaryLabel: 'Allies',
   pullToRefreshHint: 'Pull to refresh',
   releaseToRefreshHint: 'Release to refresh',
 
@@ -828,10 +890,11 @@ const EN: Translations = {
     `Stash v${ver} is ready${size ? ` (${size})` : ''}`,
   updateBannerWebTitle: 'A newer version of Stash is ready',
   updateBannerDismissAria: 'Dismiss update notice',
-  languageTitle: 'Language / زبان برنامه',
+  languageTitle: 'Language / Язык / زبان',
   languageHint:
-    'Switch the app and guide tips between English and Persian anytime — works offline.',
+    'Switch the app interface between English, Russian, and Persian anytime — works offline.',
   langEnglish: 'English',
+  langRussian: 'Русский',
   langPersian: 'فارسی',
   offlineIconsTitle: 'Offline Icons Pack',
   offlineIconsReady:
@@ -873,8 +936,8 @@ const EN: Translations = {
 const FA: Translations = {
   backToHeroes: 'بازگشت به لیست هیروها',
   settingsAria: 'تنظیمات و پشتیبان‌گیری',
-  switchLangAria: 'تغییر زبان به انگلیسی',
-  langToggleChip: 'EN',
+  switchLangAria: 'تغییر زبان برنامه',
+  langToggleChip: 'فا',
   online: 'آنلاین',
   offline: 'آفلاین',
   offlineMode: 'حالت آفلاین',
@@ -1008,6 +1071,25 @@ const FA: Translations = {
   posterStyleStory: 'استوری ۹:۱۶',
   posterSelectPlayerLabel: 'بازیکن محور استوری',
   posterStoryHint: 'کارت عمودی ۹:۱۶ مخصوص استوری اینستاگرام — می‌توانید هر بازیکنی را از بالا انتخاب کنید.',
+  posterThemeLabel: 'تم پوستر',
+
+  matchesFormTitle: 'فرم اخیر',
+  matchesStreakWin: (count) => `${count} برد پیاپی`,
+  matchesStreakLoss: (count) => `${count} باخت پیاپی`,
+  matchesAvgKdaLabel: 'میانگین KDA',
+  matchesAvgGpmLabel: 'میانگین GPM',
+  matchesAvgDurLabel: 'میانگین زمان',
+  matchesFilterAll: 'همه',
+  matchesFilterWins: 'بردها',
+  matchesFilterLosses: 'باخت‌ها',
+  matchesFilterModeAll: 'همه مودها',
+  matchesFilterModeRanked: 'رنکد',
+  matchesFilterModeTurbo: 'توربو',
+  matchesFilterModeNormal: 'عادی',
+  matchesFilterNoResults: 'مسابقه‌ای با این فیلترها پیدا نشد.',
+  matchesFilterResetBtn: 'پاک کردن فیلترها',
+  matchesShowingFiltered: (shown, total) => `نمایش ${shown} از ${total}`,
+  matchesLoadingHeroHistory: (heroName) => `در حال دریافت بازی‌های ${heroName}...`,
 
   positions: {
     1: { label: 'کری', shortLabel: 'Pos 1', tag: 'P1' },
@@ -1126,21 +1208,32 @@ const FA: Translations = {
     `بهترین هم‌تیمی‌هایی که با ${heroName} هماهنگی بالایی دارند:`,
   matchupDirectionAria: 'جهت مچ‌آپ',
   heroPersonalStats: (games, wrPct) => `شما · ${games} بازی · ${wrPct}`,
+  heroPersonalStatsHint: 'برای دیدن بازی‌هایتان با این هیرو لمس کنید',
 
   counterPickerTitle: 'دستیار کانتر پیک',
-  counterPickerShortDesc: 'انتخاب ۱ تا ۳ هیروی حریف برای پیشنهاد فوری و آفلاین',
+  counterPickerShortDesc: 'انتخاب حریف و هم‌تیمی برای پیشنهاد فوری و آفلاین',
   counterPickerSubtitle: 'کاملاً آفلاین برای انتخاب هیرو',
   counterPickerBtn: 'کانتر پیک',
   counterPickerSearchPlaceholder: 'نام هیروی حریف (مثلاً PA، بارا، AM...)',
-  counterPickerEmptyTitle: 'هیروهای حریف را انتخاب کن',
+  counterPickerAllySearchPlaceholder: 'نام هیروی هم‌تیمی (مثلاً CM، اکس...)',
+  counterPickerEmptyTitle: 'ترکیب بازی را بچین',
   counterPickerEmptyDesc:
-    'تا ۳ هیرو که حریف برداشته اضافه کن تا بهترین گزینه‌های کانتر برای نقش دلخواهت فوراً نمایش داده شوند — کاملاً آفلاین.',
+    'تا ۵ هیروی حریف برای کانتر و تا ۴ هم‌تیمی برای هم‌افزایی انتخاب کن تا بهترین گزینه‌ها فوراً نمایش داده شوند — کاملاً آفلاین.',
   counterPickerSelectedLabel: (count, max) => `ترکیب حریف (${count} از ${max})`,
+  counterPickerEnemiesTab: (count, max) => `حریف‌ها (${count}/${max})`,
+  counterPickerAlliesTab: (count, max) => `هم‌تیمی‌ها (${count}/${max})`,
   counterPickerClearAll: 'پاک کردن همه',
   counterPickerAllRoles: 'همه',
-  counterPickerResultsCount: (count) => `${count} پیشنهاد برتر کانتر`,
+  counterPickerResultsCount: (count) => `${count} پیشنهاد برتر درفت`,
   counterPickerNoResults: 'برای این نقش گزینه قوی پیدا نشد. روی «همه» بزنید.',
   counterPickerPickUpTo3: '۳ هیرو انتخاب شده — یکی را برای تعویض حذف کنید',
+  counterPickerMaxSelected: (max) => `هر ${max} جایگاه پر شده — برای حذف لمس کنید`,
+  counterPickerMyPoolToggle: 'فقط هیروهای خودم',
+  counterPickerMyPoolNoResults: 'هیچ‌کدام از هیروهای بازی‌شده شما برای این ترکیب و نقش پیدا نشد. فیلتر را بردارید یا نقش «همه» را بزنید.',
+  counterPickerVsPrefix: 'مقابل',
+  counterPickerWithPrefix: 'با',
+  counterPickerEnemySummaryLabel: 'حریف‌ها',
+  counterPickerAllySummaryLabel: 'هم‌تیمی‌ها',
   pullToRefreshHint: 'برای بروزرسانی به پایین بکشید',
   releaseToRefreshHint: 'رها کنید تا بروزرسانی شود',
 
@@ -1285,10 +1378,11 @@ const FA: Translations = {
     `نسخه جدید Stash v${ver} آماده است${size ? ` (${size})` : ''}`,
   updateBannerWebTitle: 'نسخه جدید Stash آماده است',
   updateBannerDismissAria: 'بستن اعلان بروزرسانی',
-  languageTitle: 'زبان برنامه / Language',
+  languageTitle: 'زبان برنامه / Language / Язык',
   languageHint:
-    'هر زمان می‌توانید زبان برنامه و نکات راهنماها را بین انگلیسی و فارسی عوض کنید — کاملاً آفلاین.',
+    'هر زمان می‌توانید زبان برنامه را بین انگلیسی، روسی و فارسی عوض کنید — کاملاً آفلاین.',
   langEnglish: 'English',
+  langRussian: 'Русский',
   langPersian: 'فارسی',
   offlineIconsTitle: 'بسته آیکون‌های آفلاین',
   offlineIconsReady:
@@ -1327,13 +1421,515 @@ const FA: Translations = {
   updateErrorMsg: 'در حال حاضر بررسی بروزرسانی ممکن نشد. دوباره امتحان کنید.',
 };
 
+const RU: Translations = {
+  backToHeroes: 'Назад к списку героев',
+  settingsAria: 'Настройки',
+  switchLangAria: 'Выбрать язык',
+  langToggleChip: 'RU',
+  online: 'Онлайн',
+  offline: 'Офлайн',
+  offlineMode: 'Офлайн-режим',
+  patchPrefix: 'Патч',
+  sample: 'Тест',
+  syncing: 'Обновление...',
+  iconsProgress: (pct) => `Иконки ${pct}%`,
+  offlineReady: 'Готово офлайн',
+  cachedSuffix: (syncLabel) => `${syncLabel} (Кэш)`,
+  refresh: 'Обновить',
+  refreshAria: 'Обновить сборки',
+  tabHome: 'Главная',
+  tabHeroes: 'Герои',
+  tabTierList: 'Тир-лист',
+  tabMatches: 'Матчи',
+  favoriteAddAria: 'Добавить в избранное',
+  favoriteRemoveAria: 'Убрать из избранного',
+  toastFavAdded: (name) => `${name} добавлен в избранное`,
+  toastFavRemoved: (name) => `${name} убран из избранного`,
+  toastSynced: 'Сборки обновлены',
+  toastOfflineCache: 'Офлайн — показаны сохранённые сборки',
+
+  couldNotLoadBuilds: 'Не удалось загрузить сборки героев',
+  retry: 'Повторить',
+
+  searchPlaceholder: 'Поиск героя: AM, PA, Пудж, СФ, Бара...',
+  searchAria: 'Поиск героя по имени, сокращению или на русском',
+  clearSearch: 'Очистить поиск',
+  filterAll: 'Все',
+  noHeroesFound: (query) => `Герои${query ? ` по запросу «${query}»` : ''} не найдены.`,
+  noHeroesHint: 'Попробуйте никнейм (AM, Пудж, СФ, Бара) или смените фильтр атрибута.',
+  resetSearchFilter: 'Сбросить поиск и фильтр',
+  noStats: 'Нет данных',
+
+  tierRankAria: 'Диапазон рейтинга',
+  tierRolesAria: 'Позиции тир-листа',
+  tierAll: 'Все',
+  tierSortLabels: {
+    meta: 'Мета',
+    winRate: 'Винрейт',
+    pickRate: 'Пикрейт',
+  },
+  tierSortAria: (label) => `Сортировать: ${label}`,
+  tierPickSuffix: 'пик',
+  tierTapHeroHint: 'Нажмите на героя для сборки',
+  tierHeaderLabel: (tier) => `Тир ${tier}`,
+  tierNoData: (roleShort) => `Нет данных тир-листа для ${roleShort}`,
+  tierNoDataHint: 'Переключите позицию или обновите данные сборок.',
+  tierMetaSubtitles: {
+    S: 'Короли меты',
+    A: 'Сильные пики',
+    B: 'Надёжный выбор',
+    C: 'Ситуативные',
+    D: 'Вне меты',
+  },
+  bracketShortLabels: {
+    low: 'Herald–Archon',
+    mid: 'Legend–Ancient',
+    high: 'Divine–Immortal',
+  },
+  bracketFullLabels: {
+    low: 'Рекрут – Герой (Herald–Archon)',
+    mid: 'Легенда – Властелин (Legend–Ancient)',
+    high: 'Божество – Титан (Divine–Immortal)',
+  },
+  tierBadgeTitle: (tier, rank, bracketLabel) =>
+    `Тир ${tier} (#${rank}) в ${bracketLabel}`,
+  topMetaSpotlight: 'Топ меты',
+  heroCountPill: (count) => `${count} героев`,
+  hotInPatch: (patch) => `Топ патча ${patch}`,
+  seeTierList: 'Тир-лист',
+  colHero: 'Герой',
+  colTier: 'Тир',
+  colWinRate: 'Винрейт',
+  colPick: 'Пик',
+  viewListAria: 'Список',
+  viewGridAria: 'Компактная сетка',
+  tierViewGridAria: 'Сетка тиров',
+  tierViewListAria: 'Список по тирам',
+  matrixHint: 'Нажмите на скилл для совета · на уровень для деталей',
+
+  homeConnectTitle: 'Подключите профиль Dota 2',
+  homeConnectDesc:
+    'Введите Friend ID или ник один раз, чтобы автоматически видеть свой ранг, винрейт и любимых героев.',
+  homeConnectPlaceholder: 'Friend ID или ник в Dota 2...',
+  homeConnectBtn: 'Подключить',
+  homeSwitchAccount: 'Сменить',
+  homeDisconnectAccount: 'Отвязать',
+  homeRecentRecord: (w, l) => `${w}В – ${l}П`,
+  homeLast20Wr: '20 игр',
+  homeFavoritesTitle: 'Избранные герои',
+  homeAddHeroBtn: 'Добавить',
+  homeEditFavorites: 'Изменить',
+  homeDoneEditing: 'Готово',
+  homeFavoritesEmptyTitle: 'Соберите свой пул героев',
+  homeFavoritesEmptyDesc:
+    'Закрепите любимых героев для мгновенного доступа к их сборкам и тирам.',
+  homePickFavoritesBtn: 'Выбрать героев',
+  homeMostPlayedTitle: 'Ваши частые герои',
+  homeMostPlayedHint: 'Нажмите + чтобы закрепить',
+  homePinHeroBtn: 'Закрепить',
+  homePinnedBadge: 'В пуле',
+  homeMyStatsBadge: (games, wrPct) => `${games} игр · ${wrPct}`,
+  homeSearchHeroModalTitle: 'Избранные герои',
+  homeSearchHeroPlaceholder: 'Поиск героя: AM, PA, Пудж, СФ...',
+  homeLatestMatchLabel: 'Последний матч',
+  homeViewAllMatches: 'Все матчи',
+  homeSearchPlaceholder: 'Герой, игрок, Friend ID или ID матча...',
+  homeSearchAria: 'Поиск героев, игроков Dota 2, Friend ID или ID матча',
+  homeSearchHeroesSection: 'Герои',
+  homeSearchOpenMatch: (id) => `Открыть матч #${id}`,
+  homeSearchOpenPlayer: (id) => `Матчи игрока #${id}`,
+  homeSearchFindPlayer: (query) => `Найти игрока «${query}» в OpenDota`,
+  homeMatchHistoryBtn: 'История матчей',
+  matchHistoryTitle: 'История матчей',
+  backToHome: 'На главную',
+
+  matchesSetupTitle: 'Привяжите аккаунт Dota 2',
+  matchesSetupDesc:
+    'Введите Friend ID или ник один раз — история ваших последних матчей будет обновляться автоматически.',
+  matchesSetupPlaceholder: 'Ваш Friend ID или ник в Dota 2...',
+  matchesSetupBtn: 'Сохранить',
+  matchesSearchToggleBtn: 'Поиск',
+  matchesLookupTitle: 'Поиск ID матча или другого игрока',
+  matchesBackToMineBtn: 'К моим матчам',
+  matchesSetAsMineBtn: 'Сделать моим',
+  matchesViewingOtherLabel: 'Просмотр другого игрока',
+  matchesAutoUpdating: 'Обновление...',
+  posterStyleBroadcast: 'Эфир 16:9',
+  posterStyleStory: 'Сторис 9:16',
+  posterSelectPlayerLabel: 'Игрок на постере',
+  posterStoryHint: 'Вертикальный постер 9:16 — выберите любого игрока выше.',
+  posterThemeLabel: 'Тема постера',
+
+  matchesFormTitle: 'Форма',
+  matchesStreakWin: (count) => `Серия ${count} побед`,
+  matchesStreakLoss: (count) => `Серия ${count} поражений`,
+  matchesAvgKdaLabel: 'Ср. KDA',
+  matchesAvgGpmLabel: 'Ср. GPM',
+  matchesAvgDurLabel: 'Ср. время',
+  matchesFilterAll: 'Все',
+  matchesFilterWins: 'Победы',
+  matchesFilterLosses: 'Поражения',
+  matchesFilterModeAll: 'Все режимы',
+  matchesFilterModeRanked: 'Рейтинг',
+  matchesFilterModeTurbo: 'Турбо',
+  matchesFilterModeNormal: 'Обычный',
+  matchesFilterNoResults: 'Нет матчей под выбранные фильтры.',
+  matchesFilterResetBtn: 'Сбросить фильтры',
+  matchesShowingFiltered: (shown, total) => `Показано ${shown} из ${total}`,
+  matchesLoadingHeroHistory: (heroName) => `Загрузка матчей на ${heroName}...`,
+
+  positions: {
+    1: { label: 'Керри', shortLabel: 'Поз 1', tag: 'P1' },
+    2: { label: 'Мид', shortLabel: 'Поз 2', tag: 'P2' },
+    3: { label: 'Оффлейн', shortLabel: 'Поз 3', tag: 'P3' },
+    4: { label: 'Сап 4', shortLabel: 'Поз 4', tag: 'P4' },
+    5: { label: 'Сап 5', shortLabel: 'Поз 5', tag: 'P5' },
+  },
+  attributes: {
+    str: { label: 'Сила (STR)', short: 'STR' },
+    agi: { label: 'Ловкость (AGI)', short: 'AGI' },
+    int: { label: 'Интеллект (INT)', short: 'INT' },
+    all: { label: 'Универсал (UNI)', short: 'UNI' },
+  },
+  posLowData: 'Мало',
+  positionsAria: 'Позиции героя',
+
+  gamesLabel: 'игр',
+  winRateLabel: 'Винрейт',
+  roleShareLabel: 'Доля роли',
+  roleShareShort: 'Роль',
+  notCommonlyPlayed: (shortLabel, label) =>
+    `Редко играется на ${shortLabel} (${label}).`,
+  lowVolumeWarning: (shortLabel) =>
+    `Мало матчей на ${shortLabel}. Статистика может быть неточной.`,
+  insufficientDataTitle: (shortLabel, label) =>
+    `Недостаточно данных для ${shortLabel} (${label})`,
+  primarilyPlayedAs: (heroName, shortLabel, label) =>
+    `${heroName} обычно играется на ${shortLabel} (${label}).`,
+  switchToRole: (shortLabel, label) => `Перейти к ${shortLabel} · ${label}`,
+  heroSectionsAria: 'Разделы сборки героя',
+  heroTabItems: 'Предметы',
+  heroTabSkills: 'Скиллы',
+  heroTabNeutrals: 'Нейтралки',
+  heroTabMatchups: 'Матчапы',
+  noNeutralsForRole: 'Нет данных по нейтральным предметам для этой роли.',
+  noCountersForHero: 'Нет данных по матчапам для этого героя.',
+
+  buildPathsTitle: 'Варианты сборок',
+  buildPathsSubtitle: (count) => `${count} сборок · гайды + статистика`,
+  buildPathsAria: 'Варианты сборок',
+  wrShort: 'WR',
+  gamesShort: 'игр',
+  buildTags: {
+    Guide: 'Гайд',
+    Stats: 'Статы',
+    Popular: 'Топ',
+    Spell: 'Магия',
+    Physical: 'Физ',
+    Farm: 'Фарм',
+    Tank: 'Танк',
+    Utility: 'Саппорт',
+  },
+
+  itemsTitle: 'Порядок покупки предметов',
+  itemsHintWithTips: 'Нажмите на предмет для совета и статистики',
+  itemsHintStatsOnly: 'Нажмите на предмет для статистики',
+  phaseStarting: 'Стартовый закуп',
+  phaseEarly: 'Ранняя игра',
+  phaseCore: 'Основные предметы',
+  phaseLate: 'Поздняя игра',
+  phaseSituational: 'Ситуативные',
+  phaseRailShort: {
+    starting: 'СТАРТ',
+    early: 'РАННИЕ',
+    core: 'КОР',
+    late: 'ЛЕЙТ',
+    situational: 'СИТ.',
+  },
+  maxOrderLabel: 'Прокачка',
+  fullSkillTreeBtn: 'Ур. 1–18',
+  startingTotalGold: (gold) => `Всего ${gold}g`,
+  laneOpen: 'Старт линии',
+  guideOrderLtr: 'Порядок гайда · слева → направо',
+  bootsOrderLtr: 'Сапоги и линия · слева → направо',
+  timingOrderLtr: 'По таймингу · слева → направо',
+  lateUpgrades: 'Апгрейды и лейт',
+  situationalCounters: 'Против вражеского пика',
+  avgMinute: (min) => `Ср. ~${min} мин`,
+  pickShort: 'Пик',
+  closeItemNote: 'Закрыть заметку',
+  guideNoteBy: (author) => `Совет гайда · ${author}`,
+  liveItemRoleStats: (pickPct, winPct) =>
+    `Статистика на роли: покупают в ${pickPct} игр, винрейт ${winPct}.`,
+  noExtraItemNote: 'Дополнительного совета для этого предмета нет.',
+  hasGuideNote: 'Есть совет гайда',
+  winLetter: 'W',
+  pickLetter: 'P',
+
+  neutralItemsTitle: 'Нейтральные предметы',
+  neutralItemsSubtitle: 'Лучший выбор по разрядам',
+
+  skillBuildTitle: 'Прокачка скиллов (1–18)',
+  tapSkillForTip: 'Нажмите на скилл для совета',
+  skillLegendHint: 'T = Талант · + = Атрибуты',
+  hasAbilityNote: 'Есть совет по скиллу',
+  closeAbilityTip: 'Закрыть совет',
+  noAbilityTipForBuild: 'Для этой способности нет заметки в выбранной сборке.',
+  levelLabel: (lvl) => `Уровень ${lvl}`,
+  levelTalentName: (lvl) => `Талант ${lvl} уровня`,
+  attributeBonusName: 'Бонус к атрибутам (+Stats)',
+
+  talentTreeTitle: 'Древо талантов',
+  leftVsRight: 'Левый vs Правый',
+
+  countersTitle: 'Контрпики и матчапы',
+  countersSubtitle: 'Преимущество STRATZ',
+  counteredByTab: 'Контрится',
+  strongAgainstTab: 'Силён против',
+  bestWithTab: 'Союзники',
+  counteredByDesc: (heroName) =>
+    `Герои, которые сильнее всего контрят ${heroName} (винрейт ${heroName} против них):`,
+  strongAgainstDesc: (heroName) =>
+    `Герои, против которых ${heroName} чувствует себя лучше всего:`,
+  bestWithDesc: (heroName) =>
+    `Союзники с лучшей синергией с ${heroName}:`,
+  matchupDirectionAria: 'Направление матчапа',
+  heroPersonalStats: (games, wrPct) => `Вы · ${games} игр · ${wrPct}`,
+  heroPersonalStatsHint: 'Нажмите, чтобы открыть ваши матчи на этом герое',
+
+  counterPickerTitle: 'Контрпикер',
+  counterPickerShortDesc: 'Выберите врагов и союзников для мгновенных пиков офлайн',
+  counterPickerSubtitle: '100% офлайн помощник драфта',
+  counterPickerBtn: 'Контрпик',
+  counterPickerSearchPlaceholder: 'Добавить врага (AM, PA, Пудж...)',
+  counterPickerAllySearchPlaceholder: 'Добавить союзника (CM, Акс, Марс...)',
+  counterPickerEmptyTitle: 'Соберите драфт матча',
+  counterPickerEmptyDesc:
+    'Выберите до 5 героев врага и до 4 союзников, чтобы увидеть лучшие пики под вашу роль — работает офлайн.',
+  counterPickerSelectedLabel: (count, max) => `Пик врага (${count}/${max})`,
+  counterPickerEnemiesTab: (count, max) => `Враги (${count}/${max})`,
+  counterPickerAlliesTab: (count, max) => `Союзники (${count}/${max})`,
+  counterPickerClearAll: 'Очистить',
+  counterPickerAllRoles: 'Все',
+  counterPickerResultsCount: (count) => `Топ ${count} пиков`,
+  counterPickerNoResults: 'Подходящих пиков для этой роли не найдено. Выберите «Все».',
+  counterPickerPickUpTo3: 'Выбрано 3 героя — нажмите на героя для замены',
+  counterPickerMaxSelected: (max) => `Все ${max} слотов заняты — нажмите для удаления`,
+  counterPickerMyPoolToggle: 'Мои герои',
+  counterPickerMyPoolNoResults: 'Никто из вашего пула не подошёл под этот драфт и роль. Отключите «Мои герои» или выберите «Все».',
+  counterPickerVsPrefix: 'vs',
+  counterPickerWithPrefix: 'с',
+  counterPickerEnemySummaryLabel: 'Враги',
+  counterPickerAllySummaryLabel: 'Союзники',
+  pullToRefreshHint: 'Потяните вниз для обновления',
+  releaseToRefreshHint: 'Отпустите для обновления',
+
+  matchSearchPlaceholder: 'Friend ID, ник игрока или ID матча...',
+  matchSearchAria: 'Поиск Friend ID, ника игрока или ID матча Dota 2',
+  matchSearchBtn: 'Найти',
+  detectedMatchId: (id) => `Определён матч #${id}`,
+  detectedFriendId: (id) => `Определён Friend ID #${id}`,
+  tryAsMatchId: 'Открыть как ID матча',
+  tryAsFriendId: 'Искать как Friend ID',
+  pinMyIdBtn: 'Закрепить ID',
+  unpinMyIdBtn: 'Открепить',
+  pinnedIdToast: 'Friend ID сохранён для быстрого доступа',
+  unpinnedIdToast: 'Закреплённый ID удалён',
+  exportCsvBtn: 'Экспорт CSV',
+  csvExportedToast: (count) => `Экспортировано ${count} матчей в CSV`,
+  csvCopiedToast: 'CSV истории матчей скопирован',
+  exportFailedToast: 'Ошибка экспорта — попробуйте ещё раз',
+  playerResultsTitle: (count) => `Найденные игроки (${count})`,
+  noPlayersFound: (query) => `Игроки по запросу «${query}» не найдены.`,
+  recentMatchesTitle: (count) => `Последние матчи (${count})`,
+  tapMatchForPoster: 'Нажмите на матч для разбора',
+  matchWinLabel: 'ПОБЕДА',
+  matchLossLabel: 'ПОРАЖ.',
+  noPublicMatchesTitle: 'Публичные матчи не найдены',
+  noPublicMatchesHint:
+    'У этого профиля нет открытых матчей в OpenDota. Включите экспорт статистики в настройках Dota 2:',
+  exposePublicDataSteps: 'Dota 2 → Настройки → Сообщество → Открытая история матчей',
+  cachedMatchesTitle: 'Сохранённые матчи',
+  availableOfflineLabel: 'Доступно офлайн',
+  matchesEmptyTitle: 'Постеры и разбор матчей',
+  matchesEmptyDesc:
+    'Введите Friend ID, ник в Dota 2 или ID матча, чтобы открыть статистику OpenDota и создать HD-постер 16:9 или 9:16.',
+  loadingMatchPoster: 'Загрузка данных матча из OpenDota...',
+  loadingPlayerHistory: 'Загрузка истории матчей игрока...',
+  searchingPlayers: 'Поиск игроков в OpenDota...',
+  matchNotFound: (id) => `Матч #${id} не найден в OpenDota.`,
+  openDotaRequestFailed: 'Не удалось связаться с OpenDota. Попробуйте чуть позже.',
+  matchOfflineUnavailable: 'Нет сети, и этот матч ещё не сохранён на устройстве.',
+  backToMatches: 'Матчи',
+  fitPosterBtn: 'Вписать',
+  zoomPosterBtn: 'Увеличить',
+  downloadPngBtn: 'Скачать',
+  exportingPngBtn: 'Рендер...',
+  sharePosterBtn: 'Поделиться',
+  posterDownloadedToast: (filename) => `Сохранено: ${filename}`,
+  posterSavedGalleryToast: 'Постер сохранён в галерею (Pictures/Stash)',
+  posterSharedToast: 'Постер отправлен',
+  posterFitHint: 'Нажмите «Увеличить» для деталей или «Скачать» для HD PNG.',
+  posterZoomHint: 'Проведите вбок, чтобы рассмотреть постер 16:9 полностью.',
+
+  postMatchTabOverview: 'Обзор',
+  postMatchTabGraphs: 'Графики',
+  postMatchTabMapDraft: 'Карта и драфт',
+  postMatchTabBuilds: 'Сборки',
+  postMatchPosterBtn: 'Постер PNG',
+  postMatchRadiantVictory: 'Победа сил Света',
+  postMatchDireVictory: 'Победа сил Тьмы',
+  postMatchFirstBlood: 'Первая кровь',
+  postMatchScoreboardItems: 'Предметы',
+  postMatchScoreboardCombat: 'Бой',
+  postMatchScoreboardFarm: 'Фарм',
+  postMatchScoreboardSupport: 'Саппорт',
+  postMatchTapPlayerHint: 'Нажмите на игрока для бенчмарков, таймингов и прокачки',
+  postMatchMvpBadge: 'MVP',
+  postMatchMostHeroDmg: 'Топ урон',
+  postMatchMostTowerDmg: 'Топ по башням',
+  postMatchHighestNw: 'Топ нетворс',
+  postMatchYouBadge: 'ВЫ',
+  postMatchAbandonedBadge: 'Покинул',
+  postMatchViewHeroBuild: 'Сборка',
+  postMatchViewPlayerHistory: 'Матчи',
+  postMatchStoryCardBtn: 'Сторис 9:16',
+  postMatchBenchmarksTitle: 'Бенчмарки героя',
+  postMatchBenchTopPct: (topPct) => `Топ ${topPct}%`,
+  postMatchItemTimingsTitle: 'Тайминги покупок',
+  postMatchSkillOrderTitle: 'Прокачка в матче (1–18)',
+  postMatchNoSkillOrder: 'Порядок прокачки для этого игрока не записан.',
+  postMatchTapItemHint: 'Нажмите на предмет, чтобы увидеть название и минуту',
+  postMatchBoughtAt: (min) => `Куплен на ${min} мин`,
+  postMatchGraphGoldAdv: 'Золото',
+  postMatchGraphXpAdv: 'Опыт (XP)',
+  postMatchGraphNetWorth: 'Нетворс',
+  postMatchGraphScrubHint: 'Коснитесь или проведите по графику для любой минуты',
+  postMatchPeakRadiant: 'Пик Radiant',
+  postMatchPeakDire: 'Пик Dire',
+  postMatchUnparsedTitle: 'Реплей ещё не разобран',
+  postMatchUnparsedDesc:
+    'OpenDota ещё не обработал реплей, поэтому графики, варды и тайминги недоступны. Запросите бесплатный разбор и обновите через минуту.',
+  postMatchRequestParseBtn: 'Запросить разбор реплея',
+  postMatchRequestingParseBtn: 'Отправка...',
+  postMatchParseRequestedMsg:
+    'Запрос отправлен! Обычно OpenDota обрабатывает реплей за 1–2 минуты — нажмите Обновить.',
+  postMatchParseFailedMsg: 'Не удалось отправить запрос. Попробуйте позже.',
+  postMatchTeamComparisonTitle: 'Сравнение команд',
+  postMatchPlayerRankingTitle: 'Рейтинг 10 игроков',
+  postMatchStructuresTitle: 'Постройки и карта',
+  postMatchLaneTop: 'Топ',
+  postMatchLaneMid: 'Мид',
+  postMatchLaneBot: 'Бот',
+  postMatchDraftPicksTitle: 'Порядок пиков',
+  postMatchDraftBansTitle: 'Баны',
+  postMatchDraftEmpty: 'Порядок пиков и банов для этого режима не записан.',
+  postMatchTimelineTitle: 'События и тимфайты',
+  postMatchTimelineAll: 'Все',
+  postMatchTimelineObjectives: 'Объекты',
+  postMatchTimelineTeamfights: 'Драки',
+  postMatchTeamfightDeaths: (count) => `${count} смертей`,
+  postMatchBuildsCompareHint: 'Нажмите на героя, чтобы открыть его актуальную сборку в Stash',
+  postMatchSupportUnparsedHint: 'Варды, стаки и станы доступны после разбора реплея',
+  postMatchAllPlayers: 'Все 10',
+  postMatchRadiant: 'Radiant',
+  postMatchDire: 'Dire',
+  postMatchNetWorth: 'Нетворс',
+  postMatchHeroDmg: 'Урон героям',
+  postMatchTowerDmg: 'Урон башням',
+  postMatchHealing: 'Лечение',
+  postMatchLastHits: 'Добивания',
+  postMatchKills: 'Убийства',
+  postMatchWards: 'Варды (Obs/Sen)',
+  postMatchDewards: 'Деварды',
+  postMatchStacks: 'Стаки',
+  postMatchStuns: 'Станы (сек)',
+  postMatchBuybacks: 'Байбэки',
+  postMatchApm: 'APM',
+  postMatchKp: 'Участие (KP)',
+  postMatchLaneEff: 'Эфф. линии',
+  postMatchPosterStudioTitle: 'Постер матча PNG',
+  postMatchBackToMatch: 'Назад к матчу',
+
+  settingsTitle: 'Настройки Stash',
+  closeSettings: 'Закрыть настройки',
+  themeTitle: 'Тема оформления',
+  themeHint: 'Выберите любимую тему — сохраняется офлайн на устройстве.',
+  themeDefaultBadge: 'По умолчанию',
+  appIconTitle: 'Иконка приложения',
+  appIconHintNative: 'Иконка на рабочем столе обновится за пару секунд — данные сохранятся.',
+  appIconHintWeb: 'Меняет иконку Stash в шапке и вкладке браузера.',
+  appIconChangedNativeToast: 'Иконка обновлена — рабочий стол обновится через пару секунд',
+  appIconChangedWebToast: 'Иконка приложения обновлена',
+  updateBannerApkTitle: (ver, size) =>
+    `Доступна Stash v${ver}${size ? ` (${size})` : ''}`,
+  updateBannerWebTitle: 'Доступна новая версия Stash',
+  updateBannerDismissAria: 'Скрыть уведомление об обновлении',
+  languageTitle: 'Язык / Language / زبان',
+  languageHint:
+    'Переключайте интерфейс между английским, русским и персидским в любой момент — работает офлайн.',
+  langEnglish: 'English',
+  langRussian: 'Русский',
+  langPersian: 'فارسی',
+  offlineIconsTitle: 'Офлайн-пакет иконок',
+  offlineIconsReady:
+    'Все иконки героев, предметов и способностей сохранены на устройстве для мгновенной работы офлайн.',
+  offlineIconsDownloading: (pct) =>
+    `Загрузка иконок героев, предметов и скиллов (${pct}%)...`,
+  offlineIconsIdle:
+    'Один раз загружает все иконки, чтобы каждая страница открывалась без интернета.',
+  offlineIconsCachingBtn: (pct) => `Кэширование иконок (${pct}%)...`,
+  offlineIconsDownloadBtn: 'Скачать все иконки',
+  offlineIconsConnectBtn: 'Подключитесь к сети для загрузки',
+  datasetTitle: 'База сборок',
+  datasetPatch: 'Патч',
+  datasetSource: 'Источник',
+  datasetSourceStratz: 'STRATZ ежедневно',
+  datasetSourceMock: 'Тестовые данные',
+  datasetHeroes: 'Героев',
+  datasetLastSync: 'Обновлено',
+  refreshingBuildsBtn: 'Обновление сборок...',
+  refreshBuildsNowBtn: 'Обновить сборки сейчас',
+  installTip:
+    'Установите Stash через меню браузера (Добавить на главный экран) для полноэкранной работы офлайн рядом с клавиатурой.',
+  appUpdatesTitle: 'Обновления',
+  appCurrentVersion: 'Текущая версия',
+  checkForUpdatesBtn: 'Проверить обновления',
+  checkingUpdatesBtn: 'Проверка...',
+  appUpToDateMsg: (ver) => `Установлена последняя версия (${ver}).`,
+  appUpdateAvailableMsg: (ver, size) =>
+    `Доступна новая версия v${ver}${size ? ` (${size})` : ''}!`,
+  downloadUpdateApkBtn: (ver) => `Скачать обновление (v${ver})`,
+  apkInPlaceNote:
+    'Устанавливается поверх текущей версии — тема, язык и аккаунт сохранятся.',
+  webUpdateReadyMsg: 'Доступна новая версия Stash.',
+  reloadToUpdateBtn: 'Обновить сейчас',
+  updateOfflineMsg: 'Подключитесь к интернету для проверки обновлений.',
+  updateErrorMsg: 'Не удалось проверить обновления. Попробуйте позже.',
+};
+
 export const TRANSLATIONS: Record<Language, Translations> = {
   en: EN,
+  ru: RU,
   fa: FA,
 };
 
 export function translateBuildSummary(summary: string, lang: Language): string {
-  if (lang !== 'fa' || !summary) return summary;
+  if (!summary || lang === 'en') return summary;
+  if (lang === 'ru') {
+    return summary
+      .replace(/^Patch\s+([^\s]+)\s+guide:\s*/i, 'Гайд патча $1: ')
+      .replace(/^In-Game\s+guide:\s*/i, 'Внутриигровой гайд: ')
+      .replace(/^Patch\s+([^\s]+)\s+reference guide by\s+/i, 'Гайд патча $1 от ')
+      .replace(/^Live pub stats progression:\s*/i, 'Сборка по статистике пабов: ')
+      .replace(/^Live pub stats progression for this role\.$/i, 'Сборка по статистике пабов для этой роли.')
+      .replace(/^Alternative\s+(.+?)\s+route:\s*/i, 'Альтернативный билд ($1): ')
+      .replace(/^Spell-focused build around\s+/i, 'Магический билд через ')
+      .replace(/^Right-click & skirmish build around\s+/i, 'Физический билд через ')
+      .replace(/^Scaling farm route around\s+/i, 'Фарм-билд в лейт через ')
+      .replace(/^Frontline & team aura build around\s+/i, 'Танк и ауры через ')
+      .replace(/^Team utility & save route around\s+/i, 'Саппорт и сейв через ');
+  }
   return summary
     .replace(/^Patch\s+([^\s]+)\s+guide:\s*/i, 'راهنمای پچ $1: ')
     .replace(/^In-Game\s+guide:\s*/i, 'راهنمای داخل بازی: ')
@@ -1350,16 +1946,39 @@ export function translateBuildSummary(summary: string, lang: Language): string {
 
 export function formatRelativeTimeLocalized(isoString: string, lang: Language): string {
   const ts = Date.parse(isoString);
-  if (Number.isNaN(ts)) return lang === 'fa' ? 'نامشخص' : 'Unknown';
+  if (Number.isNaN(ts)) {
+    return lang === 'fa' ? 'نامشخص' : lang === 'ru' ? 'Неизвестно' : 'Unknown';
+  }
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return lang === 'fa' ? 'هم‌اکنون' : 'Just now';
+  if (diffSec < 60) {
+    return lang === 'fa' ? 'هم‌اکنون' : lang === 'ru' ? 'только что' : 'Just now';
+  }
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return lang === 'fa' ? `${diffMin} دقیقه پیش` : `${diffMin}m ago`;
+  if (diffMin < 60) {
+    return lang === 'fa'
+      ? `${diffMin} دقیقه پیش`
+      : lang === 'ru'
+        ? `${diffMin} мин назад`
+        : `${diffMin}m ago`;
+  }
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return lang === 'fa' ? `${diffHr} ساعت پیش` : `${diffHr}h ago`;
+  if (diffHr < 24) {
+    return lang === 'fa'
+      ? `${diffHr} ساعت پیش`
+      : lang === 'ru'
+        ? `${diffHr} ч назад`
+        : `${diffHr}h ago`;
+  }
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 14) return lang === 'fa' ? `${diffDay} روز پیش` : `${diffDay}d ago`;
-  return new Date(ts).toLocaleDateString(lang === 'fa' ? 'fa-IR' : 'en-US', {
+  if (diffDay < 14) {
+    return lang === 'fa'
+      ? `${diffDay} روز پیش`
+      : lang === 'ru'
+        ? `${diffDay} дн назад`
+        : `${diffDay}d ago`;
+  }
+  const locale = lang === 'fa' ? 'fa-IR' : lang === 'ru' ? 'ru-RU' : 'en-US';
+  return new Date(ts).toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
   });
@@ -1368,7 +1987,8 @@ export function formatRelativeTimeLocalized(isoString: string, lang: Language): 
 export function formatExactTimestampLocalized(isoString: string, lang: Language): string {
   const ts = Date.parse(isoString);
   if (Number.isNaN(ts)) return isoString;
-  return new Date(ts).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US', {
+  const locale = lang === 'fa' ? 'fa-IR' : lang === 'ru' ? 'ru-RU' : 'en-US';
+  return new Date(ts).toLocaleString(locale, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

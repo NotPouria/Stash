@@ -849,7 +849,7 @@ function patchBuildGradle() {
   if (!gradle.includes('resourceConfigurations')) {
     gradle = gradle.replace(
       /(versionName\s+"[^"]*")/,
-      `$1\n        resourceConfigurations += ["en", "fa"]`,
+      `$1\n        resourceConfigurations += ["en", "fa", "ru"]`,
     );
   }
 

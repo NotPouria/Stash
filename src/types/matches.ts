@@ -136,6 +136,8 @@ export interface OpenDotaMatchPlayer {
   lane_efficiency_pct?: number | null;
   roshan_kills?: number | null;
   tower_kills?: number | null;
+  max_multi_kill?: number | null;
+  max_kill_streak?: number | null;
   benchmarks?: OpenDotaPlayerBenchmarks | null;
 }
 

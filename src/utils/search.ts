@@ -11,12 +11,14 @@ export interface IndexedHero {
 }
 
 /**
- * Normalizes Latin case and Persian/Arabic character variants (ي→ی, ك→ک, آ/أ/إ→ا,
- * ZWNJ/diacritics) so Persian and English hero queries match seamlessly.
+ * Normalizes Latin case, Russian ё→е, and Persian/Arabic character variants
+ * (ي→ی, ك→ک, آ/أ/إ→ا, ZWNJ/diacritics) so English, Russian, and Persian hero
+ * queries match seamlessly.
  */
 function normalizeSearchText(text: string): string {
   return text
     .toLowerCase()
+    .replace(/ё/g, 'е')
     .replace(/[\u064a\u0649]/g, '\u06cc') // ي / ى -> ی
     .replace(/\u0643/g, '\u06a9') // ك -> ک
     .replace(/[\u0622\u0623\u0625]/g, '\u0627') // آ / أ / إ -> ا
@@ -26,7 +28,7 @@ function normalizeSearchText(text: string): string {
 }
 
 function compactText(text: string): string {
-  return normalizeSearchText(text).replace(/[^a-z0-9\u0600-\u06ff]/g, '');
+  return normalizeSearchText(text).replace(/[^a-z0-9\u0400-\u04ff\u0600-\u06ff]/g, '');
 }
 
 function subsequenceScore(query: string, target: string): number {

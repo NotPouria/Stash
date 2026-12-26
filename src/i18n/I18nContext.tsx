@@ -25,10 +25,20 @@ import {
 
 const LANG_STORAGE_KEY = 'stash:v1:lang';
 
+export const LANGUAGE_OPTIONS: ReadonlyArray<{
+  id: Language;
+  short: string;
+  nativeName: string;
+}> = [
+  { id: 'en', short: 'EN', nativeName: 'English' },
+  { id: 'ru', short: 'RU', nativeName: 'Русский' },
+  { id: 'fa', short: 'فا', nativeName: 'فارسی' },
+];
+
 function readStoredLanguage(): Language {
   try {
     const raw = window.localStorage.getItem(LANG_STORAGE_KEY);
-    if (raw === 'fa' || raw === 'en') return raw;
+    if (raw === 'fa' || raw === 'en' || raw === 'ru') return raw;
   } catch {
     // Ignore storage access errors
   }
@@ -38,6 +48,7 @@ function readStoredLanguage(): Language {
 interface I18nContextValue {
   lang: Language;
   isFa: boolean;
+  isRu: boolean;
   dir: 'ltr' | 'rtl';
   t: Translations;
   setLang: (next: Language) => void;
@@ -116,7 +127,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const toggleLang = useCallback(() => {
     setLangState((prev) => {
-      const next: Language = prev === 'en' ? 'fa' : 'en';
+      const next: Language = prev === 'en' ? 'ru' : prev === 'ru' ? 'fa' : 'en';
       try {
         window.localStorage.setItem(LANG_STORAGE_KEY, next);
       } catch {
@@ -144,6 +155,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       lang,
       isFa: lang === 'fa',
+      isRu: lang === 'ru',
       dir: lang === 'fa' ? 'rtl' : 'ltr',
       t: TRANSLATIONS[lang],
       setLang,

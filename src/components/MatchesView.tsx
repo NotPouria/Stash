@@ -16,14 +16,17 @@ import {
   Clock,
   Download,
   FileSpreadsheet,
+  Flame,
   HardDrive,
   History,
   Loader2,
   Maximize2,
   Minimize2,
   Monitor,
+  Palette,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Search,
   Share2,
   ShieldAlert,
@@ -44,10 +47,13 @@ import {
   didPlayerWin,
   exportRecentMatchesCsv,
   fetchMatchDetail,
+  fetchPlayerAvatar,
+  fetchPlayerMatchesByHero,
   fetchPlayerProfileAndMatches,
   formatGameModeLabel,
   formatMatchDuration,
   formatRankTier,
+  getCachedPlayerAvatar,
   getDefaultConstants,
   getOpenDotaConstants,
   isRadiantSlot,
@@ -57,6 +63,7 @@ import {
   resolveHeroMeta,
   searchPlayersByName,
 } from '../services/opendota';
+import { THEMES, useTheme, type ThemeId } from '../theme/ThemeContext';
 import type { HeroBuild } from '../types/builds';
 import type {
   CachedMatchEntry,
@@ -67,6 +74,8 @@ import type {
   OpenDotaPlayerSearchResult,
   OpenDotaRecentMatch,
 } from '../types/matches';
+import { formatPct } from '../utils/format';
+import { POSTER_THEMES } from '../utils/posterThemes';
 import { PullToRefresh } from './PullToRefresh';
 
 const MatchDetailView = lazy(() =>
@@ -79,11 +88,21 @@ const MatchStoryPoster = lazy(() =>
   import('./MatchStoryPoster').then((m) => ({ default: m.MatchStoryPoster })),
 );
 
+type MatchResultFilter = 'all' | 'win' | 'loss';
+type MatchModeFilter = 'all' | 'ranked' | 'turbo' | 'normal';
+
+function classifyMatchMode(m: OpenDotaRecentMatch): Exclude<MatchModeFilter, 'all'> {
+  if (m.game_mode === 23) return 'turbo';
+  if (m.lobby_type === 7) return 'ranked';
+  return 'normal';
+}
+
 interface MatchesViewProps {
   myProfile: MyDotaProfileState;
   datasetHeroes?: HeroBuild[] | null;
   initialMatchId?: number | null;
   initialPlayerId?: number | null;
+  initialHeroFilterId?: number | null;
   posterMode?: boolean;
   online: boolean;
   onActiveMatchChange?: (matchId: number | null) => void;
@@ -152,6 +171,7 @@ export const MatchesView = memo(function MatchesView({
   datasetHeroes,
   initialMatchId,
   initialPlayerId,
+  initialHeroFilterId,
   posterMode = false,
   online,
   onActiveMatchChange,
@@ -160,6 +180,7 @@ export const MatchesView = memo(function MatchesView({
   onToast,
 }: MatchesViewProps) {
   const { lang, isFa, t } = useI18n();
+  const { theme: appTheme } = useTheme();
 
   const [constants, setConstants] = useState<OpenDotaConstants>(() =>
     getDefaultConstants(),
@@ -188,13 +209,28 @@ export const MatchesView = memo(function MatchesView({
   const [otherMatches, setOtherMatches] = useState<OpenDotaRecentMatch[]>([]);
   const [otherFromCache, setOtherFromCache] = useState(false);
 
+  // Match History Quick Filters (Result, Mode, Hero)
+  const [resultFilter, setResultFilter] = useState<MatchResultFilter>('all');
+  const [modeFilter, setModeFilter] = useState<MatchModeFilter>('all');
+  const [heroFilterId, setHeroFilterId] = useState<number | null>(
+    initialHeroFilterId ?? null,
+  );
+  const [heroSpecificMatches, setHeroSpecificMatches] = useState<
+    OpenDotaRecentMatch[] | null
+  >(null);
+  const [loadingHeroMatches, setLoadingHeroMatches] = useState(false);
+
   // Active Match Poster state
   const [activeMatch, setActiveMatch] = useState<OpenDotaMatchDetail | null>(
     null,
   );
   const [activeMatchFromCache, setActiveMatchFromCache] = useState(false);
   const [posterStyle, setPosterStyle] = useState<MatchPosterStyle>('broadcast');
+  const [posterTheme, setPosterTheme] = useState<ThemeId>(appTheme);
   const [storyPlayerSlot, setStoryPlayerSlot] = useState<number>(0);
+  const [spotlightAvatarUrl, setSpotlightAvatarUrl] = useState<string | null>(
+    null,
+  );
 
   const [loadingState, setLoadingState] = useState<
     null | 'search' | 'player' | 'match'
@@ -495,6 +531,239 @@ export const MatchesView = memo(function MatchesView({
   const displayedFromCache = otherProfile ? otherFromCache : myProfile.fromCache;
   const isViewingOther = Boolean(otherProfile);
 
+  // Sync posterTheme with active app theme when entering poster studio
+  useEffect(() => {
+    if (posterMode) {
+      setPosterTheme(appTheme);
+    }
+  }, [posterMode, appTheme]);
+
+  // Sync incoming hero filter from Hero Detail personal stats pill
+  useEffect(() => {
+    if (typeof initialHeroFilterId === 'number' && initialHeroFilterId > 0) {
+      setHeroFilterId(initialHeroFilterId);
+      setResultFilter('all');
+      setModeFilter('all');
+    } else if (initialHeroFilterId === null) {
+      setHeroFilterId(null);
+      setHeroSpecificMatches(null);
+    }
+  }, [initialHeroFilterId]);
+
+  // Reset filters when switching between own account and another player
+  const activeAccountId = displayedProfile?.account_id ?? null;
+  useEffect(() => {
+    setResultFilter('all');
+    setModeFilter('all');
+    setHeroSpecificMatches(null);
+    if (!initialHeroFilterId) {
+      setHeroFilterId(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAccountId]);
+
+  // Load up to 20 matches for a specifically filtered hero when online
+  useEffect(() => {
+    if (!heroFilterId || !activeAccountId || !online) {
+      setHeroSpecificMatches(null);
+      setLoadingHeroMatches(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingHeroMatches(true);
+    void fetchPlayerMatchesByHero(activeAccountId, heroFilterId)
+      .then((matches) => {
+        if (!cancelled) {
+          setHeroSpecificMatches(matches);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHeroSpecificMatches(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingHeroMatches(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [heroFilterId, activeAccountId, online]);
+
+  // Resolve spotlight player's Steam profile picture for 9:16 Story Poster
+  useEffect(() => {
+    if (!activeMatch || !posterMode || posterStyle !== 'story') {
+      return;
+    }
+    const target =
+      activeMatch.players.find((p) => p.player_slot === storyPlayerSlot) ??
+      activeMatch.players[0];
+    const accId = target?.account_id ?? null;
+    if (!accId) {
+      setSpotlightAvatarUrl(null);
+      return;
+    }
+    if (
+      myProfile.profile?.account_id === accId &&
+      myProfile.profile.avatarfull
+    ) {
+      setSpotlightAvatarUrl(myProfile.profile.avatarfull);
+      return;
+    }
+    if (otherProfile?.account_id === accId && otherProfile.avatarfull) {
+      setSpotlightAvatarUrl(otherProfile.avatarfull);
+      return;
+    }
+    const cached = getCachedPlayerAvatar(accId);
+    if (cached) {
+      setSpotlightAvatarUrl(cached);
+      return;
+    }
+    setSpotlightAvatarUrl(null);
+    if (!online) return;
+    let cancelled = false;
+    void fetchPlayerAvatar(accId).then((url) => {
+      if (!cancelled) {
+        setSpotlightAvatarUrl(url);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeMatch,
+    posterMode,
+    posterStyle,
+    storyPlayerSlot,
+    myProfile.profile?.account_id,
+    myProfile.profile?.avatarfull,
+    otherProfile?.account_id,
+    otherProfile?.avatarfull,
+    online,
+  ]);
+
+  const effectiveBaseMatches = useMemo(() => {
+    if (heroFilterId && heroSpecificMatches && heroSpecificMatches.length > 0) {
+      return heroSpecificMatches;
+    }
+    return displayedMatches;
+  }, [displayedMatches, heroFilterId, heroSpecificMatches]);
+
+  const availableModes = useMemo(() => {
+    const set = new Set<Exclude<MatchModeFilter, 'all'>>();
+    for (const m of effectiveBaseMatches) {
+      set.add(classifyMatchMode(m));
+    }
+    return set;
+  }, [effectiveBaseMatches]);
+
+  const heroFilterChips = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const m of displayedMatches) {
+      counts.set(m.hero_id, (counts.get(m.hero_id) ?? 0) + 1);
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([heroId, count]) => ({
+        heroId,
+        count,
+        hero: resolveHeroMeta(heroId, datasetHeroes, constants),
+      }));
+
+    if (
+      heroFilterId &&
+      !sorted.some((entry) => entry.heroId === heroFilterId)
+    ) {
+      sorted.unshift({
+        heroId: heroFilterId,
+        count:
+          heroSpecificMatches?.length ??
+          counts.get(heroFilterId) ??
+          0,
+        hero: resolveHeroMeta(heroFilterId, datasetHeroes, constants),
+      });
+    }
+    return sorted;
+  }, [displayedMatches, heroFilterId, heroSpecificMatches, datasetHeroes, constants]);
+
+  const filteredMatches = useMemo(() => {
+    return effectiveBaseMatches.filter((m) => {
+      if (heroFilterId && m.hero_id !== heroFilterId) return false;
+      if (resultFilter !== 'all') {
+        const win = didPlayerWin(m.player_slot, m.radiant_win);
+        if (resultFilter === 'win' && !win) return false;
+        if (resultFilter === 'loss' && win) return false;
+      }
+      if (modeFilter !== 'all' && classifyMatchMode(m) !== modeFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [effectiveBaseMatches, heroFilterId, resultFilter, modeFilter]);
+
+  const hasActiveFilters =
+    resultFilter !== 'all' || modeFilter !== 'all' || heroFilterId !== null;
+
+  const recentFormSummary = useMemo(() => {
+    const source = heroFilterId ? filteredMatches : displayedMatches;
+    if (source.length === 0) return null;
+
+    let wins = 0;
+    let sumK = 0;
+    let sumD = 0;
+    let sumA = 0;
+    let sumGpm = 0;
+    let gpmCount = 0;
+    let sumDur = 0;
+
+    const results = source.map((m) => {
+      const win = didPlayerWin(m.player_slot, m.radiant_win);
+      if (win) wins += 1;
+      sumK += m.kills;
+      sumD += m.deaths;
+      sumA += m.assists;
+      sumDur += m.duration;
+      if (typeof m.gold_per_min === 'number' && m.gold_per_min > 0) {
+        sumGpm += m.gold_per_min;
+        gpmCount += 1;
+      }
+      return win;
+    });
+
+    const firstResult = results[0];
+    let streakCount = 0;
+    for (const r of results) {
+      if (r === firstResult) streakCount += 1;
+      else break;
+    }
+
+    const total = source.length;
+    return {
+      total,
+      wins,
+      losses: total - wins,
+      winRate: (wins / total) * 100,
+      last10: results.slice(0, 10),
+      streakType: firstResult ? ('win' as const) : ('loss' as const),
+      streakCount,
+      avgK: (sumK / total).toFixed(1),
+      avgD: (sumD / total).toFixed(1),
+      avgA: (sumA / total).toFixed(1),
+      avgGpm: gpmCount > 0 ? Math.round(sumGpm / gpmCount) : null,
+      avgDuration: Math.round(sumDur / total),
+    };
+  }, [displayedMatches, filteredMatches, heroFilterId]);
+
+  const handleResetMatchFilters = useCallback(() => {
+    setResultFilter('all');
+    setModeFilter('all');
+    setHeroFilterId(null);
+    setHeroSpecificMatches(null);
+  }, []);
+
   const handleExportCsv = async () => {
     if (!displayedProfile || displayedMatches.length === 0) return;
     try {
@@ -524,13 +793,14 @@ export const MatchesView = memo(function MatchesView({
     const w = isStory ? STORY_WIDTH : BROADCAST_WIDTH;
     const h = isStory ? STORY_HEIGHT : BROADCAST_HEIGHT;
     const ratio = isStory ? 1.5 : 2;
+    const activePalette = POSTER_THEMES[posterTheme] ?? POSTER_THEMES.crimson;
     return toPng(node, {
       pixelRatio: ratio,
       width: w,
       height: h,
       canvasWidth: Math.round(w * ratio),
       canvasHeight: Math.round(h * ratio),
-      backgroundColor: isStory ? '#080B11' : '#0B0E14',
+      backgroundColor: activePalette.canvasBg,
       cacheBust: false,
       style: {
         transform: 'none',
@@ -831,6 +1101,46 @@ export const MatchesView = memo(function MatchesView({
           </button>
         </div>
 
+        {/* Poster Color Theme Selector (5 App Themes) */}
+        <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-2.5 py-2 space-y-1.5">
+          <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <Palette className="w-3 h-3 text-[var(--accent)]" />
+              <span>{t.posterThemeLabel}</span>
+            </span>
+            <span dir="ltr" className="text-[var(--text-primary)]">
+              {THEMES.find((th) => th.id === posterTheme)?.name}
+            </span>
+          </div>
+          <div dir="ltr" className="grid grid-cols-5 gap-1">
+            {THEMES.map((item) => {
+              const active = posterTheme === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPosterTheme(item.id)}
+                  aria-pressed={active}
+                  className={`h-8 px-1 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 ${
+                    active
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                      : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-3 h-3 rounded-full border border-black/30 shrink-0"
+                    style={{
+                      background: `linear-gradient(135deg, ${item.swatches[0]} 45%, ${item.swatches[2]} 55%)`,
+                    }}
+                  />
+                  <span className="truncate">{item.shortName}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Spotlight Player Selector (only in Story 9:16 mode) */}
         {isStory && (
           <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-2.5 py-2 space-y-1.5">
@@ -876,7 +1186,11 @@ export const MatchesView = memo(function MatchesView({
         <div className={isStory ? 'max-w-[390px] mx-auto w-full' : 'w-full'}>
           <div
             ref={previewContainerRef}
-            className={`w-full rounded-2xl bg-[#080B11] border border-[var(--border-strong)] shadow-2xl ${
+            style={{
+              backgroundColor:
+                (POSTER_THEMES[posterTheme] ?? POSTER_THEMES.crimson).canvasBg,
+            }}
+            className={`w-full rounded-2xl border border-[var(--border-strong)] shadow-2xl ${
               zoomed ? 'overflow-x-auto' : 'overflow-hidden'
             }`}
           >
@@ -902,8 +1216,14 @@ export const MatchesView = memo(function MatchesView({
                 <Suspense
                   fallback={
                     <div
-                      style={{ width: canvasW, height: canvasH }}
-                      className="bg-[#0B0E14] flex items-center justify-center"
+                      style={{
+                        width: canvasW,
+                        height: canvasH,
+                        backgroundColor:
+                          (POSTER_THEMES[posterTheme] ?? POSTER_THEMES.crimson)
+                            .canvasBg,
+                      }}
+                      className="flex items-center justify-center"
                     >
                       <Loader2 className="w-12 h-12 text-[var(--accent)] animate-spin" />
                     </div>
@@ -911,18 +1231,21 @@ export const MatchesView = memo(function MatchesView({
                 >
                   {isStory ? (
                     <MatchStoryPoster
-                      key={`${activeMatch.match_id}-story`}
+                      key={`${activeMatch.match_id}-story-${posterTheme}`}
                       ref={posterRef}
                       match={activeMatch}
                       spotlightPlayerSlot={storyPlayerSlot}
+                      posterTheme={posterTheme}
+                      playerAvatarUrl={spotlightAvatarUrl}
                       datasetHeroes={datasetHeroes}
                       constants={constants}
                     />
                   ) : (
                     <MatchPoster
-                      key={`${activeMatch.match_id}-broadcast`}
+                      key={`${activeMatch.match_id}-broadcast-${posterTheme}`}
                       ref={posterRef}
                       match={activeMatch}
+                      posterTheme={posterTheme}
                       datasetHeroes={datasetHeroes}
                       constants={constants}
                       highlightAccountId={
@@ -1378,8 +1701,8 @@ export const MatchesView = memo(function MatchesView({
 
       {/* Recent Matches List (or Private Profile Hint) */}
       {!loadingState && displayedProfile && (
-        <section className="space-y-2">
-          {displayedMatches.length === 0 && !myProfile.syncing ? (
+        <section className="space-y-2.5">
+          {displayedMatches.length === 0 && !myProfile.syncing && !heroFilterId ? (
             <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--warn-border)] p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-[var(--warn)]">
                 <ShieldAlert className="w-5 h-5 shrink-0" />
@@ -1392,115 +1715,408 @@ export const MatchesView = memo(function MatchesView({
                 {t.exposePublicDataSteps}
               </div>
             </div>
-          ) : displayedMatches.length > 0 ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-1 text-[11px] text-[var(--text-secondary)]">
-                <span className="font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>{t.recentMatchesTitle(displayedMatches.length)}</span>
-                </span>
-                <span>{t.tapMatchForPoster}</span>
-              </div>
-
-              {displayedMatches.map((m) => {
-                const win = didPlayerWin(m.player_slot, m.radiant_win);
-                const hero = resolveHeroMeta(m.hero_id, datasetHeroes, constants);
-                const rankInfo = formatRankTier(m.average_rank);
-                const relTime = m.start_time
-                  ? formatRelativeTimeLocalized(
-                      new Date(m.start_time * 1000).toISOString(),
-                      lang,
-                    )
-                  : '';
-
-                return (
-                  <button
-                    key={m.match_id}
-                    type="button"
-                    onClick={() => void openMatchById(m.match_id, m.average_rank)}
-                    className="match-row-perf w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] stash-card-shadow px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-transform"
-                  >
-                    <div className="relative w-[54px] aspect-[16/10] rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
-                      {hero.iconUrl ? (
-                        <img
-                          src={hero.iconUrl}
-                          alt={hero.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[var(--text-secondary)]">
-                          #{m.hero_id}
-                        </div>
-                      )}
-                      <div
-                        className={`absolute inset-y-0 start-0 w-[3px] ${
-                          win ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
-                        }`}
-                      />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          dir="ltr"
-                          className="text-xs font-bold text-[var(--text-primary)] truncate"
-                        >
-                          {hero.name}
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase leading-none shrink-0 border ${
-                            win
-                              ? 'bg-[var(--win-soft)] text-[var(--win)] border-[var(--win-border)]'
-                              : 'bg-[var(--loss-soft)] text-[var(--loss)] border-[var(--loss-border)]'
-                          }`}
-                        >
-                          {win ? t.matchWinLabel : t.matchLossLabel}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-[var(--text-secondary)] truncate">
-                        <span>{formatGameModeLabel(m.game_mode, m.lobby_type)}</span>
-                        {rankInfo.tier > 0 && (
-                          <>
-                            <span className="opacity-30">•</span>
-                            <span style={{ color: rankInfo.accent }}>
-                              {rankInfo.label}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="text-end shrink-0 tabular-nums">
+          ) : displayedMatches.length > 0 || heroFilterId ? (
+            <div className="space-y-2.5">
+              {/* Recent Form & Streak Telemetry Card */}
+              {recentFormSummary && (
+                <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)] shrink-0">
+                        {t.matchesFormTitle}
+                      </span>
                       <div
                         dir="ltr"
-                        className="text-xs font-extrabold text-[var(--text-primary)]"
+                        className="flex items-center gap-1"
+                        aria-label={t.matchesFormTitle}
                       >
-                        <span className="text-[var(--win)]">{m.kills}</span>
-                        <span className="text-[var(--text-muted)] mx-0.5">/</span>
-                        <span className="text-[var(--loss)]">{m.deaths}</span>
-                        <span className="text-[var(--text-muted)] mx-0.5">/</span>
-                        <span className="text-[var(--text-secondary)]">
-                          {m.assists}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-[var(--text-secondary)] flex items-center justify-end gap-1.5">
-                        <span dir="ltr" className="inline-flex items-center gap-0.5">
-                          <Clock className="w-2.5 h-2.5" />
-                          {formatMatchDuration(m.duration)}
-                        </span>
-                        {relTime && (
-                          <>
-                            <span className="opacity-30">·</span>
-                            <span>{relTime}</span>
-                          </>
-                        )}
+                        {recentFormSummary.last10.map((isWin, i) => (
+                          <span
+                            key={i}
+                            className={`w-4 h-4 rounded text-[9px] font-black flex items-center justify-center leading-none border ${
+                              isWin
+                                ? 'bg-[var(--win-soft)] border-[var(--win-border)] text-[var(--win)]'
+                                : 'bg-[var(--loss-soft)] border-[var(--loss-border)] text-[var(--loss)]'
+                            }`}
+                          >
+                            {isWin ? 'W' : 'L'}
+                          </span>
+                        ))}
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                      {recentFormSummary.streakCount >= 2 && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold leading-none ${
+                            recentFormSummary.streakType === 'win'
+                              ? 'bg-[var(--win-soft)] border-[var(--win-border)] text-[var(--win)]'
+                              : 'bg-[var(--loss-soft)] border-[var(--loss-border)] text-[var(--loss)]'
+                          }`}
+                        >
+                          <Flame className="w-2.5 h-2.5 shrink-0" />
+                          <span>
+                            {recentFormSummary.streakType === 'win'
+                              ? t.matchesStreakWin(recentFormSummary.streakCount)
+                              : t.matchesStreakLoss(recentFormSummary.streakCount)}
+                          </span>
+                        </span>
+                      )}
+                      <span
+                        dir="ltr"
+                        className={`text-xs font-black ${
+                          recentFormSummary.winRate >= 50
+                            ? 'text-[var(--win)]'
+                            : 'text-[var(--loss)]'
+                        }`}
+                      >
+                        {formatPct(recentFormSummary.winRate)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Compact Averages Row */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-[var(--border-subtle)] tabular-nums">
+                    <div className="rounded-lg bg-[var(--bg-inset)] px-2 py-1.5 text-center">
+                      <div className="text-[9.5px] font-semibold text-[var(--text-muted)] leading-none">
+                        {t.matchesAvgKdaLabel}
+                      </div>
+                      <div
+                        dir="ltr"
+                        className="mt-1 text-[11.5px] font-extrabold text-[var(--text-primary)] leading-none"
+                      >
+                        <span className="text-[var(--win)]">{recentFormSummary.avgK}</span>
+                        <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                        <span className="text-[var(--loss)]">{recentFormSummary.avgD}</span>
+                        <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                        <span>{recentFormSummary.avgA}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-inset)] px-2 py-1.5 text-center">
+                      <div className="text-[9.5px] font-semibold text-[var(--text-muted)] leading-none">
+                        {t.matchesAvgGpmLabel}
+                      </div>
+                      <div
+                        dir="ltr"
+                        className="mt-1 text-[11.5px] font-extrabold text-[var(--gold)] leading-none"
+                      >
+                        {recentFormSummary.avgGpm ?? '—'}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-[var(--bg-inset)] px-2 py-1.5 text-center">
+                      <div className="text-[9.5px] font-semibold text-[var(--text-muted)] leading-none">
+                        {t.matchesAvgDurLabel}
+                      </div>
+                      <div
+                        dir="ltr"
+                        className="mt-1 text-[11.5px] font-extrabold text-[var(--text-primary)] leading-none"
+                      >
+                        {formatMatchDuration(recentFormSummary.avgDuration)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Filter Bar (Result + Mode + Played Heroes) */}
+              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] stash-card-shadow p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                  {/* Result Filter: All / Wins / Losses */}
+                  <div
+                    role="tablist"
+                    aria-label={t.matchesFilterAll}
+                    className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-[var(--bg-inset)] border border-[var(--border-subtle)]"
+                  >
+                    {(
+                      [
+                        { id: 'all' as const, label: t.matchesFilterAll },
+                        { id: 'win' as const, label: t.matchesFilterWins },
+                        { id: 'loss' as const, label: t.matchesFilterLosses },
+                      ]
+                    ).map((opt) => {
+                      const active = resultFilter === opt.id;
+                      const activeClass =
+                        opt.id === 'win'
+                          ? 'bg-[var(--win-soft)] text-[var(--win)] border border-[var(--win-border)]'
+                          : opt.id === 'loss'
+                            ? 'bg-[var(--loss-soft)] text-[var(--loss)] border border-[var(--loss-border)]'
+                            : 'bg-[var(--accent)] text-[var(--accent-on)] border border-transparent';
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setResultFilter(opt.id)}
+                          className={`h-7 px-2.5 rounded-lg text-[10.5px] font-extrabold transition-all active:scale-95 ${
+                            active
+                              ? activeClass
+                              : 'border border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mode Filter Pills (shown when >1 mode exists or active) */}
+                  {(availableModes.size > 1 || modeFilter !== 'all') && (
+                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                      {(
+                        [
+                          { id: 'all' as const, label: t.matchesFilterModeAll, show: true },
+                          {
+                            id: 'ranked' as const,
+                            label: t.matchesFilterModeRanked,
+                            show: availableModes.has('ranked') || modeFilter === 'ranked',
+                          },
+                          {
+                            id: 'turbo' as const,
+                            label: t.matchesFilterModeTurbo,
+                            show: availableModes.has('turbo') || modeFilter === 'turbo',
+                          },
+                          {
+                            id: 'normal' as const,
+                            label: t.matchesFilterModeNormal,
+                            show: availableModes.has('normal') || modeFilter === 'normal',
+                          },
+                        ]
+                      )
+                        .filter((m) => m.show)
+                        .map((m) => {
+                          const active = modeFilter === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() =>
+                                setModeFilter((prev) =>
+                                  prev === m.id && m.id !== 'all' ? 'all' : m.id,
+                                )
+                              }
+                              className={`h-7 px-2 rounded-lg border text-[10px] font-bold shrink-0 transition-all active:scale-95 ${
+                                active
+                                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
+                                  : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Horizontal Quick Hero Filter Chips */}
+                {heroFilterChips.length > 0 && (
+                  <div
+                    dir="ltr"
+                    className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+                  >
+                    {heroFilterChips.map((chip) => {
+                      const active = heroFilterId === chip.heroId;
+                      return (
+                        <button
+                          key={chip.heroId}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            setHeroFilterId((prev) =>
+                              prev === chip.heroId ? null : chip.heroId,
+                            )
+                          }
+                          className={`shrink-0 h-7 ps-1 pe-2 rounded-lg border inline-flex items-center gap-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                            active
+                              ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)] ring-1 ring-[var(--accent-border)]'
+                              : 'bg-[var(--bg-inset)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {chip.hero.iconUrl && (
+                            <img
+                              src={chip.hero.iconUrl}
+                              alt={chip.hero.name}
+                              loading="lazy"
+                              className="w-6 h-4 rounded-[3px] object-cover shrink-0 bg-black/50"
+                            />
+                          )}
+                          <span className="truncate max-w-[92px]">
+                            {chip.hero.name}
+                          </span>
+                          {active ? (
+                            <X className="w-2.5 h-2.5 shrink-0" />
+                          ) : chip.count > 1 ? (
+                            <span className="text-[9px] font-extrabold opacity-65 tabular-nums">
+                              ×{chip.count}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Match List Header */}
+              <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-secondary)]">
+                <span className="font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>
+                    {hasActiveFilters
+                      ? t.matchesShowingFiltered(
+                          filteredMatches.length,
+                          effectiveBaseMatches.length,
+                        )
+                      : t.recentMatchesTitle(effectiveBaseMatches.length)}
+                  </span>
+                </span>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={handleResetMatchFilters}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--accent-text)] hover:underline"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{t.matchesFilterResetBtn}</span>
                   </button>
-                );
-              })}
+                ) : (
+                  <span>{t.tapMatchForPoster}</span>
+                )}
+              </div>
+
+              {/* Loading Hero-Specific Matches Notice */}
+              {loadingHeroMatches && heroFilterId && (
+                <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-3 py-2.5 flex items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <Loader2 className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0" />
+                  <span>
+                    {t.matchesLoadingHeroHistory(
+                      resolveHeroMeta(heroFilterId, datasetHeroes, constants).name,
+                    )}
+                  </span>
+                </div>
+              )}
+
+              {/* Filtered Empty State */}
+              {!loadingHeroMatches && filteredMatches.length === 0 ? (
+                <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] px-4 py-8 text-center space-y-2.5">
+                  <p className="text-xs font-bold text-[var(--text-secondary)]">
+                    {t.matchesFilterNoResults}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetMatchFilters}
+                    className="px-3.5 py-1.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-text)] active:scale-95 transition-transform"
+                  >
+                    {t.matchesFilterResetBtn}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {filteredMatches.map((m) => {
+                    const win = didPlayerWin(m.player_slot, m.radiant_win);
+                    const hero = resolveHeroMeta(m.hero_id, datasetHeroes, constants);
+                    const rankInfo = formatRankTier(m.average_rank);
+                    const relTime = m.start_time
+                      ? formatRelativeTimeLocalized(
+                          new Date(m.start_time * 1000).toISOString(),
+                          lang,
+                        )
+                      : '';
+
+                    return (
+                      <button
+                        key={m.match_id}
+                        type="button"
+                        onClick={() => void openMatchById(m.match_id, m.average_rank)}
+                        className="match-row-perf w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] stash-card-shadow px-2.5 py-2 flex items-center gap-2.5 text-start active:scale-[0.99] transition-transform"
+                      >
+                        <div className="relative w-[54px] aspect-[16/10] rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
+                          {hero.iconUrl ? (
+                            <img
+                              src={hero.iconUrl}
+                              alt={hero.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-[var(--text-secondary)]">
+                              #{m.hero_id}
+                            </div>
+                          )}
+                          <div
+                            className={`absolute inset-y-0 start-0 w-[3px] ${
+                              win ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
+                            }`}
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              dir="ltr"
+                              className="text-xs font-bold text-[var(--text-primary)] truncate"
+                            >
+                              {hero.name}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase leading-none shrink-0 border ${
+                                win
+                                  ? 'bg-[var(--win-soft)] text-[var(--win)] border-[var(--win-border)]'
+                                  : 'bg-[var(--loss-soft)] text-[var(--loss)] border-[var(--loss-border)]'
+                              }`}
+                            >
+                              {win ? t.matchWinLabel : t.matchLossLabel}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-[var(--text-secondary)] truncate">
+                            <span>{formatGameModeLabel(m.game_mode, m.lobby_type)}</span>
+                            {rankInfo.tier > 0 && (
+                              <>
+                                <span className="opacity-30">•</span>
+                                <span style={{ color: rankInfo.accent }}>
+                                  {rankInfo.label}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-end shrink-0 tabular-nums">
+                          <div
+                            dir="ltr"
+                            className="text-xs font-extrabold text-[var(--text-primary)]"
+                          >
+                            <span className="text-[var(--win)]">{m.kills}</span>
+                            <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                            <span className="text-[var(--loss)]">{m.deaths}</span>
+                            <span className="text-[var(--text-muted)] mx-0.5">/</span>
+                            <span className="text-[var(--text-secondary)]">
+                              {m.assists}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-[var(--text-secondary)] flex items-center justify-end gap-1.5">
+                            <span dir="ltr" className="inline-flex items-center gap-0.5">
+                              <Clock className="w-2.5 h-2.5" />
+                              {formatMatchDuration(m.duration)}
+                            </span>
+                            {relTime && (
+                              <>
+                                <span className="opacity-30">·</span>
+                                <span>{relTime}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : null}
         </section>

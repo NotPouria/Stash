@@ -19,7 +19,9 @@ export type ThemeId = 'crimson' | 'void' | 'stealth' | 'frost' | 'arcane';
 export interface ThemeMeta {
   id: ThemeId;
   name: string;
+  shortName: string;
   taglineEn: string;
+  taglineRu: string;
   taglineFa: string;
   isLight: boolean;
   themeColor: string;
@@ -34,7 +36,9 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'crimson',
     name: 'Crimson Aegis',
+    shortName: 'Crimson',
     taglineEn: 'Volcanic obsidian & Dota crimson',
+    taglineRu: 'Вулканический обсидиан и алый Dota',
     taglineFa: 'تیره آتشفشانی با قرمز دوتا',
     isLight: false,
     themeColor: '#090607',
@@ -43,7 +47,9 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'void',
     name: 'Void Nebula',
+    shortName: 'Void',
     taglineEn: 'Cosmic obsidian & amethyst violet',
+    taglineRu: 'Космический обсидиан и аметист',
     taglineFa: 'بنفش کهکشانی و عمیق',
     isLight: false,
     themeColor: '#07050E',
@@ -52,7 +58,9 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'stealth',
     name: 'Stealth Mono',
+    shortName: 'Stealth',
     taglineEn: 'Pure AMOLED black & crisp white',
+    taglineRu: 'Чистый чёрный AMOLED и белый',
     taglineFa: 'مشکی خالص AMOLED و سفید شفاف',
     isLight: false,
     themeColor: '#000000',
@@ -61,7 +69,9 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'frost',
     name: 'Frosthaven Light',
+    shortName: 'Frost',
     taglineEn: 'Clean daylight slate & glacial blue',
+    taglineRu: 'Светлая дневная тема и ледяной синий',
     taglineFa: 'تم روشن، خوانا و یخی',
     isLight: true,
     themeColor: '#EDF2F7',
@@ -70,7 +80,9 @@ export const THEMES: ThemeMeta[] = [
   {
     id: 'arcane',
     name: 'Aghanim Arcane',
+    shortName: 'Arcane',
     taglineEn: 'Midnight sapphire & Aghanim cyan',
+    taglineRu: 'Полуночный сапфир и бирюза Аганима',
     taglineFa: 'آبی نیمه‌شب و فیروزه‌ای آگانیم',
     isLight: false,
     themeColor: '#050A14',

@@ -252,7 +252,13 @@ export default function App() {
     initialRoute.counterPickerOpen,
   );
   const [counterEnemyIds, setCounterEnemyIds] = useState<number[]>([]);
+  const [counterAllyIds, setCounterAllyIds] = useState<number[]>([]);
+  const [matchHeroFilterId, setMatchHeroFilterId] = useState<number | null>(null);
   const returnToCountersRef = useRef<boolean>(false);
+  const returnHeroFromMatchesRef = useRef<{
+    slug: string;
+    pos: PositionId | null;
+  } | null>(null);
   const returnMatchRef = useRef<{
     matchId: number | null;
     inspectPlayerId: number | null;
@@ -273,6 +279,7 @@ export default function App() {
       if (!next.matchesOpen) {
         setInspectPlayerId(null);
         setDirectMatchEntry(false);
+        setMatchHeroFilterId(null);
       }
       if (!next.heroSlug && !next.matchesOpen && !next.counterPickerOpen) {
         setHomeTab(next.tab);
@@ -480,6 +487,8 @@ export default function App() {
   }, [myProfile, online, refresh, refreshTipsFa, t.toastOfflineCache, t.toastSynced]);
 
   const handleOpenMyMatches = useCallback(() => {
+    returnHeroFromMatchesRef.current = null;
+    setMatchHeroFilterId(null);
     setMatchesOpen(true);
     setSelectedMatchId(null);
     setMatchPosterOpen(false);
@@ -493,7 +502,36 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
+  const handleViewMyHeroMatches = useCallback(
+    (heroId: number) => {
+      if (selectedSlug) {
+        returnHeroFromMatchesRef.current = {
+          slug: selectedSlug,
+          pos: selectedPosOverride,
+        };
+      }
+      setSelectedSlug(null);
+      setSelectedPosOverride(null);
+      setCounterPickerOpen(false);
+      setMatchHeroFilterId(heroId);
+      setMatchesOpen(true);
+      setSelectedMatchId(null);
+      setMatchPosterOpen(false);
+      setInspectPlayerId(null);
+      setDirectMatchEntry(false);
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#matches`,
+      );
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    },
+    [selectedSlug, selectedPosOverride],
+  );
+
   const handleOpenDirectMatch = useCallback((matchId: number) => {
+    returnHeroFromMatchesRef.current = null;
+    setMatchHeroFilterId(null);
     setMatchesOpen(true);
     setInspectPlayerId(null);
     setSelectedMatchId(matchId);
@@ -508,6 +546,8 @@ export default function App() {
   }, []);
 
   const handleOpenDirectPlayer = useCallback((accountId: number) => {
+    returnHeroFromMatchesRef.current = null;
+    setMatchHeroFilterId(null);
     setMatchesOpen(true);
     setSelectedMatchId(null);
     setMatchPosterOpen(false);
@@ -538,11 +578,25 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       return;
     }
+    const savedHero = returnHeroFromMatchesRef.current;
     setMatchesOpen(false);
     setSelectedMatchId(null);
     setMatchPosterOpen(false);
     setInspectPlayerId(null);
     setDirectMatchEntry(false);
+    setMatchHeroFilterId(null);
+    if (savedHero) {
+      returnHeroFromMatchesRef.current = null;
+      setSelectedSlug(savedHero.slug);
+      setSelectedPosOverride(savedHero.pos);
+      const base = `${window.location.pathname}${window.location.search}`;
+      const hash = savedHero.pos
+        ? `#hero/${savedHero.slug}/${savedHero.pos}`
+        : `#hero/${savedHero.slug}`;
+      window.history.replaceState(null, '', `${base}${hash}`);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
     writeTabHash('home');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [selectedMatchId, matchPosterOpen, directMatchEntry, writeTabHash]);
@@ -842,6 +896,9 @@ export default function App() {
               tierBracket={tierBracket}
               personalHeroStat={myHeroStatsById.get(selectedHero.id) ?? null}
               onSelectHeroSlug={handleSelectHeroSlug}
+              onViewMyHeroMatches={
+                myProfile.myAccount ? handleViewMyHeroMatches : undefined
+              }
             />
           </Suspense>
         ) : counterPickerOpen ? (
@@ -858,6 +915,9 @@ export default function App() {
               heroIndex={heroIndex}
               enemyIds={counterEnemyIds}
               onEnemyIdsChange={setCounterEnemyIds}
+              allyIds={counterAllyIds}
+              onAllyIdsChange={setCounterAllyIds}
+              myHeroStatsById={myHeroStatsById}
               roleTierLists={roleTierLists}
               tierBracket={tierBracket}
               onSelectHero={handleSelectHeroFromCounters}
@@ -877,6 +937,7 @@ export default function App() {
               datasetHeroes={data?.heroes}
               initialMatchId={selectedMatchId}
               initialPlayerId={inspectPlayerId}
+              initialHeroFilterId={matchHeroFilterId}
               posterMode={matchPosterOpen}
               online={online}
               onActiveMatchChange={handleActiveMatchChange}

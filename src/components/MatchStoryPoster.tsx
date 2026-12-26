@@ -1,5 +1,18 @@
-import { forwardRef, memo, useMemo, useState } from 'react';
-import { Award, Coins, Crown, Flame, Shield, Swords } from 'lucide-react';
+import { forwardRef, memo, useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  Coins,
+  Crown,
+  Flame,
+  Heart,
+  Shield,
+  Skull,
+  Swords,
+  Target,
+  User,
+  Zap,
+} from 'lucide-react';
+import type { ThemeId } from '../theme/ThemeContext';
 import type { HeroBuild } from '../types/builds';
 import type {
   OpenDotaConstants,
@@ -24,12 +37,21 @@ import {
   resolveItemSlug,
   toCorsSafeImageUrl,
 } from '../services/opendota';
+import {
+  computeStoryHighlightBadges,
+  POSTER_THEMES,
+  type HighlightBadgeIcon,
+  type HighlightBadgeTone,
+  type PosterPalette,
+} from '../utils/posterThemes';
 
 export { pickDefaultStorySlot };
 
 interface MatchStoryPosterProps {
   match: OpenDotaMatchDetail;
   spotlightPlayerSlot: number;
+  posterTheme?: ThemeId;
+  playerAvatarUrl?: string | null;
   datasetHeroes?: HeroBuild[] | null;
   constants?: OpenDotaConstants | null;
 }
@@ -39,20 +61,32 @@ const StoryImg = memo(function StoryImg({
   alt,
   className,
   fallbackText,
+  fallbackBg,
+  fallbackColor,
 }: {
   rawUrl: string;
   alt: string;
   className: string;
   fallbackText?: string;
+  fallbackBg?: string;
+  fallbackColor?: string;
 }) {
   const [step, setStep] = useState<'proxy' | 'direct' | 'failed'>(
     rawUrl ? 'proxy' : 'failed',
   );
 
+  useEffect(() => {
+    setStep(rawUrl ? 'proxy' : 'failed');
+  }, [rawUrl]);
+
   if (step === 'failed' || !rawUrl) {
     return (
       <div
-        className={`${className} bg-[#0D1119] flex items-center justify-center text-xs font-bold text-[#64748B] select-none`}
+        style={{
+          backgroundColor: fallbackBg ?? '#0D1119',
+          color: fallbackColor ?? '#64748B',
+        }}
+        className={`${className} flex items-center justify-center text-xs font-bold select-none`}
       >
         {fallbackText ?? ''}
       </div>
@@ -75,11 +109,125 @@ const StoryImg = memo(function StoryImg({
   );
 });
 
+function BadgeIcon({ icon, className }: { icon: HighlightBadgeIcon; className?: string }) {
+  switch (icon) {
+    case 'crown':
+      return <Crown className={className} />;
+    case 'flame':
+      return <Flame className={className} />;
+    case 'shield':
+      return <Shield className={className} />;
+    case 'zap':
+      return <Zap className={className} />;
+    case 'skull':
+      return <Skull className={className} />;
+    case 'coins':
+      return <Coins className={className} />;
+    case 'heart':
+      return <Heart className={className} />;
+    case 'target':
+      return <Target className={className} />;
+  }
+}
+
+function getBadgeColors(
+  tone: HighlightBadgeTone,
+  isLight: boolean,
+): { bg: string; border: string; text: string } {
+  if (isLight) {
+    switch (tone) {
+      case 'gold':
+        return {
+          bg: 'rgba(217, 119, 6, 0.13)',
+          border: 'rgba(217, 119, 6, 0.45)',
+          text: '#92400E',
+        };
+      case 'crimson':
+        return {
+          bg: 'rgba(220, 38, 38, 0.12)',
+          border: 'rgba(220, 38, 38, 0.42)',
+          text: '#991B1B',
+        };
+      case 'emerald':
+        return {
+          bg: 'rgba(5, 150, 105, 0.12)',
+          border: 'rgba(5, 150, 105, 0.42)',
+          text: '#065F46',
+        };
+      case 'cyan':
+        return {
+          bg: 'rgba(2, 132, 199, 0.12)',
+          border: 'rgba(2, 132, 199, 0.42)',
+          text: '#075985',
+        };
+      case 'violet':
+        return {
+          bg: 'rgba(124, 58, 237, 0.12)',
+          border: 'rgba(124, 58, 237, 0.42)',
+          text: '#5B21B6',
+        };
+    }
+  }
+
+  switch (tone) {
+    case 'gold':
+      return {
+        bg: 'rgba(245, 183, 89, 0.18)',
+        border: 'rgba(245, 183, 89, 0.62)',
+        text: '#FCD37D',
+      };
+    case 'crimson':
+      return {
+        bg: 'rgba(239, 68, 68, 0.18)',
+        border: 'rgba(239, 68, 68, 0.62)',
+        text: '#FCA5A5',
+      };
+    case 'emerald':
+      return {
+        bg: 'rgba(52, 211, 153, 0.18)',
+        border: 'rgba(52, 211, 153, 0.58)',
+        text: '#6EE7B7',
+      };
+    case 'cyan':
+      return {
+        bg: 'rgba(56, 189, 248, 0.18)',
+        border: 'rgba(56, 189, 248, 0.58)',
+        text: '#7DD3FC',
+      };
+    case 'violet':
+      return {
+        bg: 'rgba(168, 85, 247, 0.18)',
+        border: 'rgba(168, 85, 247, 0.62)',
+        text: '#D8B4FE',
+      };
+  }
+}
+
+function getInitials(name: string): string {
+  const cleaned = name.replace(/[^\p{L}\p{N}\s]/gu, '').trim();
+  if (!cleaned || cleaned.toLowerCase() === 'private acc') return '';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
 export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps>(
   function MatchStoryPoster(
-    { match, spotlightPlayerSlot, datasetHeroes, constants },
+    {
+      match,
+      spotlightPlayerSlot,
+      posterTheme = 'crimson',
+      playerAvatarUrl = null,
+      datasetHeroes,
+      constants,
+    },
     ref,
   ) {
+    const palette: PosterPalette =
+      POSTER_THEMES[posterTheme] ?? POSTER_THEMES.crimson;
+
     const computed = useMemo(() => {
       const mvpSlot = pickDefaultStorySlot(match, null);
       const target: OpenDotaMatchPlayer =
@@ -91,6 +239,8 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
       const hero = resolveHeroMeta(target.hero_id, datasetHeroes, constants);
       const displayName =
         (target.personaname || target.name || '').trim() || 'Private Acc';
+      const playerInitials = getInitials(displayName);
+      const playerRankInfo = formatRankTier(target.rank_tier);
 
       const teamPlayers = match.players.filter(
         (p) => isRadiantSlot(p.player_slot) === isRadiant,
@@ -104,7 +254,8 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
         teamPlayers.reduce((sum, p) => sum + (p.hero_damage ?? 0), 0),
       );
 
-      const kdaRatio = (target.kills + target.assists) / Math.max(1, target.deaths);
+      const kdaRatio =
+        (target.kills + target.assists) / Math.max(1, target.deaths);
       const killParticipation = Math.min(
         100,
         Math.round(((target.kills + target.assists) / teamKills) * 100),
@@ -160,14 +311,16 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
       const rankInfo = formatRankTier(avgRank);
       const patchLabel = formatPatchLabel(match.patch, constants);
       const modeLabel = formatGameModeLabel(match.game_mode, match.lobby_type);
+      const highlightBadges = computeStoryHighlightBadges(match, target, mvpSlot);
 
       return {
         target,
         isRadiant,
         isWin,
-        isMvp: target.player_slot === mvpSlot && isWin,
         hero,
         displayName,
+        playerInitials,
+        playerRankInfo,
         kdaRatio,
         killParticipation,
         heroDmg,
@@ -185,16 +338,15 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
         rankInfo,
         patchLabel,
         modeLabel,
+        highlightBadges,
       };
     }, [match, spotlightPlayerSlot, datasetHeroes, constants]);
 
-    const accentHex = computed.isWin ? '#22C55E' : '#EF4444';
-    const accentGlow = computed.isWin
-      ? 'rgba(34, 197, 94, 0.24)'
-      : 'rgba(239, 68, 68, 0.24)';
-    const secondaryGlow = computed.isWin
-      ? 'rgba(16, 185, 129, 0.14)'
-      : 'rgba(249, 115, 22, 0.14)';
+    const outcomeColor = computed.isWin ? palette.winColor : palette.lossColor;
+    const outcomeText = computed.isWin ? palette.winText : palette.lossText;
+    const outcomeSoft = computed.isWin ? palette.winSoft : palette.lossSoft;
+    const outcomeBorder = computed.isWin ? palette.winBorder : palette.lossBorder;
+    const teamColor = computed.isRadiant ? palette.winColor : palette.lossColor;
 
     return (
       <div
@@ -204,25 +356,32 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
           width: 1080,
           height: 1920,
           boxSizing: 'border-box',
-          backgroundColor: '#080B11',
-          backgroundImage: `radial-gradient(ellipse 85% 42% at 50% 8%, ${accentGlow}, transparent 68%), radial-gradient(ellipse 70% 35% at 50% 96%, ${secondaryGlow}, transparent 72%)`,
+          backgroundColor: palette.canvasBg,
+          color: palette.textPrimary,
+          backgroundImage: `radial-gradient(ellipse 85% 42% at 50% 6%, ${palette.ambientTop}, transparent 68%), radial-gradient(ellipse 70% 35% at 50% 96%, ${palette.ambientBottom}, transparent 72%)`,
           fontFamily:
             'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
-        className="relative w-[1080px] h-[1920px] box-border flex flex-col text-[#F8FAFC] select-none overflow-hidden px-12 py-12"
+        className="relative w-[1080px] h-[1920px] box-border flex flex-col select-none overflow-hidden px-12 py-11"
       >
         {/* Top Broadcast Meta Strip */}
         <div className="flex items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div
               className="w-3 h-10 rounded-full"
-              style={{ backgroundColor: accentHex }}
+              style={{ backgroundColor: palette.accent }}
             />
             <div>
-              <div className="text-[28px] font-black tracking-[0.16em] text-white leading-none">
+              <div
+                style={{ color: palette.textPrimary }}
+                className="text-[28px] font-black tracking-[0.16em] leading-none"
+              >
                 STASH
               </div>
-              <div className="mt-1.5 text-[16px] font-bold uppercase tracking-[0.22em] text-[#94A3B8] leading-none">
+              <div
+                style={{ color: palette.textSecondary }}
+                className="mt-1.5 text-[16px] font-bold uppercase tracking-[0.22em] leading-none"
+              >
                 DOTA 2 MATCH STORY
               </div>
             </div>
@@ -242,112 +401,288 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
                   {computed.rankInfo.label}
                 </span>
               )}
-              <span className="text-[22px] font-extrabold text-white">
+              <span
+                style={{ color: palette.textPrimary }}
+                className="text-[22px] font-extrabold"
+              >
                 {formatMatchDuration(match.duration)}
               </span>
             </div>
-            <div className="mt-2 text-[17px] font-semibold text-[#94A3B8]">
+            <div
+              style={{ color: palette.textSecondary }}
+              className="mt-2 text-[17px] font-semibold"
+            >
               #{match.match_id} · {computed.modeLabel}
               {computed.patchLabel ? ` · ${computed.patchLabel}` : ''}
             </div>
           </div>
         </div>
 
-        {/* Heroic Spotlight Card */}
+        {/* ==================== 50/50 SPLIT SPOTLIGHT CARD (PLAYER AVATAR + CRISP HERO) ==================== */}
         <div
-          className="relative mt-8 h-[560px] rounded-[34px] overflow-hidden border bg-[#0E131D] shadow-2xl shrink-0"
-          style={{ borderColor: `${accentHex}55` }}
+          className="relative mt-7 rounded-[34px] overflow-hidden border shadow-2xl shrink-0"
+          style={{
+            backgroundColor: palette.cardBg,
+            borderColor: outcomeBorder,
+            backgroundImage: `radial-gradient(ellipse 65% 75% at 24% 38%, ${palette.accentGlow}, transparent 68%), radial-gradient(ellipse 65% 75% at 76% 38%, ${outcomeSoft}, transparent 68%)`,
+          }}
         >
-          <StoryImg
-            rawUrl={computed.hero.iconUrl}
-            alt={computed.hero.name}
-            fallbackText={computed.hero.shortName.slice(0, 3).toUpperCase()}
-            className="w-full h-full object-cover object-[50%_25%]"
-          />
-
-          {/* Dramatic Editorial Vignette */}
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(8,11,17,0.38) 0%, rgba(8,11,17,0.18) 38%, rgba(8,11,17,0.88) 80%, rgba(8,11,17,0.98) 100%)',
-            }}
-          />
-
-          {/* Top Edge Glow Rim */}
+          {/* Top Outcome Edge Glow Rim */}
           <div
             className="absolute inset-x-0 top-0 h-[5px]"
-            style={{ backgroundColor: accentHex }}
+            style={{ backgroundColor: outcomeColor }}
           />
 
-          {/* Top Floating Badges: VICTORY/DEFEAT + Team + Level/MVP */}
-          <div className="absolute top-7 inset-x-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span
-                className="px-5 py-2.5 rounded-2xl text-[24px] font-black uppercase tracking-[0.14em] leading-none shadow-lg border"
+          <div className="px-8 pt-7 pb-7 space-y-6">
+            {/* Header Row: VICTORY/DEFEAT + Team + Level + Match Score */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span
+                  className="px-5 py-2.5 rounded-2xl text-[23px] font-black uppercase tracking-[0.14em] leading-none border"
+                  style={{
+                    backgroundColor: outcomeSoft,
+                    borderColor: outcomeBorder,
+                    color: outcomeText,
+                  }}
+                >
+                  {computed.isWin ? 'VICTORY' : 'DEFEAT'}
+                </span>
+                <span
+                  className="px-4 py-2.5 rounded-2xl border text-[18px] font-extrabold uppercase tracking-[0.12em] leading-none"
+                  style={{
+                    backgroundColor: palette.insetBg,
+                    borderColor: palette.borderStrong,
+                    color: teamColor,
+                  }}
+                >
+                  {computed.isRadiant ? 'RADIANT' : 'DIRE'}
+                </span>
+                <span
+                  className="px-3.5 py-2.5 rounded-2xl border text-[18px] font-black tabular-nums leading-none"
+                  style={{
+                    backgroundColor: palette.insetBg,
+                    borderColor: palette.borderStrong,
+                    color: palette.textPrimary,
+                  }}
+                >
+                  LV {computed.target.level}
+                </span>
+              </div>
+
+              <div
+                className="shrink-0 px-5 py-2 rounded-2xl border text-center tabular-nums"
                 style={{
-                  backgroundColor: `${accentHex}28`,
-                  borderColor: `${accentHex}AA`,
-                  color: computed.isWin ? '#4ADE80' : '#FCA5A5',
-                  boxShadow: `0 0 28px ${accentGlow}`,
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.borderStrong,
                 }}
               >
-                {computed.isWin ? 'VICTORY' : 'DEFEAT'}
-              </span>
-              <span className="px-4 py-2.5 rounded-2xl bg-black/65 border border-white/15 text-[18px] font-extrabold uppercase tracking-[0.12em] text-white/90 leading-none">
-                {computed.isRadiant ? 'RADIANT' : 'DIRE'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {computed.isMvp && (
-                <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#F5B759]/22 border border-[#F5B759]/70 text-[#FCD37D] text-[19px] font-black leading-none">
-                  <Crown className="w-5 h-5" />
-                  <span>MVP</span>
-                </span>
-              )}
-              <span className="px-4 py-2.5 rounded-2xl bg-black/75 border border-white/20 text-[20px] font-black text-white tabular-nums leading-none">
-                LV {computed.target.level}
-              </span>
-            </div>
-          </div>
-
-          {/* Bottom Overlaid Hero Name + Player Name + Score */}
-          <div className="absolute inset-x-8 bottom-8 flex items-end justify-between gap-6">
-            <div className="min-w-0">
-              <div className="text-[24px] font-bold text-[#CBD5E1] truncate leading-tight">
-                {computed.displayName}
-              </div>
-              <div className="mt-1 text-[64px] font-black uppercase tracking-tight text-white leading-[0.98] drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] truncate">
-                {computed.hero.name}
+                <div
+                  style={{ color: palette.textMuted }}
+                  className="text-[11px] font-extrabold uppercase tracking-[0.18em] leading-none"
+                >
+                  SCORE
+                </div>
+                <div className="mt-1 text-[28px] font-black leading-none">
+                  <span style={{ color: palette.winText }}>{match.radiant_score}</span>
+                  <span style={{ color: palette.textMuted }} className="mx-2">
+                    –
+                  </span>
+                  <span style={{ color: palette.lossText }}>{match.dire_score}</span>
+                </div>
               </div>
             </div>
 
-            <div className="shrink-0 px-5 py-3 rounded-2xl bg-black/70 border border-white/15 text-center tabular-nums">
-              <div className="text-[13px] font-bold uppercase tracking-[0.18em] text-[#94A3B8]">
-                SCORE
+            {/* 50 / 50 Split Showcase: Left = Player Profile Picture, Right = Crisp Hero Portrait */}
+            <div className="grid grid-cols-2 gap-6">
+              {/* LEFT HALF: PLAYER PROFILE */}
+              <div
+                className="rounded-[26px] border px-6 py-6 flex flex-col items-center justify-between gap-4"
+                style={{
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.borderStrong,
+                }}
+              >
+                <div className="w-full flex items-center justify-between gap-2">
+                  <span
+                    style={{ color: palette.textMuted }}
+                    className="text-[13px] font-extrabold uppercase tracking-[0.2em]"
+                  >
+                    PLAYER
+                  </span>
+                  {computed.playerRankInfo.tier > 0 && (
+                    <span
+                      className="px-2.5 py-1 rounded-lg border text-[13px] font-extrabold leading-none"
+                      style={{
+                        borderColor: `${computed.playerRankInfo.accent}55`,
+                        backgroundColor: `${computed.playerRankInfo.accent}1A`,
+                        color: computed.playerRankInfo.accent,
+                      }}
+                    >
+                      {computed.playerRankInfo.label}
+                    </span>
+                  )}
+                </div>
+
+                {/* Crisp 216x216 Framed Steam Avatar (zero blurry upscaling!) */}
+                <div
+                  className="w-[216px] h-[216px] rounded-[28px] overflow-hidden border-[3px] shadow-xl flex items-center justify-center shrink-0"
+                  style={{
+                    borderColor: palette.accentBorder,
+                    backgroundColor: palette.elevatedBg,
+                    boxShadow: `0 12px 32px -12px ${palette.accentGlow}`,
+                  }}
+                >
+                  {playerAvatarUrl ? (
+                    <StoryImg
+                      rawUrl={playerAvatarUrl}
+                      alt={computed.displayName}
+                      fallbackText={computed.playerInitials || '?'}
+                      fallbackBg={palette.elevatedBg}
+                      fallbackColor={palette.textSecondary}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full flex flex-col items-center justify-center gap-2"
+                      style={{
+                        backgroundImage: `radial-gradient(circle at 50% 35%, ${palette.accentSoft}, transparent 70%)`,
+                      }}
+                    >
+                      {computed.playerInitials ? (
+                        <span
+                          style={{ color: palette.accentText }}
+                          className="text-[68px] font-black tracking-tight leading-none"
+                        >
+                          {computed.playerInitials}
+                        </span>
+                      ) : (
+                        <User
+                          style={{ color: palette.textMuted }}
+                          className="w-20 h-20"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="w-full text-center min-w-0">
+                  <div
+                    style={{ color: palette.textPrimary }}
+                    className="text-[30px] font-black tracking-tight truncate leading-tight"
+                  >
+                    {computed.displayName}
+                  </div>
+                </div>
               </div>
-              <div className="mt-1 text-[30px] font-black leading-none">
-                <span className="text-[#4ADE80]">{match.radiant_score}</span>
-                <span className="text-[#475569] mx-2">–</span>
-                <span className="text-[#F87171]">{match.dire_score}</span>
+
+              {/* RIGHT HALF: HERO PORTRAIT */}
+              <div
+                className="rounded-[26px] border px-6 py-6 flex flex-col items-center justify-between gap-4"
+                style={{
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.borderStrong,
+                }}
+              >
+                <div className="w-full flex items-center justify-between gap-2">
+                  <span
+                    style={{ color: palette.textMuted }}
+                    className="text-[13px] font-extrabold uppercase tracking-[0.2em]"
+                  >
+                    HERO
+                  </span>
+                  <span
+                    style={{ color: outcomeText }}
+                    className="text-[13px] font-extrabold uppercase tracking-[0.16em]"
+                  >
+                    {computed.isRadiant ? 'RADIANT' : 'DIRE'}
+                  </span>
+                </div>
+
+                {/* Crisp 16:9 Framed Hero Portrait (~384x216 — matches Avatar height, razor sharp!) */}
+                <div className="w-full h-[216px] flex items-center justify-center">
+                  <div
+                    className="w-full aspect-[16/9] max-h-[216px] rounded-[22px] overflow-hidden border-[3px] shadow-xl"
+                    style={{
+                      borderColor: outcomeBorder,
+                      backgroundColor: palette.elevatedBg,
+                    }}
+                  >
+                    <StoryImg
+                      rawUrl={computed.hero.iconUrl}
+                      alt={computed.hero.name}
+                      fallbackText={computed.hero.shortName
+                        .slice(0, 3)
+                        .toUpperCase()}
+                      fallbackBg={palette.elevatedBg}
+                      fallbackColor={palette.textSecondary}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+
+                <div className="w-full text-center min-w-0">
+                  <div
+                    style={{ color: palette.textPrimary }}
+                    className="text-[32px] font-black uppercase tracking-tight truncate leading-tight"
+                  >
+                    {computed.hero.name}
+                  </div>
+                </div>
               </div>
             </div>
+
+            {/* Automatic Highlight Achievement Badges Strip */}
+            {computed.highlightBadges.length > 0 && (
+              <div className="flex items-center justify-center flex-wrap gap-3 pt-1">
+                {computed.highlightBadges.map((badge) => {
+                  const colors = getBadgeColors(badge.tone, palette.isLight);
+                  return (
+                    <span
+                      key={badge.id}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border text-[18px] font-black uppercase tracking-[0.1em] leading-none"
+                      style={{
+                        backgroundColor: colors.bg,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      }}
+                    >
+                      <BadgeIcon icon={badge.icon} className="w-5 h-5 shrink-0" />
+                      <span>{badge.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Giant K / D / A Telemetry Hero Block */}
-        <div className="mt-7 rounded-[28px] bg-[#111622] border border-white/[0.09] px-10 py-8 flex items-center justify-between gap-6">
+        <div
+          className="mt-6 rounded-[28px] border px-10 py-7 flex items-center justify-between gap-6"
+          style={{
+            backgroundColor: palette.cardBg,
+            borderColor: palette.border,
+          }}
+        >
           <div>
-            <div className="text-[16px] font-extrabold uppercase tracking-[0.2em] text-[#64748B]">
+            <div
+              style={{ color: palette.textMuted }}
+              className="text-[16px] font-extrabold uppercase tracking-[0.2em]"
+            >
               KILLS / DEATHS / ASSISTS
             </div>
             <div className="mt-2 text-[84px] font-black leading-none tabular-nums tracking-tight">
-              <span className="text-[#4ADE80]">{computed.target.kills}</span>
-              <span className="text-[#334155] mx-3">/</span>
-              <span className="text-[#F87171]">{computed.target.deaths}</span>
-              <span className="text-[#334155] mx-3">/</span>
-              <span className="text-[#E2E8F0]">{computed.target.assists}</span>
+              <span style={{ color: palette.winText }}>{computed.target.kills}</span>
+              <span style={{ color: palette.textMuted }} className="mx-3 opacity-55">
+                /
+              </span>
+              <span style={{ color: palette.lossText }}>{computed.target.deaths}</span>
+              <span style={{ color: palette.textMuted }} className="mx-3 opacity-55">
+                /
+              </span>
+              <span style={{ color: palette.textPrimary }}>
+                {computed.target.assists}
+              </span>
             </div>
           </div>
 
@@ -355,71 +690,137 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
             <div
               className="px-5 py-2.5 rounded-2xl border text-[26px] font-black leading-none"
               style={{
-                borderColor: `${accentHex}55`,
-                backgroundColor: `${accentHex}18`,
-                color: computed.isWin ? '#4ADE80' : '#FCA5A5',
+                borderColor: outcomeBorder,
+                backgroundColor: outcomeSoft,
+                color: outcomeText,
               }}
             >
               {computed.kdaRatio.toFixed(2)}{' '}
               <span className="text-[17px] font-bold opacity-80">KDA</span>
             </div>
-            <div className="px-4 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[19px] font-bold text-[#CBD5E1] leading-none">
+            <div
+              className="px-4 py-2 rounded-xl border text-[19px] font-bold leading-none"
+              style={{
+                backgroundColor: palette.insetBg,
+                borderColor: palette.border,
+                color: palette.textSecondary,
+              }}
+            >
               KP {computed.killParticipation}%
             </div>
           </div>
         </div>
 
         {/* 2×2 Glass Bento Stats Grid */}
-        <div className="mt-6 grid grid-cols-2 gap-5 tabular-nums">
-          <div className="rounded-[24px] bg-[#111622] border border-white/[0.08] px-7 py-6">
-            <div className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em] text-[#94A3B8]">
+        <div className="mt-5 grid grid-cols-2 gap-5 tabular-nums">
+          <div
+            className="rounded-[24px] border px-7 py-6"
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+          >
+            <div
+              style={{ color: palette.textSecondary }}
+              className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em]"
+            >
               <Coins className="w-5 h-5 text-[#F5B759]" />
               <span>NET WORTH</span>
             </div>
-            <div className="mt-2.5 text-[46px] font-black text-[#FCD37D] leading-none">
+            <div
+              style={{ color: palette.goldText }}
+              className="mt-2.5 text-[46px] font-black leading-none"
+            >
               {formatShortNumber(computed.netWorth)}
             </div>
-            <div className="mt-2 text-[19px] font-semibold text-[#94A3B8]">
+            <div
+              style={{ color: palette.textSecondary }}
+              className="mt-2 text-[19px] font-semibold"
+            >
               {computed.target.gold_per_min ?? 0} GPM ·{' '}
               {computed.target.xp_per_min ?? 0} XPM
             </div>
           </div>
 
-          <div className="rounded-[24px] bg-[#111622] border border-white/[0.08] px-7 py-6">
-            <div className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em] text-[#94A3B8]">
+          <div
+            className="rounded-[24px] border px-7 py-6"
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+          >
+            <div
+              style={{ color: palette.textSecondary }}
+              className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em]"
+            >
               <Flame className="w-5 h-5 text-[#F97316]" />
               <span>HERO DAMAGE</span>
             </div>
-            <div className="mt-2.5 text-[46px] font-black text-white leading-none">
+            <div
+              style={{ color: palette.textPrimary }}
+              className="mt-2.5 text-[46px] font-black leading-none"
+            >
               {formatShortNumber(computed.heroDmg)}
             </div>
-            <div className="mt-2 text-[19px] font-semibold text-[#94A3B8]">
+            <div
+              style={{ color: palette.textSecondary }}
+              className="mt-2 text-[19px] font-semibold"
+            >
               {computed.dmgShare}% of team damage
             </div>
           </div>
 
-          <div className="rounded-[24px] bg-[#111622] border border-white/[0.08] px-7 py-6">
-            <div className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em] text-[#94A3B8]">
+          <div
+            className="rounded-[24px] border px-7 py-6"
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+          >
+            <div
+              style={{ color: palette.textSecondary }}
+              className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em]"
+            >
               <Swords className="w-5 h-5 text-[#38BDF8]" />
               <span>LAST HITS / DENIES</span>
             </div>
-            <div className="mt-2.5 text-[44px] font-black text-white leading-none">
+            <div
+              style={{ color: palette.textPrimary }}
+              className="mt-2.5 text-[44px] font-black leading-none"
+            >
               {computed.target.last_hits}{' '}
-              <span className="text-[#475569]">/</span>{' '}
-              <span className="text-[#94A3B8]">{computed.target.denies}</span>
+              <span style={{ color: palette.textMuted }}>/</span>{' '}
+              <span style={{ color: palette.textSecondary }}>
+                {computed.target.denies}
+              </span>
             </div>
           </div>
 
-          <div className="rounded-[24px] bg-[#111622] border border-white/[0.08] px-7 py-6">
-            <div className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em] text-[#94A3B8]">
+          <div
+            className="rounded-[24px] border px-7 py-6"
+            style={{
+              backgroundColor: palette.cardBg,
+              borderColor: palette.border,
+            }}
+          >
+            <div
+              style={{ color: palette.textSecondary }}
+              className="flex items-center gap-2.5 text-[16px] font-extrabold uppercase tracking-[0.16em]"
+            >
               <Shield className="w-5 h-5 text-[#34D399]" />
               <span>TOWER DAMAGE</span>
             </div>
-            <div className="mt-2.5 text-[44px] font-black text-white leading-none">
+            <div
+              style={{ color: palette.textPrimary }}
+              className="mt-2.5 text-[44px] font-black leading-none"
+            >
               {formatShortNumber(computed.towerDmg)}
             </div>
             {computed.healing >= 1000 && (
-              <div className="mt-1.5 text-[17px] font-semibold text-[#34D399]">
+              <div
+                style={{ color: palette.winText }}
+                className="mt-1.5 text-[17px] font-semibold"
+              >
                 +{formatShortNumber(computed.healing)} Healing
               </div>
             )}
@@ -427,29 +828,56 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
         </div>
 
         {/* Final Item Build Card */}
-        <div className="mt-6 rounded-[28px] bg-[#111622] border border-white/[0.09] px-8 py-7 space-y-5">
+        <div
+          className="mt-5 rounded-[28px] border px-8 py-6 space-y-5"
+          style={{
+            backgroundColor: palette.cardBg,
+            borderColor: palette.border,
+          }}
+        >
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 text-[18px] font-extrabold uppercase tracking-[0.18em] text-[#CBD5E1]">
-              <Award className="w-5 h-5 text-[#38BDF8]" />
+            <div
+              style={{ color: palette.textSecondary }}
+              className="flex items-center gap-2.5 text-[18px] font-extrabold uppercase tracking-[0.18em]"
+            >
+              <Award style={{ color: palette.accent }} className="w-5 h-5" />
               <span>FINAL BUILD</span>
             </div>
 
             <div className="flex items-center gap-2.5">
               <span
-                className={`px-3.5 py-1.5 rounded-xl border text-[15px] font-extrabold leading-none ${
+                className="px-3.5 py-1.5 rounded-xl border text-[15px] font-extrabold leading-none"
+                style={
                   computed.hasScepter
-                    ? 'bg-[#38BDF8]/18 border-[#38BDF8]/65 text-[#7DD3FC]'
-                    : 'bg-white/[0.03] border-white/[0.07] text-[#475569]'
-                }`}
+                    ? {
+                        backgroundColor: 'rgba(56, 189, 248, 0.18)',
+                        borderColor: 'rgba(56, 189, 248, 0.65)',
+                        color: palette.isLight ? '#0369A1' : '#7DD3FC',
+                      }
+                    : {
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                        color: palette.textMuted,
+                      }
+                }
               >
                 SCEPTER
               </span>
               <span
-                className={`px-3.5 py-1.5 rounded-xl border text-[15px] font-extrabold leading-none ${
+                className="px-3.5 py-1.5 rounded-xl border text-[15px] font-extrabold leading-none"
+                style={
                   computed.hasShard
-                    ? 'bg-[#60A5FA]/18 border-[#60A5FA]/65 text-[#93C5FD]'
-                    : 'bg-white/[0.03] border-white/[0.07] text-[#475569]'
-                }`}
+                    ? {
+                        backgroundColor: 'rgba(96, 165, 250, 0.18)',
+                        borderColor: 'rgba(96, 165, 250, 0.65)',
+                        color: palette.isLight ? '#1D4ED8' : '#93C5FD',
+                      }
+                    : {
+                        backgroundColor: palette.insetBg,
+                        borderColor: palette.border,
+                        color: palette.textMuted,
+                      }
+                }
               >
                 SHARD
               </span>
@@ -461,16 +889,25 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
             {computed.mainItems.map((url, idx) => (
               <div
                 key={`main-${idx}-${url ?? 'empty'}`}
-                className="aspect-[88/64] rounded-2xl overflow-hidden bg-[#090C12] border border-white/[0.12] shadow-inner"
+                style={{
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.borderStrong,
+                }}
+                className="aspect-[88/64] rounded-2xl overflow-hidden border shadow-inner"
               >
                 {url ? (
                   <StoryImg
                     rawUrl={url}
                     alt={`Item ${idx + 1}`}
+                    fallbackBg={palette.insetBg}
+                    fallbackColor={palette.textMuted}
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full bg-[#0A0E16]" />
+                  <div
+                    style={{ backgroundColor: palette.insetBg }}
+                    className="w-full h-full"
+                  />
                 )}
               </div>
             ))}
@@ -479,19 +916,28 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
           {/* Neutral Item + Backpack Strip */}
           <div className="flex items-center justify-between gap-6 pt-1">
             <div className="flex items-center gap-3">
-              <span className="text-[14px] font-bold uppercase tracking-[0.16em] text-[#64748B]">
+              <span
+                style={{ color: palette.textMuted }}
+                className="text-[14px] font-bold uppercase tracking-[0.16em]"
+              >
                 BACKPACK
               </span>
               <div className="flex items-center gap-2.5">
                 {computed.backpackItems.map((url, idx) => (
                   <div
                     key={`bp-${idx}-${url ?? 'empty'}`}
-                    className="w-[78px] h-[56px] rounded-xl overflow-hidden bg-[#090C12] border border-white/[0.08] opacity-80"
+                    style={{
+                      backgroundColor: palette.insetBg,
+                      borderColor: palette.border,
+                    }}
+                    className="w-[78px] h-[56px] rounded-xl overflow-hidden border opacity-80"
                   >
                     {url ? (
                       <StoryImg
                         rawUrl={url}
                         alt={`Backpack ${idx + 1}`}
+                        fallbackBg={palette.insetBg}
+                        fallbackColor={palette.textMuted}
                         className="w-full h-full object-cover"
                       />
                     ) : null}
@@ -501,14 +947,25 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-[14px] font-bold uppercase tracking-[0.16em] text-[#64748B]">
+              <span
+                style={{ color: palette.textMuted }}
+                className="text-[14px] font-bold uppercase tracking-[0.16em]"
+              >
                 NEUTRAL
               </span>
-              <div className="w-[68px] h-[68px] rounded-full overflow-hidden bg-[#090C12] border-2 border-[#38BDF8]/55 shadow-[0_0_16px_rgba(56,189,248,0.22)]">
+              <div
+                style={{
+                  backgroundColor: palette.insetBg,
+                  borderColor: palette.accentBorder,
+                }}
+                className="w-[68px] h-[68px] rounded-full overflow-hidden border-2 shadow-md"
+              >
                 {computed.neutralIcon ? (
                   <StoryImg
                     rawUrl={computed.neutralIcon}
                     alt="Neutral item"
+                    fallbackBg={palette.insetBg}
+                    fallbackColor={palette.textMuted}
                     className="w-full h-full object-cover"
                   />
                 ) : null}
@@ -518,7 +975,10 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
         </div>
 
         {/* Bottom 5v5 Match Lineup Footer */}
-        <div className="mt-auto pt-8 border-t border-white/[0.08] flex items-center justify-between gap-4">
+        <div
+          className="mt-auto pt-7 border-t flex items-center justify-between gap-4"
+          style={{ borderColor: palette.divider }}
+        >
           {/* Radiant 5 */}
           <div className="flex items-center gap-1.5">
             {computed.radiantLineup.map((item) => {
@@ -526,15 +986,21 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
               return (
                 <div
                   key={item.slot}
-                  className={`w-[74px] h-[46px] rounded-xl overflow-hidden bg-[#0D1119] border-2 ${
-                    isMe
-                      ? 'border-[#22C55E] ring-2 ring-[#22C55E]/50 scale-105'
-                      : 'border-[#22C55E]/35 opacity-80'
+                  style={{
+                    backgroundColor: palette.insetBg,
+                    borderColor: isMe
+                      ? palette.winColor
+                      : `${palette.winColor}66`,
+                  }}
+                  className={`w-[74px] h-[46px] rounded-xl overflow-hidden border-2 ${
+                    isMe ? 'scale-105 shadow-lg' : 'opacity-80'
                   }`}
                 >
                   <StoryImg
                     rawUrl={item.hero.iconUrl}
                     alt={item.hero.name}
+                    fallbackBg={palette.insetBg}
+                    fallbackColor={palette.textMuted}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -542,7 +1008,10 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
             })}
           </div>
 
-          <span className="text-[16px] font-black uppercase tracking-[0.18em] text-[#64748B]">
+          <span
+            style={{ color: palette.textMuted }}
+            className="text-[16px] font-black uppercase tracking-[0.18em]"
+          >
             VS
           </span>
 
@@ -553,15 +1022,21 @@ export const MatchStoryPoster = forwardRef<HTMLDivElement, MatchStoryPosterProps
               return (
                 <div
                   key={item.slot}
-                  className={`w-[74px] h-[46px] rounded-xl overflow-hidden bg-[#0D1119] border-2 ${
-                    isMe
-                      ? 'border-[#EF4444] ring-2 ring-[#EF4444]/50 scale-105'
-                      : 'border-[#EF4444]/35 opacity-80'
+                  style={{
+                    backgroundColor: palette.insetBg,
+                    borderColor: isMe
+                      ? palette.lossColor
+                      : `${palette.lossColor}66`,
+                  }}
+                  className={`w-[74px] h-[46px] rounded-xl overflow-hidden border-2 ${
+                    isMe ? 'scale-105 shadow-lg' : 'opacity-80'
                   }`}
                 >
                   <StoryImg
                     rawUrl={item.hero.iconUrl}
                     alt={item.hero.name}
+                    fallbackBg={palette.insetBg}
+                    fallbackColor={palette.textMuted}
                     className="w-full h-full object-cover"
                   />
                 </div>
