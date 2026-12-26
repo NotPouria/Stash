@@ -1,0 +1,9 @@
+{
+  "install": "if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-package-lock --no-audit --no-fund; fi && npm run generate:icons && if [ ! -s public/data/builds.json ]; then npm run fetch:mock; fi",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "npm run dev"
+    }
+  ]
+}
